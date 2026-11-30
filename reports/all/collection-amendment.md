@@ -1,0 +1,13 @@
+# All-paper census amendment · 30 November 2026
+
+The two initial tail probes agreed. During the subsequent chronological crawl, overlapping ranks were visible at some page boundaries. The frozen over-10 protocol addressed vote ties; the full feed also changes while older pages are being fetched. This amendment was written during collection and before any full-catalog embedding or projection. [Earlier protocol](preregistration.md) · [Production feed](https://api.alphaxiv.org/papers/v3/feed?sort=Recent&interval=All+time&includeExternalBlogs=false&linkBlogs=false&pageSize=200&pageNum=0)
+
+Fix the inclusive head to the first paper of the stored primary page zero. Use first-publication UTC followed by the group ID as the proposed descending order. This resolves papers that arrive later with the same reported publication timestamp as the captured head. Check the order inside every response. Keep the count of cross-page reversals and repeated identities as diagnostics. A response that contradicts the within-page ordering assumption requires an investigation.
+
+Use a separate set of observed groups for each of the two base widths. For every consecutive pair in the combined chronological sequence, require a single returned page that contains the two entries consecutively. Collapse adjacent versions of the same group at the same timestamp for this check. Include external entries when checking the raw chain, then filter them out of the released papers. The chain must begin at the captured head and terminate at the observed oldest paper with an empty following page in both traversals. Overlaps can certify transitions while an unwitnessed transition leaves a gap even if both passes have the same count.
+
+When the two group sets or the chain disagree, make targeted supplemental reads near the recorded date and rank with alternative page widths. Credit a supplemental observation only to its own pass. Extend the tail if the final empty page moves. Retain all original and supplemental page evidence and report the number of added observations. Release only when both eligible sets agree and every chronological transition has a witness. These checks describe coverage of a live feed across a recorded observation window.
+
+## Budget decision
+
+The owner authorized OpenAI Batch for text-embedding-3-large and GPT-6 Luna, up to USD 65 for this expansion, and subsequently reported USD 100 of available credits. Use the lower, explicit expansion limit for reservations across both phases. Preserve uncertain charges across retries and restarts. [OpenAI Batch](https://developers.openai.com/api/docs/guides/batch) · [OpenAI API prices](https://developers.openai.com/api/docs/pricing)

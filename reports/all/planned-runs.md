@@ -11,3 +11,5 @@
 | Publication | On-demand Pages explorer and versioned data in the existing Hugging Face collection | Identical group IDs across map and downloads, browser checks, reproducible figures, tables and dated paper |
 
 Numeric estimates made before freezing the census are planning inputs. Record measured costs and coverage separately. [Preregistration](preregistration.md)
+
+The owner approved the large encoder and Luna via OpenAI Batch, with an incremental USD 65 limit for this edition. The collection amendment specifies the dated head anchor and how to certify overlapping chronological pages. [Amendment](collection-amendment.md)
