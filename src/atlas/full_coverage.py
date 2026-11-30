@@ -233,11 +233,14 @@ def report(index, db, plan, folder, anchor):
 def supplement(db, fetch, owner, target, hints, round_number, memo):
     """Gallop and then bisect live ranks until a page brackets the missing group or transition."""
     from .full_catalog import observe
+    # A live offset can move by hundreds of rows. Only a page from this pass contributes its next starting estimate.
+    shift_key=("estimated rank displacement",owner)
+    expected=max(0,hints+memo.get(shift_key,0))
     # Distinct streams give each pass its own independent supplemental observations.
     candidates = ((191,173,167,149), (193,179,163,151))[owner]
-    withins = sorted(candidates, key=lambda w: abs((hints % w) / w - .5))
+    withins = sorted(candidates, key=lambda w: abs((expected % w) / w - .5))
     width = withins[round_number % len(withins)]
-    page = max(0, hints // width)
+    page = expected // width
     low, high, step = -1, None, 1
     while True:
         memo_key = (owner, width, page)
@@ -250,6 +253,7 @@ def supplement(db, fetch, owner, target, hints, round_number, memo):
             memo[memo_key] = (key(rows[0]), key(rows[-1])) if rows else ("","")
         first, last = memo[memo_key]
         if first and first >= target >= last:
+            memo[shift_key]=page*width+width//2-hints
             return
         if not first or target > first:
             high = page

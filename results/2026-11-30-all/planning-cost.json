@@ -1,0 +1,29 @@
+{
+  "snapshot": "2026-11-30-all",
+  "measured_at": "2026-11-30T09:14:01.879680+00:00",
+  "sample_pages": 42,
+  "sample_observations": 2100,
+  "feed_positions": 3502069,
+  "projected_paper_groups": 3502069.0,
+  "old_paper_groups": 100942,
+  "projected_uncached_inputs": 3401127.0,
+  "tokens_per_uncached_input": 236.68916761871373,
+  "projected_uncached_tokens": 805009918.595533,
+  "embedding_model": "text-embedding-3-large",
+  "batch_embedding_usd_per_million": 0.065,
+  "label_model": "gpt-6-luna",
+  "projected_batch_usd": {
+    "embeddings": 52.325644708709646,
+    "labels": 2.3173313250537433,
+    "total": 54.64297603376339
+  },
+  "conditional_95pct_total_usd": [
+    50.963705613293264,
+    58.322246454233515
+  ],
+  "degrees_of_freedom": 3.0920958022036307,
+  "prior_label_receipts_usd": 0.13358735,
+  "assumptions": "Distinct paper groups per eligible rank and continued coverage of prior cached groups. The interval measures page sampling variation, conditional on the previous edition's label cost per paper repriced at the Batch rate. Actual labels, feed changes and retries affect final charges.",
+  "pricing": "https://developers.openai.com/api/docs/models/text-embedding-3-large",
+  "batch": "https://developers.openai.com/api/docs/guides/batch"
+}
