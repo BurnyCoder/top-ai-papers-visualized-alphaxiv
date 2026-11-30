@@ -11,6 +11,32 @@ from atlas.io import read_json
 from test_full_catalog import feed, row, run
 
 
+def test_verified_counts_resume_without_rereading_the_archived_records(tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    plan = {"widths": [5, 4], "boundaries": {"5": {"empty_page": 2}, "4": {"empty_page": 1}}}
+    with closing(sqlite3.connect(work / "rank-coverage.sqlite3")) as index:
+        prepare_index(index)
+        with index:
+            index.executemany("INSERT INTO indexed VALUES(?)", [("base/5/0",), ("base/4/0",), ("supplement/1",)])
+            index.executemany("INSERT INTO stats VALUES(?,?,?,?)",
+                              [(0, "base", "raw_rows", 3), (1, "base", "raw_rows", 4), (0, "supplemental", "raw_rows", 8)])
+    with closing(sqlite3.connect(":memory:")) as archive, closing(sqlite3.connect(":memory:")) as staged:
+        for db in (archive, staged):
+            feed_spool.prepare_pages(db)
+        archive.executemany("INSERT INTO pages VALUES(?,?,?,?,?,?)", [
+            (5, 0, "first", 3, "digest", b"a"), (4, 0, "second", 4, "digest", b"b"),
+            (5, 3, "extended tail", 0, "digest", b"tail")])
+        staged.executemany("INSERT INTO pages VALUES(?,?,?,?,?,?)", [
+            (5, 0, "first", 3, "digest", b"a"), (5, 1, "unindexed", 2, "digest", b"c")])
+        queries = []
+        archive.set_trace_callback(queries.append)
+        assert feed_spool.indexed_inventory(work, plan, staged, archive) == ({(4, 0), (5, 0), (5, 1)}, 9)
+        assert queries == ["SELECT width,page FROM pages"]
+        archive.execute("DELETE FROM pages WHERE width=4")
+        assert feed_spool.indexed_inventory(work, plan, staged, archive) is None
+
+
 def test_resume_with_pages_on_both_disks(tmp_path, monkeypatch):
     folder = tmp_path / "snapshot"
     monkeypatch.setattr(feed_spool, "CACHE", tmp_path / "ssd")

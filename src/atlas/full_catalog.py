@@ -15,7 +15,7 @@ from itertools import islice
 import httpx
 
 from .collect import FEED, QUERY, feed_rows, paper_record
-from .feed_spool import MARKER, archive_pages, open_spool, plan_digest, prepare_pages, spool_path
+from .feed_spool import MARKER, archive_pages, indexed_inventory, open_spool, plan_digest, prepare_pages, spool_path
 from .io import census_digest, census_path, now, read_json, save_json
 
 WIDTHS = (200, 197)
@@ -91,16 +91,18 @@ def observe(fetch, job):
     return width, page, now(), len(rows), digest, packed
 
 
-def fill_pages(db, fetch, plan, workers, progress, *, archive=None):
+def fill_pages(db, fetch, plan, workers, progress, *, archive=None, inventory=None):
     """Commit each response atomically and resume from the union of accepted pages on both disks."""
     widths = plan["widths"]
     ends = {w: plan["boundaries"][str(w)]["empty_page"] for w in widths}
-    existing = {}
-    for source in ((db,) if archive is None else (archive, db)):
-        for width, page, n in source.execute("SELECT width,page,n FROM pages"):
-            if width in ends and 0 <= page <= ends[width]:
-                existing[width, page] = n
-    raw_rows = sum(existing.values())
+    if inventory is None:
+        counts = {}
+        for source in ((db,) if archive is None else (archive, db)):
+            for width, page, n in source.execute("SELECT width,page,n FROM pages"):
+                if width in ends and 0 <= page <= ends[width]:
+                    counts[width, page] = n
+        inventory = set(counts), sum(counts.values())
+    existing, raw_rows = inventory
     total = sum(n + 1 for n in ends.values())
     done = len(existing)
     def jobs():
@@ -179,7 +181,8 @@ def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=8, estim
         path = spool_path(folder)
         if (work / MARKER).exists() or path.is_file():
             with open_spool(folder, plan) as staging:
-                fill_pages(staging, fetch, plan, workers, progress, archive=db)
+                inventory = indexed_inventory(work, plan, staging, db)
+                fill_pages(staging, fetch, plan, workers, progress, archive=db, inventory=inventory)
             verified = archive_pages(db, path, progress)
             save_json(work / "spool-archive-receipt.json", dict(snapshot=folder.name, verified_at=now(),
                       verified_pages=verified, plan_sha256=plan_digest(folder, plan),
