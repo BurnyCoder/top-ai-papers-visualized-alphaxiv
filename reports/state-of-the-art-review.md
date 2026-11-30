@@ -1,5 +1,7 @@
 # Existing implementations and design choices
 
+For the full feed, account for IDs on disk in transactions. A completed page and its observations must survive an interruption together. Large public files belong in a versioned dataset because GitHub Pages limits the size of a published site to 1 GB. A full-catalog explorer should retrieve the visible region and the selected papers on demand. [SQLite transactions](https://www.sqlite.org/lang_transaction.html) · [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) · [Hugging Face dataset uploads](https://huggingface.co/docs/huggingface_hub/guides/upload)
+
 | Component | Existing work | Choice for this atlas |
 |---|---|---|
 | Scientific document embeddings | [SPECTER2](https://github.com/allenai/SPECTER2) learns representations from titles, abstracts and citation supervision. | Use the requested hosted [OpenAI text embedding](https://developers.openai.com/api/docs/guides/embeddings). We make no benchmark claim about the two encoders. |
