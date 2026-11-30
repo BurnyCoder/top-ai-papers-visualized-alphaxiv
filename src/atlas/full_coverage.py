@@ -1,0 +1,235 @@
+"""Prove consecutive chronological ranks from individual responses and reconcile group ownership on disk."""
+from __future__ import annotations
+
+import json
+import sqlite3
+import zlib
+from collections import Counter
+
+from .io import now, save_json, write_census
+
+
+def key(row):
+    """The feed sorts tied first-publication times by descending group ID; validate every returned page."""
+    return row[2] + "|" + row[0]
+
+
+SCHEMA = """
+    CREATE TABLE IF NOT EXISTS indexed(source TEXT PRIMARY KEY) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS stats(owner INTEGER, source TEXT, name TEXT, n INTEGER,
+        PRIMARY KEY(owner,source,name)) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS nodes(k TEXT PRIMARY KEY, successor TEXT, posa INTEGER, posb INTEGER) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS versions(owner INTEGER, external INTEGER, id TEXT, version TEXT, base_hits INTEGER,
+        PRIMARY KEY(owner,external,id,version)) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS ends(owner INTEGER,page INTEGER,first TEXT,last TEXT,PRIMARY KEY(owner,page)) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS papers(id TEXT PRIMARY KEY, at TEXT, owner INTEGER, rank INTEGER, data BLOB) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY, mask INTEGER, k TEXT) WITHOUT ROWID;
+    PRAGMA cache_size=-131072;
+    PRAGMA journal_mode=WAL;
+"""
+
+
+def index_page(index, owner, width, page, at, rows, anchor, source, supplemental=False):
+    """Index metadata, membership and only the adjacent pairs actually witnessed inside this response."""
+    counts = Counter(raw_rows=len(rows))
+    keys = [key(row) for row in rows]
+    counts["within_page_inversions"] = sum(a < b for a, b in zip(keys, keys[1:]))
+    identities = {(r[0], r[1], r[3] is None) for r in rows}
+    counts["within_page_repetitions"] = len(rows) - len(identities)
+    nodes, versions, papers, groups = [], [], [], []
+    for slot, (group, version, date, paper) in enumerate(rows):
+        k = keys[slot]
+        if k > anchor:
+            counts["after_anchor"] += 1
+            continue
+        pos = page * width + slot
+        successor = keys[slot+1] if slot+1 < len(rows) and keys[slot+1] < k else ""
+        nodes.append((k, successor, pos if owner == 0 else None, pos if owner == 1 else None))
+        external = paper is None
+        counts["excluded_external"] += external
+        counts["missing_publication_date"] += not date
+        versions.append((owner, int(external), group, version, int(not supplemental)))
+        if paper is not None:
+            data = json.dumps(paper, ensure_ascii=False, separators=(",", ":")).encode()
+            papers.append((group, at, owner, pos, zlib.compress(data, 1)))
+            groups.append((group, 1 << owner, k))
+    index.executemany("""INSERT INTO nodes VALUES(?,?,?,?) ON CONFLICT(k) DO UPDATE SET
+        successor=MAX(nodes.successor,excluded.successor), posa=COALESCE(excluded.posa,nodes.posa),
+        posb=COALESCE(excluded.posb,nodes.posb)""", nodes)
+    index.executemany("""INSERT INTO versions VALUES(?,?,?,?,?) ON CONFLICT(owner,external,id,version)
+        DO UPDATE SET base_hits=versions.base_hits+excluded.base_hits""", versions)
+    if not supplemental and keys:
+        index.execute("INSERT INTO ends VALUES(?,?,?,?)", (owner,page,keys[0],keys[-1]))
+    index.executemany("""INSERT INTO groups VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET
+        mask=groups.mask|excluded.mask, k=MAX(groups.k,excluded.k)""", groups)
+    index.executemany("""INSERT INTO papers VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+        at=excluded.at,owner=excluded.owner,rank=excluded.rank,data=excluded.data
+        WHERE (excluded.at,excluded.owner,excluded.rank)>(papers.at,papers.owner,papers.rank)""", papers)
+    kind = "supplemental" if supplemental else "base"
+    index.executemany("""INSERT INTO stats VALUES(?,?,?,?) ON CONFLICT(owner,source,name)
+        DO UPDATE SET n=stats.n+excluded.n""", [(owner, kind, k, v) for k, v in counts.items()])
+    index.execute("INSERT INTO indexed VALUES(?)", (source,))
+
+
+def index_archive(db, index, widths, anchor, progress):
+    """Index new base pages and repairs in the same transactions as their resume markers."""
+    done = {r[0] for r in index.execute("SELECT source FROM indexed")}
+    total = db.execute("SELECT COUNT(*) FROM pages").fetchone()[0]
+    total += db.execute("SELECT COUNT(*) FROM supplements").fetchone()[0]
+    count = len(done)
+    for owner, width in enumerate(widths):
+        for page, at, blob in db.execute("SELECT page, at, data FROM pages WHERE width=? ORDER BY page", (width,)):
+            tag = f"base/{width}/{page}"
+            if tag not in done:
+                index_page(index, owner, width, page, at, json.loads(zlib.decompress(blob)), anchor, tag)
+                count += 1
+                if count % 100 == 0:
+                    index.commit()
+                    progress("Verify chronological ranks", count, total)
+    for ident, owner, width, page, at, blob in db.execute(
+        "SELECT ident,owner,width,page,at,data FROM supplements ORDER BY ident"
+    ):
+        tag = f"supplement/{ident}"
+        if tag not in done:
+            index_page(index, owner, width, page, at, json.loads(zlib.decompress(blob)), anchor, tag, True)
+            count += 1
+            if count % 100 == 0:
+                index.commit()
+    index.commit()
+
+
+def report(index, db, plan, folder, anchor):
+    """A missing adjacency can reveal a shared gap even when the two paper-ID sets agree."""
+    work = folder / "work"
+    passes, only, targets = [], [], [[], []]
+    max_targets = 12000
+    previous = None
+    gaps = nodes = 0
+    with (work / "chronological-gaps.jsonl").open("w", encoding="utf-8", newline="\n") as out:
+        for row in index.execute("SELECT k,successor,posa,posb FROM nodes ORDER BY k DESC"):
+            nodes += 1
+            if previous and previous[1] != row[0]:
+                out.write(json.dumps([previous[0], row[0]]) + "\n")
+                owner = gaps % 2
+                if len(targets[owner]) < max_targets:
+                    position = row[2 + owner]
+                    targets[owner].append((row[0], position if position is not None else row[3 - owner]))
+                gaps += 1
+            previous = row
+    oldest = previous[0] if previous else None
+    valid = bool(nodes) and gaps == 0
+    for owner, width in enumerate(plan["widths"]):
+        stats = dict(index.execute("SELECT name,n FROM stats WHERE owner=? AND source='base'", (owner,)))
+        bad = index.execute("""SELECT COALESCE(SUM(n),0) FROM stats WHERE owner=?
+            AND name IN ('within_page_inversions','within_page_repetitions')""", (owner,)).fetchone()[0]
+        groups = index.execute("SELECT COUNT(*) FROM groups WHERE mask & ?", (1 << owner,)).fetchone()[0]
+        versions = index.execute("SELECT COUNT(*) FROM versions WHERE owner=? AND external=0", (owner,)).fetchone()[0]
+        repeats = index.execute("SELECT COALESCE(SUM(MAX(0,base_hits-1)),0) FROM versions WHERE owner=?",
+                                (owner,)).fetchone()[0]
+        reversals = index.execute("""SELECT COUNT(*) FROM ends e JOIN ends p ON p.owner=e.owner AND p.page=e.page-1
+            WHERE e.owner=? AND e.first>p.last""", (owner,)).fetchone()[0]
+        missing = 0
+        with (work / f"only-in-{width}.txt").open("w", encoding="utf-8", newline="\n") as out:
+            for group, k, posa, posb in index.execute("""SELECT g.id,g.k,n.posa,n.posb FROM groups g
+                JOIN nodes n ON g.k=n.k WHERE g.mask=? ORDER BY g.id""", (1 << owner,)):
+                out.write(group + "\n")
+                missing += 1
+                if len(targets[1-owner]) < max_targets:
+                    targets[1-owner].append((k, posa if posa is not None else posb))
+        only.append(dict(page_size=width, count=missing))
+        last = db.execute("SELECT MAX(page) FROM pages WHERE width=? AND n>0", (width,)).fetchone()[0]
+        empty = None if last is None else last + 1
+        end = db.execute("SELECT n FROM pages WHERE width=? AND page=?", (width, empty)).fetchone()
+        tail = db.execute("SELECT n,data FROM pages WHERE width=? AND page=?", (width, last)).fetchone()
+        lengths = db.execute("SELECT COUNT(*) FROM pages WHERE width=? AND page<? AND n!=?", (width,last,width)).fetchone()[0]
+        head_witness = index.execute("SELECT posa,posb FROM nodes WHERE k=?", (anchor,)).fetchone()
+        t = key(json.loads(zlib.decompress(tail[1]))[-1]) if tail else None
+        first, final = db.execute("SELECT MIN(at),MAX(at) FROM pages WHERE width=?", (width,)).fetchone()
+        supplements = db.execute("SELECT COUNT(*) FROM supplements WHERE owner=?", (owner,)).fetchone()[0]
+        native_versions = stats.get("raw_rows",0)-stats.get("after_anchor",0)-stats.get("excluded_external",0)
+        passes.append(dict(page_size=width, unique_papers=groups, extra_versions=versions-groups,
+                           observed_from=first, observed_to=final, raw_rows=stats.get("raw_rows",0),
+                           after_anchor=stats.get("after_anchor",0), excluded_external=stats.get("excluded_external",0),
+                           missing_publication_date=stats.get("missing_publication_date",0),
+                           repeated_base_id_versions=repeats, cross_page_reversals=reversals,
+                           within_page_violations=bad, supplemental_pages=supplements,
+                           base_paper_observations=native_versions, empty_page=empty,
+                           final_nonempty_page_rows=tail[0] if tail else 0, malformed_page_lengths=lengths,
+                           observed_oldest=t, observed_head=bool(head_witness and head_witness[owner] is not None)))
+        valid = valid and missing == bad == lengths == 0 and groups > 0 and end == (0,) and t == oldest and passes[-1]["observed_head"]
+    audit = dict(snapshot=folder.name, population="all paper groups", feed=plan["feed"], query=plan["query"],
+                 publication_through_utc=plan["publication_through_utc"], head_key=anchor, oldest_key=oldest,
+                 started_at=plan["started_at"], ended_at=now(), passes=passes, only_in_pass=only,
+                 chronological_nodes=nodes, unwitnessed_transitions=gaps, boundaries=plan["boundaries"])
+    return bool(valid), audit, targets
+
+
+def supplement(db, fetch, owner, target, hints, round_number, memo):
+    """Gallop and then bisect live ranks until a page brackets the missing group or transition."""
+    from .full_catalog import observe
+    # Distinct streams give each pass its own independent supplemental observations.
+    candidates = ((191,173,167,149), (193,179,163,151))[owner]
+    withins = sorted(candidates, key=lambda w: abs((hints % w) / w - .5))
+    width = withins[round_number % len(withins)]
+    page = max(0, hints // width)
+    low, high, step = -1, None, 1
+    while True:
+        memo_key = (owner, width, page)
+        if memo_key not in memo:
+            _, _, at, n, digest, packed = observe(fetch, (width, page))
+            with db:
+                db.execute("""INSERT OR IGNORE INTO supplements(owner,width,page,at,n,digest,data)
+                    VALUES(?,?,?,?,?,?,?)""", (owner,width,page,at,n,digest,packed))
+            rows = json.loads(zlib.decompress(packed))
+            memo[memo_key] = (key(rows[0]), key(rows[-1])) if rows else ("","")
+        first, last = memo[memo_key]
+        if first and first >= target >= last:
+            return
+        if not first or target > first:
+            high = page
+        else:
+            low = page
+        if high is not None and high - low <= 1:
+            return
+        if high is None:
+            page = low + step
+        elif low == -1:
+            page = max(0, high - step)
+        else:
+            page = (low + high) // 2
+        step *= 2
+
+
+def verify(db, work, folder, plan, progress, fetch, *, repair=True):
+    """Freeze exactly the independently corroborated population and keep all observations for review."""
+    db.execute("""CREATE TABLE IF NOT EXISTS supplements(ident INTEGER PRIMARY KEY,owner INTEGER,width INTEGER,
+        page INTEGER,at TEXT,n INTEGER,digest TEXT,data BLOB, UNIQUE(owner,width,page,digest))""")
+    first = db.execute("SELECT data FROM pages WHERE width=? AND page=0",(plan["widths"][0],)).fetchone()
+    anchor = key(json.loads(zlib.decompress(first[0]))[0])
+    with sqlite3.connect(work / "rank-coverage.sqlite3") as index:
+        index.executescript(SCHEMA)
+        for attempt in range(5):
+            index_archive(db, index, plan["widths"], anchor, progress)
+            valid, audit, targets = report(index, db, plan, folder, anchor)
+            if valid:
+                def papers():
+                    for (data,) in index.execute("SELECT data FROM papers ORDER BY id"):
+                        yield json.loads(zlib.decompress(data))
+                digest = write_census(folder, papers(), compressed=True)
+                audit.update(coverage="verified", count=audit["passes"][0]["unique_papers"], content_sha256=digest)
+                save_json(folder / "manifest.json", audit)
+                (folder / "coverage-unresolved.json").unlink(missing_ok=True)
+                return audit
+            audit["coverage"] = "unresolved"
+            save_json(folder / "coverage-unresolved.json", audit)
+            if not repair or attempt == 4 or not any(targets):
+                break
+            memo = {}
+            for owner in range(2):
+                pending = sorted(set(targets[owner]), key=lambda x: x[1])
+                progress("Reconcile chronological gaps", 0, len(pending), pass_number=owner+1, attempt=attempt+1)
+                for i, (target, rank) in enumerate(pending, 1):
+                    supplement(db, fetch, owner, target, rank, attempt, memo)
+                    if i % 100 == 0 or i == len(pending):
+                        progress("Reconcile chronological gaps", i, len(pending), pass_number=owner+1)
+    raise RuntimeError("Full-catalog coverage unresolved; inspect coverage-unresolved.json and the saved differences")

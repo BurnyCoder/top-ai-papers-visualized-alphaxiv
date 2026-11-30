@@ -13,6 +13,7 @@ def row(key, votes, day=20, version="v1", external=False):
 
 
 def feed(rows):
+    rows = sorted(rows, key=lambda p:(p["first_publication_date"],p["paper_group_id"]), reverse=True)
     return lambda page, size: rows[page * size:(page + 1) * size]
 
 
@@ -57,10 +58,10 @@ def test_equal_page_counts_with_missing_ids_cannot_freeze(tmp_path):
             return [rows[0], *records[1:]]
         return records
     with pytest.raises(RuntimeError, match="coverage"):
-        run(tmp_path, unstable)
+        run(tmp_path, unstable, repair=False)
     assert not (tmp_path / "manifest.json").exists()
     audit = read_json(tmp_path / "coverage-unresolved.json")
-    assert any(p["repeated_id_versions"] == 1 for p in audit["passes"])
+    assert any(p["within_page_violations"] for p in audit["passes"])
     assert sum(d["count"] for d in audit["only_in_pass"]) == 1
 
 
@@ -79,3 +80,19 @@ def test_later_publications_outside_anchor_are_recorded(tmp_path):
     audit = run(tmp_path, live)
     assert audit["count"] == 8
     assert [p["after_anchor"] for p in audit["passes"]] == [0, 1]
+
+
+def test_rank_shift_reconciles_using_a_new_observation(tmp_path):
+    rows = [row(f"{i:03d}", i) for i in range(18)]
+    visitor = row("newer", 0, day=21)
+    def shifting(page, size):
+        return feed(([visitor] + rows) if size == 4 and page > 0 else rows)(page, size)
+    audit = run(tmp_path, shifting)
+    assert audit["count"] == len(rows) and audit["unwitnessed_transitions"] == 0
+
+
+def test_shared_gap_needs_a_page_crossing_both_sides(tmp_path):
+    rows = [row(f"{i:03d}", 0) for i in range(29)]
+    audit = run(tmp_path, feed(rows))
+    assert audit["count"] == 29 and audit["unwitnessed_transitions"] == 0
+    assert sum(p["supplemental_pages"] for p in audit["passes"]) > 0

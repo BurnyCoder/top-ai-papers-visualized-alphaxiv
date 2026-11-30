@@ -7,7 +7,6 @@ import os
 import sqlite3
 import time
 import zlib
-from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from itertools import islice
@@ -15,7 +14,7 @@ from itertools import islice
 import httpx
 
 from .collect import FEED, QUERY, feed_rows, paper_record
-from .io import census_digest, census_path, now, read_json, save_json, write_census
+from .io import census_digest, census_path, now, read_json, save_json
 
 WIDTHS = (200, 197)
 RECENT = {**QUERY, "sort": "Recent"}
@@ -128,110 +127,9 @@ def iter_batches(items, size):
         yield batch
 
 
-def audit_pages(db, work, folder, plan, progress):
-    """Rebuild a disk-backed index from immutable page observations and compare the two ID sets."""
-    audit_path = work / "membership.sqlite3"
-    with sqlite3.connect(audit_path) as index:
-        # These derived tables can be rebuilt from the independent, durable page archive.
-        index.executescript("""
-            DROP TABLE IF EXISTS seen;
-            DROP TABLE IF EXISTS papers;
-            CREATE TABLE seen(width INTEGER, id TEXT, version TEXT, external INTEGER, first_page INTEGER,
-                hits INTEGER, PRIMARY KEY(width, external, id, version)) WITHOUT ROWID;
-            CREATE TABLE papers(id TEXT PRIMARY KEY, seen_at TEXT, priority INTEGER, rank INTEGER,
-                record BLOB) WITHOUT ROWID;
-            PRAGMA cache_size=-98304;
-        """)
-        indexed_pages, passes = 0, []
-        total_pages = db.execute("SELECT COUNT(*) FROM pages").fetchone()[0]
-        for priority, width in enumerate(plan["widths"]):
-            stats = Counter()
-            end = plan["boundaries"][str(width)]["empty_page"]
-            prior_date = None
-            last_count = 0
-            examples = []
-            for page, seen_at, n, packed in db.execute(
-                "SELECT page, at, n, data FROM pages WHERE width=? ORDER BY page", (width,)
-            ):
-                stats["raw_rows"] += n
-                if page < end - 1 and n != width or page == end - 1 and not n or page == end and n:
-                    stats["unexpected_page_lengths"] += 1
-                    examples.append([page, n])
-                if page == end - 1:
-                    last_count = n
-                sightings, records = [], []
-                rows = json.loads(zlib.decompress(packed))
-                for slot, (group, version, date, paper) in enumerate(rows):
-                    if date:
-                        if prior_date and date > prior_date:
-                            stats["chronological_inversions"] += 1
-                        prior_date = date
-                    else:
-                        stats["missing_publication_date"] += 1
-                    if date > plan["publication_through_utc"]:
-                        stats["after_anchor"] += 1
-                        continue
-                    external = paper is None
-                    stats["excluded_external"] += external
-                    sightings.append((width, group, version, int(external), page))
-                    if not external:
-                        content = json.dumps(paper, ensure_ascii=False, separators=(",", ":")).encode()
-                        records.append((group, seen_at, priority, page * width + slot, zlib.compress(content, 1)))
-                index.executemany("""INSERT INTO seen VALUES (?,?,?,?,?,1)
-                    ON CONFLICT(width,external,id,version) DO UPDATE SET hits=hits+1""", sightings)
-                index.executemany("""INSERT INTO papers VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
-                    seen_at=excluded.seen_at, priority=excluded.priority, rank=excluded.rank, record=excluded.record
-                    WHERE (excluded.seen_at,excluded.priority,excluded.rank) >
-                          (papers.seen_at,papers.priority,papers.rank)""", records)
-                indexed_pages += 1
-                if indexed_pages % 100 == 0 or indexed_pages == total_pages:
-                    index.commit()
-                    progress("Verify full-catalog group IDs", indexed_pages, total_pages, page_size=width)
-            versions, groups = index.execute(
-                "SELECT COUNT(*), COUNT(DISTINCT id) FROM seen WHERE width=? AND external=0", (width,)
-            ).fetchone()
-            repeats = index.execute("SELECT COALESCE(SUM(hits-1),0) FROM seen WHERE width=?", (width,)).fetchone()[0]
-            first, last = db.execute("SELECT MIN(at), MAX(at) FROM pages WHERE width=?", (width,)).fetchone()
-            passes.append(dict(page_size=width, observed_from=first, observed_to=last, unique_papers=groups,
-                               extra_versions=versions-groups, repeated_id_versions=repeats, empty_page=end,
-                               final_nonempty_page_rows=last_count, raw_rows=stats["raw_rows"],
-                               after_anchor=stats["after_anchor"], excluded_external=stats["excluded_external"],
-                               missing_publication_date=stats["missing_publication_date"],
-                               chronological_inversions=stats["chronological_inversions"],
-                               unexpected_page_lengths=examples))
-        only, ok = [], True
-        a, b = plan["widths"]
-        for source, other in ((a,b), (b,a)):
-            sql = """SELECT id FROM seen WHERE width=? AND external=0
-                     EXCEPT SELECT id FROM seen WHERE width=? AND external=0"""
-            ids_file = work / f"only-in-{source}.txt"
-            count = 0
-            with ids_file.open("w", encoding="utf-8", newline="\n") as out:
-                for (group,) in index.execute(sql, (source, other)):
-                    out.write(group + "\n")
-                    count += 1
-            only.append(dict(page_size=source, count=count))
-            ok = ok and count == 0
-        for p in passes:
-            ok = ok and p["unique_papers"] > 0 and not any(p[k] for k in (
-                "unexpected_page_lengths", "chronological_inversions", "repeated_id_versions"))
-        audit = dict(snapshot=folder.name, feed=FEED, query=RECENT, population="all paper groups",
-                     publication_through_utc=plan["publication_through_utc"], started_at=plan["started_at"],
-                     ended_at=now(), passes=passes, only_in_pass=only, boundaries=plan["boundaries"])
-        if not ok:
-            save_json(folder / "coverage-unresolved.json", audit)
-            raise RuntimeError("Full-catalog coverage unresolved; see coverage-unresolved.json and work/only-in-*.txt")
-        def papers():
-            for (record,) in index.execute("SELECT record FROM papers ORDER BY id"):
-                yield json.loads(zlib.decompress(record))
-        digest = write_census(folder, papers(), compressed=True)
-        audit.update(coverage="verified", count=passes[0]["unique_papers"], content_sha256=digest)
-        save_json(folder / "manifest.json", audit)
-        (folder / "coverage-unresolved.json").unlink(missing_ok=True)
-        return audit
 
 
-def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=6, estimate=0):
+def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=6, estimate=0, repair=True):
     """Use a bounded, read-only production API client or an injected fixture; never call a model."""
     manifest = folder / "manifest.json"
     if manifest.exists():
@@ -250,7 +148,7 @@ def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=6, estim
         headers = {"User-Agent": "PaperAtlas/1.0 (public bibliographic census)", "Authorization": "Bearer " + key}
         with httpx.Client(headers=headers, timeout=90) as client:
             return collect_all(folder, progress, fetch=lambda p,w: feed_rows(client,p,w,order="Recent"),
-                               widths=widths, workers=workers, estimate=estimate)
+                               widths=widths, workers=workers, estimate=estimate, repair=repair)
     work = folder / "work"
     work.mkdir(parents=True, exist_ok=True)
     plan_path = work / "full-collection.json"
@@ -279,4 +177,13 @@ def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=6, estim
                    digest TEXT, data BLOB, PRIMARY KEY(width,page))""")
         db.execute("PRAGMA journal_mode=WAL")
         fill_pages(db, fetch, plan, workers, progress)
-        return audit_pages(db, work, folder, plan, progress)
+        for width in widths:
+            page,n = db.execute("SELECT page,n FROM pages WHERE width=? ORDER BY page DESC LIMIT 1",(width,)).fetchone()
+            while n:
+                page += 1
+                tail = observe(fetch, (width, page))
+                with db:
+                    db.execute("INSERT INTO pages VALUES(?,?,?,?,?,?)", tail)
+                n = tail[3]
+        from .full_coverage import verify
+        return verify(db, work, folder, {**plan, "feed": FEED, "query": RECENT}, progress, fetch, repair=repair)
