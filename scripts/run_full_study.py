@@ -11,9 +11,11 @@ import httpx
 from filelock import FileLock
 
 from atlas.full_archive import METADATA
+from atlas.hub_embeddings import API,REPO,verify_shards
 from atlas.io import CACHE,HUB,PAGES,RESULTS,ROOT,Progress,now,read_json,save_json
+from embedding_downloads import DOWNLOADS,write_downloads
 from stage_full_hub import stage
-from verify_full_hub import API,REPO,verify
+from verify_full_hub import verify
 
 PHASES=("census","embeddings","main","labels","evaluation","release")
 THROUGH=dict(census="collect",embeddings="embed",main="main",labels="label",evaluation="evaluate")
@@ -72,6 +74,15 @@ def publish_hub(folder,phase):
         remote=httpx.get(f"{HUB}/resolve/{revision}/snapshots/{folder.name}/manifest.json",follow_redirects=True,timeout=90)
         remote.raise_for_status()
         if remote.json()!=read_json(folder/"manifest.json"):raise ValueError("Published census manifest differs")
+        if phase=="embeddings":
+            with httpx.Client(follow_redirects=True,timeout=120) as client:
+                checked=verify_shards(client,target,folder.name,revision)
+            receipt=folder/"public-embedding-verification.json"
+            save_json(receipt,dict(verified_at=now(),**checked))
+            command(["hf","upload",REPO,str(receipt),f"studies/all/verifications/{folder.name}-embeddings.json",
+                     "--type","dataset","--commit-message","Verify every published vector shard and its paper rows"])
+            command(["hf","upload",REPO,str(write_downloads()),"EMBEDDINGS.md","--type","dataset",
+                     "--commit-message","Add the verified full-catalog embeddings to the download index"])
     return revision
 
 
@@ -94,6 +105,10 @@ def checkpoint(folder,phase,revision):
              f"The 95% seed interval was {100*d['primary']['ci95'][0]:.2f} to {100*d['primary']['ci95'][1]:.2f}."),
         ("batch-spend.json",lambda d:f"Usage receipts total USD {d['confirmed_usd']:.4f}, with USD {d['held_usd']:.4f} held against a USD {d['cap_usd']:.2f} limit.")):
         if (folder/name).exists():lines.append(describe(read_json(folder/name)))
+    if (folder/"public-embedding-verification.json").exists():
+        vector=read_json(folder/"public-embedding-verification.json")
+        lines.append(f"[Download the {vector['shards']} verified vector shards]({vector['vectors']}) · "
+                     f"[Paper IDs in matrix order]({vector['paper_ids']})")
     lines.append(f"[Dated evidence]({HUB}/tree/{revision}/snapshots/{folder.name}) · [Preregistration](../../all/preregistration.md)")
     path=run/f"{phase}.md"
     path.write_text("\n\n".join(lines)+"\n",encoding="utf-8",newline="\n")
@@ -102,8 +117,9 @@ def checkpoint(folder,phase,revision):
 
 def publish_git(folder,phase,report):
     """An isolated temporary Git index publishes only measured files, preserving the working branch and staging area."""
-    paths=[report,*[folder/n for n in (*METADATA,"public-hub-verification.json","public-browser-verification.json")
+    paths=[report,*[folder/n for n in (*METADATA,"public-embedding-verification.json","public-hub-verification.json","public-browser-verification.json")
            if n!="papers.jsonl.gz" and (folder/n).exists() and (folder/n).stat().st_size<40_000_000]]
+    if phase=="embeddings":paths.append(DOWNLOADS)
     if phase=="release":
         paths.extend([ROOT/"docs"/"all",ROOT/"reports"/"all"])
         paths.extend(ROOT/"docs"/d/"atlas.js" for d in ("","over-10","over-20","over-50"))
