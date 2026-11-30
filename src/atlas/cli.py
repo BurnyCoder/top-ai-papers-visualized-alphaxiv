@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 from filelock import FileLock
-from .io import LOG, RESULTS, ROOT, Progress, papers_at, start_log
+from .io import LOG, RESULTS, ROOT, Progress, papers_at, read_json, start_log
 from .editions import CAPPED, CURRENT_THRESHOLD
 
 STAGES = ("collect", "embed", "main", "label", "evaluate", "build")
@@ -49,13 +49,39 @@ def refresh(folder, through, progress, threshold=None, max_api_usd=None):
         build(folder, progress)
 
 
+def full_edition(folder):
+    if (folder/"manifest.json").is_file():
+        return read_json(folder/"manifest.json").get("population")=="all paper groups"
+    return (folder/"work"/"full-collection.json").is_file()
+
+
+def refresh_full(folder,through,estimate,progress):
+    from .full_catalog import collect_all
+    manifest=collect_all(folder,progress,estimate=estimate)
+    progress("Full-catalog census verified",manifest["count"],manifest["count"])
+    if through=="collect":return
+    from .batch_run import full_embed
+    full_embed(folder,progress)
+    if through=="embed":return
+    from .full_geometry import main_arrays,evaluate_full
+    main_arrays(folder,progress)
+    if through=="main":return
+    from .full_labels import full_labels
+    full_labels(folder,progress)
+    if through=="label":return
+    evaluate_full(folder,progress)
+    if through=="build":
+        from .full_build import build_full
+        build_full(folder,progress)
+
+
 def main():
     parser = argparse.ArgumentParser(description="alphaXiv Paper Atlas")
     commands = parser.add_subparsers(dest="action", required=True)
     update = commands.add_parser("refresh", help="Collect a new snapshot or resume a named one")
     update.add_argument("--snapshot", default=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ"))
     update.add_argument("--through", choices=STAGES, default="build")
-    update.add_argument("--threshold", type=int, help=f"Exclusive public-like cutoff (new snapshots default to {CURRENT_THRESHOLD})")
+    update.add_argument("--threshold", type=int, help="Select a historical exclusive public-like cutoff. New editions default to all papers.")
     update.add_argument("--all-papers", action="store_true", help="Collect the entire chronological paper feed, including zero likes")
     update.add_argument("--estimate-rows", type=int, default=0, help="Optional full-catalog page-search starting point; never a cutoff")
     update.add_argument("--max-api-usd",type=Decimal,help="Hard cumulative reservation ceiling for this snapshot")
@@ -68,18 +94,20 @@ def main():
     args = parser.parse_args()
     if args.action=="refresh" and args.threshold is not None and args.threshold < 0:
         parser.error("The exclusive vote threshold must be nonnegative")
-    if args.action == "refresh" and args.all_papers:
-        from .batch_inputs import CAP_USD
-        if args.threshold is not None or args.max_api_usd not in (None,Decimal(CAP_USD)):
-            parser.error(f"The registered all-paper edition uses no threshold and a USD {CAP_USD} Batch ceiling")
-        if args.through=="build":
-            parser.error("Choose --through collect, embed, main, label or evaluate for the full-catalog run")
     if args.action == "monitor":
         from .monitor import serve
         return serve(args.port)
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,80}", args.snapshot):
         parser.error("Use a snapshot name made from letters, numbers, underscores and hyphens")
     folder = RESULTS / args.snapshot
+    full=full_edition(folder)
+    if args.action=="refresh":
+        from .batch_inputs import CAP_USD
+        new_edition=not (folder/"manifest.json").exists() and not any((folder/"work").glob("feed-*"))
+        full=full or args.all_papers or (new_edition and args.threshold is None and args.max_api_usd in (None,Decimal(CAP_USD)))
+        if full:
+            if args.threshold is not None or args.max_api_usd not in (None,Decimal(CAP_USD)):
+                parser.error(f"The registered all-paper edition uses no threshold and a USD {CAP_USD} Batch ceiling")
     folder.mkdir(parents=True, exist_ok=True)
     start_log(args.snapshot)
     progress = Progress(args.snapshot)
@@ -90,27 +118,16 @@ def main():
         try:
             if args.action == "refresh":
                 load_dotenv(ROOT / ".env", override=True)
-                if args.all_papers:
-                    from .full_catalog import collect_all
-                    result = collect_all(folder, progress, estimate=args.estimate_rows)
-                    progress("Full-catalog census verified", result["count"], result["count"], model_spend_usd=0)
-                    if args.through!="collect":
-                        from .batch_run import full_embed
-                        full_embed(folder,progress)
-                    if args.through in ("main","label","evaluate"):
-                        from .full_geometry import main_arrays
-                        main_arrays(folder,progress)
-                    if args.through in ("label","evaluate"):
-                        from .full_labels import full_labels
-                        full_labels(folder,progress)
-                    if args.through=="evaluate":
-                        from .full_geometry import evaluate_full
-                        evaluate_full(folder,progress)
+                if full:
+                    refresh_full(folder,args.through,args.estimate_rows,progress)
                 else:
                     refresh(folder, args.through, progress, args.threshold, args.max_api_usd)
             elif args.action == "preflight":
                 from .batch_inputs import prepare_inputs
                 prepare_inputs(folder,progress)
+            elif full:
+                from .full_build import build_full
+                build_full(folder,progress)
             else:
                 from .publish import build
                 build(folder, progress)

@@ -1,6 +1,10 @@
 # Paper Atlas
 
+<!-- results-all:start -->
+
 The full-catalog edition is collecting papers across every like count, including original alphaXiv submissions. Its dashboard reports both chronological passes and the currently authorized USD 65 Batch ceiling. [Full-catalog run dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html) · [Full-catalog protocol](reports/all/preregistration.md) · [Run matrix](reports/all/planned-runs.md) · [Reproduce the census](docs/full-catalog.md)
+
+<!-- results-all:end -->
 
 Explore all alphaXiv papers with **more than 10 likes**. Each dot’s area is proportional to the paper’s likes at collection time. Its color shows the topic assigned by a separate ten-dimensional clustering. Search by title, author or ID, inspect the ten closest papers in the original embeddings, or switch between UMAP, PCA and shuffled positions. [Open the atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [Paper](reports/over-10/paper.pdf) · [Dataset and embeddings](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/atlas-2026-11-26-over-10) · [Preregistration](reports/over-10/preregistration.md) · [Run matrix](reports/over-10/planned-runs.md)
 
@@ -114,7 +118,7 @@ Across 10 seeds, UMAP retained **26.34%** of the original ten nearest neighbors,
 
 ## Run and explore
 
-Run `uv sync --frozen` at the repository root. For a fresh snapshot, copy `.env.example` to `.env`, set `OPENAI_API_KEY`, and run `uv run atlas refresh`. It includes papers with more than 10 likes, reads the public alphaXiv metadata API, and caps API credits at USD 50. To collect an earlier cutoff, pass `--threshold 20`, `--threshold 50` or `--threshold 100`. The 50- and 100-like editions also use `ALPHAXIV_API_KEY`. In a second terminal, `uv run atlas monitor --port 0` prints the live dashboard URL. [Install uv](https://docs.astral.sh/uv/getting-started/installation/)
+Run `uv sync --frozen` at the repository root. For a fresh full-feed snapshot, copy `.env.example` to `.env`, set `ALPHAXIV_API_KEY` and `OPENAI_API_KEY`, and run `uv run atlas refresh`. The full edition uses the two-pass census and the registered USD 65 Batch ceiling. The public, credential-free build reads saved results with `uv run atlas build --snapshot <id>`. To repeat a popularity-filtered study, pass `--threshold 10`, `20`, `50` or `100` to refresh. In a second terminal, `uv run atlas monitor --port 0` prints the local dashboard URL. [Install uv](https://docs.astral.sh/uv/getting-started/installation/) · [Full-edition instructions](docs/full-catalog.md)
 
 To reproduce the over-10 atlas offline, download its three tagged numerical arrays and run `uv run atlas build --snapshot 2026-11-26-over-10`. This regenerates the website, figures, tables and PDF. Run `uv run pytest` for the regression suite. [Download and rebuild commands](docs/reproduce.md#over-10-likes) · [Hugging Face collection](https://huggingface.co/collections/BurnyCoder/alphaxiv-paper-atlas-6b0813ca579f3a0893eb123a)
 

@@ -52,3 +52,23 @@ def test_large_input_split_and_corrupt_snapshot_is_rejected(tmp_path):
     save_json(doc, manifest)
     with pytest.raises(ValueError, match="census|different"):
         prepare_inputs(tmp_path, lambda *a,**k:None, cache_path=tmp_path/"empty")
+
+
+def test_refresh_reuses_completed_full_edition_by_input_hash(tmp_path):
+    from atlas.batch_run import materialize
+    first,second=tmp_path/"first",tmp_path/"second"
+    first.mkdir();second.mkdir()
+    original=dict(id="a",title="one",abstract="")
+    snapshot(first,[original])
+    silent=lambda *a,**k:None
+    prepare_inputs(first,silent,cache_path=tmp_path/"none",snapshots=tmp_path)
+    unit=np.zeros(DIM,"<f4")
+    unit[0]=1
+    with open_inputs(first) as db:
+        db.execute("UPDATE pieces SET vec=?",(unit.tobytes(),))
+    materialize(first,silent)
+    snapshot(second,[dict(original,id="different-group"),dict(id="b",title="two",abstract="")])
+    receipt=prepare_inputs(second,silent,cache_path=tmp_path/"none",snapshots=tmp_path)
+    assert receipt["cached_inputs"]==1 and receipt["uncached_inputs"]==1
+    with open_inputs(second) as db:
+        assert db.execute("SELECT vec FROM inputs WHERE cached=1").fetchone()[0]==unit.tobytes()

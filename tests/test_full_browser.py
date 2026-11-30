@@ -1,0 +1,108 @@
+"""Serve the actual static release over HTTP and exercise both rendering backends in Chromium."""
+import functools
+from io import BytesIO
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os
+from threading import Thread
+
+import pytest
+from PIL import Image
+from playwright.sync_api import expect, sync_playwright
+
+from atlas.full_site import install_site
+from test_full_release import fixture
+
+
+@pytest.fixture(scope="module")
+def fixture_url(tmp_path_factory):
+    folder=tmp_path_factory.mktemp("full-browser")
+    release,_=fixture(folder)
+    install_site(release,folder.name,base="web/")
+    handler=functools.partial(SimpleHTTPRequestHandler,directory=release)
+    server=ThreadingHTTPServer(("127.0.0.1",0),handler)
+    thread=Thread(target=server.serve_forever,daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}/"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+@pytest.mark.parametrize("mobile",[False,True])
+def test_browse_full_population_and_change_projection(fixture_url,mobile):
+    with sync_playwright() as pw:
+        channel=os.getenv("ATLAS_BROWSER_CHANNEL","msedge" if os.name=="nt" else "chromium")
+        browser=pw.chromium.launch(channel=channel,args=["--disable-webgl"] if mobile else [])
+        page=browser.new_page(viewport={"width":390 if mobile else 1440,"height":850},device_scale_factor=1)
+        failures=[]
+        page.on("pageerror",lambda exc:failures.append(str(exc)))
+        page.goto(fixture_url)
+        count=page.locator("#count")
+        expect(count).to_have_text("48 visible",timeout=20000)
+        expect(page.locator("#projection")).to_be_enabled()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert page.locator("#canvas").bounding_box()["height"]>=300
+        if mobile:
+            assert page.locator("#canvas").evaluate("c=>!!c.getContext('2d')")
+        search=page.get_by_role("searchbox")
+        search.fill("optic fiel")
+        expect(count).to_have_text("20 visible")
+        search.fill("René Astrom")
+        expect(count).to_have_text("24 visible")
+        page.locator("#maxLikes").fill("0")
+        expect(count).to_have_text("5 visible")
+        page.locator("#year").select_option("2020")
+        expect(count).to_have_text("2 visible")
+        page.locator("#subject").select_option("physics.optics")
+        expect(count).to_have_text("0 visible")
+        page.get_by_role("button",name="Reset filters").click()
+        search.fill("2611.00002v1")
+        expect(count).to_have_text("1 visible")
+        page.locator("#side .paper-row").click()
+        expect(page.locator("#side h2")).to_have_text("Optical fields record 2")
+        expect(page.locator("#side .abstract")).to_contain_text("Title-only")
+        expect(page.locator("#side .external")).to_have_attribute("href","https://www.alphaxiv.org/abs/2611.00002")
+        expect(page.locator("#side .paper-row")).to_have_count(10)
+        page.locator("#side .paper-row").first.click()
+        expect(page.locator("#side h2")).to_have_text("Optical fields record 3")
+        page.get_by_role("button",name="Reset filters").click()
+        page.get_by_role("button",name="Topics",exact=True).click()
+        page.locator(".topic-row",has_text="Quantum inference").click()
+        expect(count).to_have_text("20 visible")
+        expect(page.locator("#side h3")).to_have_text("Papers supporting this name")
+        expect(page.locator("#side .paper-row")).to_have_count(2)
+        for layout,score in (("pca","10.00%"),("shuffle","5.00%"),("umap","20.00%")):
+            page.locator("#projection").select_option(layout)
+            expect(page.locator("#layoutScore")).to_contain_text(score)
+        page.get_by_role("button",name="Reset filters").click()
+        diameters=[]
+        for ordinal in (3,4):
+            search.fill(f"group-{ordinal:03d}")
+            expect(count).to_have_text("1 visible")
+            page.get_by_role("button",name="Fit the map").click()
+            pixels=Image.open(BytesIO(page.locator("#canvas").screenshot())).convert("RGB")
+            cx,cy=pixels.width//2,pixels.height//2
+            background=pixels.getpixel((3,3))
+            def filled(x):
+                return max(abs(a-b) for a,b in zip(pixels.getpixel((x,cy)),background))>35
+            left=right=cx
+            while left>0 and filled(left):left-=1
+            while right<pixels.width and filled(right):right+=1
+            diameters.append(right-left-1)
+        # A factor of sixteen in likes gives a factor of four in diameter, within a pixel of raster rounding.
+        assert abs(diameters[0]-2*10**.5)<=2 and abs(diameters[1]-2*160**.5)<=2
+        search.fill("group-004")
+        expect(count).to_have_text("1 visible")
+        page.get_by_role("button",name="Fit the map").click()
+        canvas=page.locator("#canvas")
+        canvas.press("+")
+        canvas.press("ArrowLeft")
+        page.get_by_role("button",name="Fit the map").click()
+        box=canvas.bounding_box()
+        # A 1,600-like point has a radius of sqrt(160), so a click ten CSS pixels out is still inside.
+        canvas.click(position={"x":box["width"]/2+10,"y":box["height"]/2})
+        expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
+        assert not failures,failures
+        browser.close()

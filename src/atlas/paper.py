@@ -18,9 +18,8 @@ def pct(v):
     return "n/a" if v is None else f"{100*v:.2f}%"
 
 
-def make_paper(path,manifest,evaluation,clusters,figdir,comparison=None,budget=None):
-    """Report reportable units, comparators and uncertainty on fixed-layout pages."""
-    path.parent.mkdir(parents=True,exist_ok=True)
+def paper_layout(figdir):
+    """Common publication fonts and measure for the historical and full-catalog editions."""
     fonts=Path(get_data_path())/"fonts/ttf"
     for alias,name in [("AtlasSans","DejaVuSans.ttf"),("AtlasSerif","DejaVuSerif.ttf"),("AtlasBold","DejaVuSans-Bold.ttf")]:
         pdfmetrics.registerFont(TTFont(alias,str(fonts/name)))
@@ -41,6 +40,23 @@ def make_paper(path,manifest,evaluation,clusters,figdir,comparison=None,budget=N
                 ("VALIGN",(0,0),(-1,-1),"TOP"),("LINEBELOW",(0,0),(-1,-1),.3,colors.HexColor("#d1d9ce")),
                 ("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),2)]));story.extend([obj,Spacer(1,6)])
     def link(url,title): return '<link color="#006c5b" href="'+escape(url)+'">'+escape(title)+'</link>'
+    return story,p,image,table,link
+
+
+def write_document(path,title,snapshot,story):
+    path.parent.mkdir(parents=True,exist_ok=True)
+    def footer(canvas,doc):
+        canvas.setFont("AtlasSans",8);canvas.setFillColor(colors.HexColor("#51685b"))
+        canvas.drawString(22*mm,12*mm,"PAPER ATLAS   /   "+snapshot)
+        canvas.drawRightString(A4[0]-22*mm,12*mm,str(doc.page))
+    doc=SimpleDocTemplate(str(path),pagesize=A4,leftMargin=20*mm,rightMargin=20*mm,topMargin=16*mm,bottomMargin=21*mm,
+              title=title,author="Libor “Burny” Burian",invariant=1)
+    doc.build(story,onFirstPage=footer,onLaterPages=footer)
+
+
+def make_paper(path,manifest,evaluation,clusters,figdir,comparison=None,budget=None):
+    """Report reportable units, comparators and uncertainty on fixed-layout pages."""
+    story,p,image,table,link=paper_layout(figdir)
     primary=evaluation["primary"];rows=evaluation["seeds"];r=rows[0];alt=evaluation["pca_ablation"]
     def avg(key):return sum(row[key] for row in rows)/len(rows)
     def pp(v):return f"{100*v:.2f}"
@@ -110,10 +126,4 @@ def make_paper(path,manifest,evaluation,clusters,figdir,comparison=None,budget=N
     p("Restore the dated snapshot and run the offline build to reproduce tables, figures and the website. The archive includes checksums, paper metadata, embeddings, coordinates, supporting label IDs and per-seed scores. "+" · ".join([link(HUB,"Dataset and numerical artifacts"),link(GITHUB,"Code and instructions"),link(f"{GITHUB}/blob/main/{protocol_dir}/planned-runs.md","Run matrix")]))
     p("AI statement","Sub")
     p("A human provided the exact specification. Codex wrote the codebase and this paper to execute it. Human cleanup and rewriting are in progress.","CaptionText")
-    def footer(canvas,doc):
-        canvas.setFont("AtlasSans",8);canvas.setFillColor(colors.HexColor("#51685b"))
-        canvas.drawString(22*mm,12*mm,"PAPER ATLAS   /   "+manifest["snapshot"])
-        canvas.drawRightString(A4[0]-22*mm,12*mm,str(doc.page))
-    doc=SimpleDocTemplate(str(path),pagesize=A4,leftMargin=20*mm,rightMargin=20*mm,topMargin=16*mm,bottomMargin=21*mm,
-              title=title,author="Libor “Burny” Burian",invariant=1)
-    doc.build(story,onFirstPage=footer,onLaterPages=footer)
+    write_document(path,title,manifest["snapshot"],story)
