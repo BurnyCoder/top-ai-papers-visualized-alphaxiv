@@ -75,6 +75,12 @@ def prepare_inputs(folder, progress, *, cache_path=None, snapshots=None):
     sha = manifest["content_sha256"]
     encoding = tiktoken.get_encoding("cl100k_base")
     with open_inputs(folder) as db, cached_vectors(folder,cache_path or CACHE/"embeddings.sqlite3",snapshots=snapshots) as lookup:
+        # A long preflight on rotational storage otherwise flushes scattered hash-index pages after nearly every
+        # 5,000-paper transaction. These settings apply only to this unpaid, rebuildable writer connection.
+        # SQLite groups the WAL writes by database page when checkpointing. https://sqlite.org/wal.html#ckpt
+        db.execute("PRAGMA cache_size=-393216")
+        db.execute("PRAGMA wal_autocheckpoint=65536")
+        db.execute("PRAGMA synchronous=NORMAL")
         db.executescript(SCHEMA)
         previous = db.execute("SELECT sha FROM fingerprint").fetchone()
         if previous and previous != (sha,):
