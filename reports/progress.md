@@ -283,3 +283,83 @@ The literature review, state-of-the-art review, preregistration and run matrix a
 - 2026-11-26T15:32:24+00:00 · 2026-11-26-over-10 · Offline build · 0/4
 
 - 2026-11-26T15:33:19+00:00 · 2026-11-26-over-10 · Complete · 4/4 papers=100942, clusters=725, recall_at_10=0.0896187909888847, coverage=verified
+
+- 2026-11-30T09:31:21+00:00 · 2026-11-30-all · Locate full-catalog boundary · 0/2 page_size=200
+
+- 2026-11-30T09:32:07+00:00 · 2026-11-30-all · Full-catalog feed pages · 0/35291 raw_rows=0, model_spend_usd=0
+
+- 2026-11-30T09:33:09+00:00 · 2026-11-30-all · Full-catalog feed pages · 213/35291 raw_rows=42282, model_spend_usd=0
+
+- 2026-11-30T09:34:11+00:00 · 2026-11-30-all · Full-catalog feed pages · 438/35291 raw_rows=86943, model_spend_usd=0
+
+- 2026-11-30T09:35:15+00:00 · 2026-11-30-all · Full-catalog feed pages · 673/35291 raw_rows=133592, model_spend_usd=0
+
+- 2026-11-30T09:36:18+00:00 · 2026-11-30-all · Full-catalog feed pages · 895/35291 raw_rows=177659, model_spend_usd=0
+
+- 2026-11-30T09:37:22+00:00 · 2026-11-30-all · Full-catalog feed pages · 1149/35291 raw_rows=228078, model_spend_usd=0
+
+- 2026-11-30T09:38:27+00:00 · 2026-11-30-all · Full-catalog feed pages · 1405/35291 raw_rows=278894, model_spend_usd=0
+
+- 2026-11-30T09:39:33+00:00 · 2026-11-30-all · Full-catalog feed pages · 1633/35291 raw_rows=324152, model_spend_usd=0
+
+- 2026-11-30T09:40:36+00:00 · 2026-11-30-all · Full-catalog feed pages · 1830/35291 raw_rows=363255, model_spend_usd=0
+
+- 2026-11-30T09:41:42+00:00 · 2026-11-30-all · Full-catalog feed pages · 2047/35291 raw_rows=406331, model_spend_usd=0
+
+- 2026-11-30T09:42:47+00:00 · 2026-11-30-all · Full-catalog feed pages · 2244/35291 raw_rows=445434, model_spend_usd=0
+
+- 2026-11-30T09:43:53+00:00 · 2026-11-30-all · Full-catalog feed pages · 2436/35291 raw_rows=483546, model_spend_usd=0
+
+- 2026-11-30T09:44:57+00:00 · 2026-11-30-all · Full-catalog feed pages · 2604/35291 raw_rows=516894, model_spend_usd=0
+
+- 2026-11-30T09:45:59+00:00 · 2026-11-30-all · Full-catalog feed pages · 2756/35291 raw_rows=547066, model_spend_usd=0
+
+- 2026-11-30T09:47:32+00:00 · 2026-11-30-all · Full-catalog feed pages · 2916/35291 raw_rows=578826, model_spend_usd=0
+
+- 2026-11-30T09:48:33+00:00 · 2026-11-30-all · Full-catalog feed pages · 3046/35291 raw_rows=604631, model_spend_usd=0
+
+- 2026-11-30T09:49:34+00:00 · 2026-11-30-all · Full-catalog feed pages · 3173/35291 raw_rows=629842, model_spend_usd=0
+
+- 2026-11-30T09:50:34+00:00 · 2026-11-30-all · Full-catalog feed pages · 3297/35291 raw_rows=654456, model_spend_usd=0
+
+- 2026-11-30T09:51:39+00:00 · 2026-11-30-all · Full-catalog feed pages · 3442/35291 raw_rows=683237, model_spend_usd=0
+
+- 2026-11-30T09:52:42+00:00 · 2026-11-30-all · Full-catalog feed pages · 3566/35291 raw_rows=707851, model_spend_usd=0
+
+- 2026-11-30T09:53:49+00:00 · 2026-11-30-all · Full-catalog feed pages · 3688/35291 raw_rows=732068, model_spend_usd=0
+
+- 2026-11-30T09:54:52+00:00 · 2026-11-30-all · Full-catalog feed pages · 3827/35291 raw_rows=759661, model_spend_usd=0
+
+- 2026-11-30T09:55:58+00:00 · 2026-11-30-all · Full-catalog feed pages · 3969/35291 raw_rows=787848, model_spend_usd=0
+
+- 2026-11-30T09:57:04+00:00 · 2026-11-30-all · Full-catalog feed pages · 4088/35291 raw_rows=811468, model_spend_usd=0
+
+- 2026-11-30T09:58:09+00:00 · 2026-11-30-all · Full-catalog feed pages · 4208/35291 raw_rows=835288, model_spend_usd=0
+
+- 2026-11-30T09:59:10+00:00 · 2026-11-30-all · Full-catalog feed pages · 4326/35291 raw_rows=858711, model_spend_usd=0
+
+- 2026-11-30T10:00:13+00:00 · 2026-11-30-all · Full-catalog feed pages · 4457/35291 raw_rows=884716, model_spend_usd=0
+
+- 2026-11-30T10:01:18+00:00 · 2026-11-30-all · Full-catalog feed pages · 4575/35291 raw_rows=908139, model_spend_usd=0
+
+- 2026-11-30T10:02:24+00:00 · 2026-11-30-all · Full-catalog feed pages · 4697/35291 raw_rows=932356, model_spend_usd=0
+
+- 2026-11-30T10:03:27+00:00 · 2026-11-30-all · Full-catalog feed pages · 4793/35291 raw_rows=951412, model_spend_usd=0
+
+- 2026-11-30T10:04:28+00:00 · 2026-11-30-all · Full-catalog feed pages · 4898/35291 raw_rows=972253, model_spend_usd=0
+
+- 2026-11-30T10:05:30+00:00 · 2026-11-30-all · Full-catalog feed pages · 4993/35291 raw_rows=991112, model_spend_usd=0
+
+- 2026-11-30T10:06:33+00:00 · 2026-11-30-all · Full-catalog feed pages · 5061/35291 raw_rows=1004610, model_spend_usd=0
+
+- 2026-11-30T10:07:42+00:00 · 2026-11-30-all · Full-catalog feed pages · 5169/35291 raw_rows=1026048, model_spend_usd=0
+
+- 2026-11-30T10:08:45+00:00 · 2026-11-30-all · Full-catalog feed pages · 5264/35291 raw_rows=1044904, model_spend_usd=0
+
+- 2026-11-30T10:10:47+00:00 · 2026-11-30-all · Full-catalog feed pages · 5318/35291 raw_rows=1055623, model_spend_usd=0
+
+- 2026-11-30T10:11:53+00:00 · 2026-11-30-all · Full-catalog feed pages · 5389/35291 raw_rows=1069718, model_spend_usd=0
+
+- 2026-11-30T10:12:53+00:00 · 2026-11-30-all · Full-catalog feed pages · 5491/35291 raw_rows=1089965, model_spend_usd=0
+
+- 2026-11-30T10:13:56+00:00 · 2026-11-30-all · Full-catalog feed pages · 5615/35291 raw_rows=1114579, model_spend_usd=0

@@ -1,0 +1,57 @@
+"""Mirror aggregate status from one named run to the existing public dataset until release."""
+import argparse
+import json
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from atlas.io import HUB, PACKAGE, ROOT, read_json
+
+
+FIELDS = {"stage","snapshot","done","total","updated_at","raw_rows","elapsed_seconds",
+          "estimated_stage_seconds_left","papers","clusters","api_limit_usd","confirmed_usd",
+          "held_usd","model_spend_usd","seed","recall_at_10","device"}
+
+
+def page():
+    """The public shell reads one small status document. Every emitted field is allowlisted."""
+    source = (PACKAGE/"web"/"progress.html").read_text(encoding="utf-8")
+    feed = HUB+"/resolve/main/studies/all/progress.json"
+    target = ROOT/"docs"/"all"/"progress.html"
+    target.parent.mkdir(exist_ok=True)
+    target.write_text(source.replace("fetch('progress.json'","fetch('"+feed+"'")
+                      .replace("refresh,3500","refresh,60000"),encoding="utf-8",newline="\n")
+
+
+def mirror(snapshot,interval):
+    executable = shutil.which("hf")
+    if not executable:raise RuntimeError("The authenticated hf command is required to publish run progress")
+    previous = None
+    while True:
+        state = read_json(ROOT/"results"/"progress.json")
+        if state.get("snapshot")!=snapshot:
+            raise RuntimeError("Another snapshot owns the local dashboard")
+        safe = {k:v for k,v in state.items() if k in FIELDS}
+        safe.setdefault("api_limit_usd",65)
+        if safe!=previous:
+            with tempfile.TemporaryDirectory() as tmp:
+                local = Path(tmp)/"progress.json"
+                local.write_text(json.dumps(safe,ensure_ascii=False)+"\n",encoding="utf-8")
+                result = subprocess.run([executable,"upload","BurnyCoder/alphaxiv-paper-atlas",str(local),
+                        "studies/all/progress.json","--type","dataset","--commit-message",
+                        "Update the full-catalog run dashboard"],check=False)
+            if not result.returncode:previous = safe
+        if state["stage"] in ("Full edition published","Stopped") and safe==previous:return
+        time.sleep(interval)
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--snapshot",required=True)
+    parser.add_argument("--interval",type=int,default=900)
+    parser.add_argument("--shell-only",action="store_true")
+    args=parser.parse_args()
+    page()
+    if not args.shell_only:mirror(args.snapshot,max(60,args.interval))
