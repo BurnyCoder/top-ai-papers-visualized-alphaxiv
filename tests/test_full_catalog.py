@@ -149,9 +149,43 @@ def test_partial_reconciliation_saves_observations_without_freezing_the_snapshot
         for width,page,sequence in ((4,0,"9865"),(4,1,"4321"),(3,0,"987"),(3,1,"654")):
             seen=[source[int(i)] for i in sequence]
             db.execute("INSERT INTO pages VALUES(?,?,?,?,?,?)",observe(lambda *_:seen,(width,page)))
-    receipt=read_json(reconcile(tmp_path,feed(source)))
+    def interrupt(*_):
+        raise RuntimeError("connection interrupted")
+    with pytest.raises(RuntimeError,match="connection interrupted"):
+        reconcile(tmp_path,interrupt)
+    saved,=(work/"prefix-checks").glob("*.json")
+    cutoff=read_json(saved)["through_key"]
+    with sqlite3.connect(work/"pages.sqlite3") as db:
+        db.execute("INSERT INTO pages VALUES(?,?,?,?,?,?)",observe(feed(source),(3,2)))
+    receipt=read_json(reconcile(tmp_path,feed(source),saved.name))
+    assert receipt["through_key"]==cutoff
     before,after=receipt["observations"][0],receipt["observations"][-1]
     assert before["unwitnessed_transitions"]==1 and after["unwitnessed_transitions"]==0
     assert sum(x["count"] for x in after["only_in_pass"])==0
     assert after["archived_supplemental_pages"]>0 and not (tmp_path/"manifest.json").exists()
+
+
+def test_repair_uses_observed_rank_displacement_only_for_its_own_pass():
+    import sqlite3
+    from atlas.full_catalog import page_data
+    from atlas.full_coverage import create_supplement_table, key, supplement
+
+    rows=[row(f"{i:05d}",0) for i in range(6500,0,-1)]
+    calls=[]
+    def fetch(page,width):
+        calls.append((page,width))
+        return rows[page*width:(page+1)*width]
+    with sqlite3.connect(":memory:") as db:
+        create_supplement_table(db)
+        memo={}
+        def locate(owner,rank):
+            calls.clear()
+            target=key(page_data([rows[rank]])[0])
+            supplement(db,fetch,owner,target,rank-1650,0,memo)
+            assert any(p*w<=rank<(p+1)*w for p,w in calls)
+            return len(calls)
+        cold=locate(0,2800)
+        assert cold>3
+        assert locate(0,4700)<=3
+        assert locate(1,4700)>3
 
