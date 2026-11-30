@@ -5,19 +5,20 @@ import hashlib
 import json
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor, wait as wait_futures
 from decimal import Decimal
 
+import httpx
 import numpy as np
 from openai import APIConnectionError, APIStatusError
 
-from .batch_inputs import CAP_USD, DIM, EMBEDDER, open_inputs, prepare_inputs
+from .batch_dispatch import JOB_TOKENS, WORKERS, poll_jobs, queue_capacity, submit_wave
+from .batch_inputs import CAP_USD, DIM, EMBEDDER, MAX_PIECE, open_inputs, prepare_inputs
 from .batch_jobs import (NANO, apply_embedding, batch_dir, checked_response, finish_job, prepare_embedding_job,
-                         setup, submit, totals, write_job)
+                         setup, totals, write_job)
 from .inference import LABEL_INSTRUCTION, LABEL_SCHEMA, NAMER, digest, hosted_client
 from .io import LOG, RESULTS, file_hash, now, read_json, save_json
 
-# Below the documented 20M queued-token limit for the Build tier. A validation rejection reduces it further.
-INITIAL_QUEUE = 16_000_000
 TERMINAL = {"completed","expired","failed","cancelled"}
 
 
@@ -25,9 +26,10 @@ def label_instruction(attempts):
     return LABEL_INSTRUCTION+(" Check the evidence IDs exactly." if attempts else "")
 
 
-def prepare_label_job(db,folder):
+def prepare_label_job(db,folder,*,max_tokens=JOB_TOKENS):
     """Use the registered Luna prompt and response schema, and reserve a UTF-8 upper bound on input tokens."""
     groups = []
+    tokens = 0
     for group,raw,attempts in db.execute("""SELECT t.id,t.payload,COALESCE(r.attempts,0) FROM label_tasks t
             LEFT JOIN label_rejections r ON r.label=t.id LEFT JOIN label_claim c ON c.label=t.id
             WHERE t.result IS NULL AND c.label IS NULL ORDER BY t.id LIMIT 256"""):
@@ -38,6 +40,9 @@ def prepare_label_job(db,folder):
         upper = len(json.dumps(body,ensure_ascii=False).encode())+4096
         if upper>272000:
             raise ValueError("Luna request exceeds the priced context band")
+        if tokens + upper > max_tokens:
+            break
+        tokens += upper
         groups.append(([group],body,upper,1300))
         LOG.info("Luna Batch input cluster=%d\n%s",group,json.dumps(body,ensure_ascii=False))
     return write_job(db,folder,"labels",groups) if groups else None
@@ -88,7 +93,7 @@ def fetch_output(client,file_id,dest):
 
 def ingest(db,folder,job,phase,batch,client):
     """Account for delivered results in both files, including partial output on an expired job."""
-    for kind,file_id in (("output",batch.output_file_id),("errors",batch.error_file_id)):
+    for kind,file_id in (("output",batch.get("output_file_id")),("errors",batch.get("error_file_id"))):
         if file_id is None:
             continue
         dest = batch_dir(folder)/f"{job}-{kind}.jsonl"
@@ -105,15 +110,13 @@ def ingest(db,folder,job,phase,batch,client):
                 with db:
                     db.execute("""UPDATE requests SET state=?,receipt=? WHERE job=? AND cid=? AND state='pending'""",
                                ("unexecuted" if known_unsent else "uncertain",json.dumps(err),job,cid))
-    if batch.status=="failed" and not batch.in_progress_at and not batch.output_file_id:
+    if batch["status"]=="failed" and not batch.get("in_progress_at") and not batch.get("output_file_id"):
         # OpenAI documents 'failed' as failing input-file validation, before the queue runs.
         with db:
             db.execute("UPDATE requests SET state='unexecuted' WHERE job=? AND state='pending'",(job,))
-    finish_job(db,job,batch.status)
-    evidence = batch.model_dump(mode="json")
-    save_json(batch_dir(folder)/f"{job}-status.json",evidence)
-    if batch.status=="failed":
-        errors = (evidence.get("errors") or {}).get("data",[])
+    finish_job(db,job,batch["status"])
+    if batch["status"]=="failed":
+        errors = (batch.get("errors") or {}).get("data",[])
         if errors and all(e.get("code")=="token_limit_exceeded" for e in errors):
             return "queue_full"
         raise RuntimeError(f"OpenAI rejected {phase} Batch {job}. See the saved provider status.")
@@ -121,68 +124,105 @@ def ingest(db,folder,job,phase,batch,client):
 
 
 def money_report(db,folder):
-    balance = totals(db)
-    result = dict(updated_at=now(),currency="USD",cap_usd=CAP_USD,
+    db.execute("BEGIN")
+    with db:
+        balance = totals(db)
+        result = dict(updated_at=now(),currency="USD",cap_usd=CAP_USD,
                   confirmed_usd=balance["confirmed_nano_usd"]/NANO,held_usd=balance["held_nano_usd"]/NANO,
                   by_phase={},delivery="OpenAI Batch",prices="https://developers.openai.com/api/docs/pricing")
-    for phase,confirmed in db.execute("""SELECT j.phase,SUM(r.billed) FROM requests r
-                          JOIN jobs j ON r.job=j.id GROUP BY j.phase"""):
-        result["by_phase"][phase] = confirmed/NANO
+        for phase,confirmed in db.execute("""SELECT j.phase,SUM(r.billed) FROM requests r
+                              JOIN jobs j ON r.job=j.id GROUP BY j.phase"""):
+            result["by_phase"][phase] = confirmed/NANO
     save_json(folder/"batch-spend.json",result)
     return result
 
 
-def queue_pass(db,folder,phase,progress,client,limit,total):
-    """Poll and advance a durable queue once. A transport retry always returns through stored job state."""
+def retrieve_ready(folder,phase,client):
+    """A single results writer settles receipts while the scheduler refills the provider queue."""
+    with open_inputs(folder) as db:
+        jobs=list(db.execute("SELECT id FROM jobs WHERE phase=? AND state='ready' ORDER BY id LIMIT ?",(phase,WORKERS)))
+        for job, in jobs:
+            batch=read_json(batch_dir(folder)/f"{job}-status.json")
+            ingest(db,folder,job,phase,batch,client)
+
+
+def queue_pass(db,folder,phase,progress,client,total):
+    """Poll, submit independent jobs concurrently, and leave terminal files durably queued for retrieval."""
     prepare=prepare_embedding_job if phase=="embeddings" else prepare_label_job
     table,field=("pieces","vec") if phase=="embeddings" else ("label_tasks","result")
-    active=list(db.execute("SELECT id,remote FROM jobs WHERE phase=? AND state='active' ORDER BY id",(phase,)))
-    for job,remote in active:
-        batch=client.batches.retrieve(remote)
-        if batch.status in TERMINAL and ingest(db,folder,job,phase,batch,client)=="queue_full":
-            limit=max(1_200_000,limit//2)
+    active=list(db.execute("SELECT id,remote,input_tokens FROM jobs WHERE phase=? AND state='active' ORDER BY id",(phase,)))
+    validated = 0
+    for job,tokens,batch in poll_jobs(client,active):
+        if batch.status in TERMINAL:
+            save_json(batch_dir(folder)/f"{job}-status.json",batch.model_dump(mode="json"))
+            state="validation" if batch.status=="failed" else "ready"
+            with db:db.execute("UPDATE jobs SET state=?,updated=? WHERE id=?",(state,now(),job))
+        elif batch.status in ("in_progress","finalizing"):
+            validated += tokens
+    refusals=[]
+    for job, in db.execute("SELECT id FROM jobs WHERE phase=? AND state='validation'",(phase,)).fetchall():
+        batch=read_json(batch_dir(folder)/f"{job}-status.json")
+        if ingest(db,folder,job,phase,batch,client)=="queue_full":
+            refusals.extend(batch["errors"]["data"])
+    limit=queue_capacity(db,phase,validated,refusals)
+    pending=[r[0] for r in db.execute("""SELECT id FROM jobs WHERE phase=? AND state IN
+             ('prepared','held','submitting') ORDER BY id LIMIT ?""",(phase,WORKERS))]
+    submit_wave(folder,pending,client)
+    queued=db.execute("""SELECT COALESCE(SUM(input_tokens),0) FROM jobs WHERE phase=?
+                         AND state IN ('prepared','held','submitting','active')""",(phase,)).fetchone()[0]
+    wave=[]
+    while len(wave)<WORKERS and limit-queued>=MAX_PIECE:
+        job=prepare(db,folder,max_tokens=min(limit-queued,JOB_TOKENS))
+        if job is None:break
+        wave.append(job)
+        queued+=db.execute("SELECT input_tokens FROM jobs WHERE id=?",(job,)).fetchone()[0]
+    submit_wave(folder,wave,client)
     events=money_report(db,folder)
     remain=db.execute(f"SELECT COUNT(*) FROM {table} WHERE {field} IS NULL").fetchone()[0]
+    active_count,active_tokens=db.execute("""SELECT COUNT(*),COALESCE(SUM(input_tokens),0) FROM jobs
+                                             WHERE phase=? AND state='active'""",(phase,)).fetchone()
+    ready=db.execute("SELECT COUNT(*) FROM jobs WHERE phase=? AND state='ready'",(phase,)).fetchone()[0]
     progress("OpenAI Batch "+phase,total-remain,total,confirmed_usd=events["confirmed_usd"],
-             held_usd=events["held_usd"],api_limit_usd=CAP_USD)
-    if not remain:return limit,0
-    pending=list(db.execute("""SELECT id FROM jobs WHERE phase=? AND state IN
-                  ('prepared','held','submitting') ORDER BY id""",(phase,)))
-    if pending:
-        for (job,) in pending:
-            if not submit(db,folder,job,client):LOG.info("Reconciling acknowledgement for Batch %d",job)
-        return limit,30
-    queued=db.execute("SELECT COALESCE(SUM(input_tokens),0) FROM jobs WHERE phase=? AND state='active'",(phase,)).fetchone()[0]
-    while queued<limit-1_199_999:
-        job=prepare(db,folder)
-        if job is None:break
-        submit(db,folder,job,client)
-        queued+=db.execute("SELECT input_tokens FROM jobs WHERE id=?",(job,)).fetchone()[0]
-    return limit,45
+             held_usd=events["held_usd"],api_limit_usd=CAP_USD,active_batches=active_count,
+             queued_input_tokens=active_tokens,queue_target_tokens=limit,result_files_waiting=ready)
+    if not remain and not (queued or ready):return 0,ready
+    return (1 if len(wave)==WORKERS and limit-queued>=MAX_PIECE else 30),ready
 
 
 def run_queue(folder,phase,progress,client=None):
     """Resume previously submitted jobs first and batch missing pieces within the available queue and credit."""
-    limit = INITIAL_QUEUE
-    with open_inputs(folder) as db:
+    with open_inputs(folder) as db, ThreadPoolExecutor(max_workers=1) as retrieval:
         setup(db)
         table,field=("pieces","vec") if phase=="embeddings" else ("label_tasks","result")
-        if not db.execute(f"SELECT 1 FROM {table} WHERE {field} IS NULL LIMIT 1").fetchone():
+        unsettled=db.execute("""SELECT 1 FROM jobs WHERE phase=? AND state IN
+                             ('prepared','held','submitting','active','validation','ready') LIMIT 1""",(phase,)).fetchone()
+        if not unsettled and not db.execute(f"SELECT 1 FROM {table} WHERE {field} IS NULL LIMIT 1").fetchone():
             money_report(db,folder)
             return
         total=db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
         client=client or hosted_client(True)
+        result_task=None
         while True:
             try:
-                limit,wait=queue_pass(db,folder,phase,progress,client,limit,total)
-                if not wait:return
-            except (APIConnectionError,APIStatusError) as error:
+                if result_task and result_task.done():
+                    completed,result_task=result_task,None
+                    completed.result()
+                delay,ready=queue_pass(db,folder,phase,progress,client,total)
+                if ready and result_task is None:
+                    result_task=retrieval.submit(retrieve_ready,folder,phase,client)
+                if not delay:
+                    if result_task:result_task.result()
+                    return
+            except (APIConnectionError,APIStatusError,httpx.TransportError) as error:
                 status=getattr(error,"status_code",None)
                 if getattr(error,"code",None)=="insufficient_quota":raise
                 if status is not None and status not in (408,409,429) and status<500:raise
                 LOG.warning("Transient Batch connection issue (%s). Retry from durable state.",status or "transport")
-                wait=45
-            time.sleep(wait)
+                delay=45
+            if result_task:
+                wait_futures([result_task],timeout=delay)
+            else:
+                time.sleep(delay)
 
 
 def artifacts(folder):

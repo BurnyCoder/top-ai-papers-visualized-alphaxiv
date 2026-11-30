@@ -12,11 +12,16 @@ from .batch_inputs import open_inputs
 from .batch_jobs import batch_dir
 from .batch_run import artifacts
 from .geometry import SEEDS
-from .io import file_hash, read_json, save_json
+from .io import census_path, file_hash, read_json, save_json
 
 METADATA=("manifest.json","papers.jsonl.gz","cost-preflight.json","funding-check.json","embedding-info.json",
           "labels.json","evaluation.json","batch-spend.json","neighbor-audit.json","display-seed.json","release-audit.json")
 IDENTITY_FILES=("raw-group-discrepancy.json","group-identity-evidence.json")
+
+
+def metadata_path(folder,name):
+    """Keep the portable release name independent of the volume holding the compressed corpus."""
+    return census_path(folder) if name=="papers.jsonl.gz" else folder/name
 
 
 def place(source,dest):
@@ -128,7 +133,7 @@ def public_traces(folder,target):
 def stage_release(folder,target,report):
     """Allowlist every source path. The private Batch database and provider envelopes never enter this tree."""
     root=artifacts(folder)
-    for name in METADATA:place(folder/name,target/name)
+    for name in METADATA:place(metadata_path(folder,name),target/name)
     for name in IDENTITY_FILES:
         if (folder/name).is_file():place(folder/name,target/name)
     for name in numerical_files():place(root/name,target/"numeric"/name)
@@ -163,7 +168,8 @@ def restore_source(source,folder,*,with_vectors=True):
     for name in [*METADATA,*optional,*("numeric/"+n for n in numerical_files())]:
         src=source/name
         if file_hash(src)!=listing["files"][name]["sha256"]:raise ValueError(f"Frozen checksum differs for {name}")
-        dest=root/name.removeprefix("numeric/") if name.startswith("numeric/") else folder/name
+        dest=root/name.removeprefix("numeric/") if name.startswith("numeric/") else metadata_path(folder,name)
+        if name=="papers.jsonl.gz" and not dest.exists():dest=root/name
         if dest.exists() and file_hash(dest)!=listing["files"][name]["sha256"]:
             raise ValueError(f"A different frozen artifact already exists at {dest}")
         place(src,dest)

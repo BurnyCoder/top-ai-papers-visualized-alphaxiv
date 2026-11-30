@@ -34,6 +34,20 @@ def test_all_includes_zero_exclusives_ties_versions_and_empty_boundary(tmp_path)
     assert run(tmp_path, lambda *_: pytest.fail("Frozen census caused a network call")) == report
 
 
+def test_full_census_is_written_on_the_work_volume_and_packaged_with_its_standard_name(tmp_path):
+    from atlas.full_archive import metadata_path
+    from atlas.io import census_path
+    report = run(tmp_path, feed([row(str(i), 0) for i in range(9)]))
+    expected = tmp_path / "work" / "artifacts" / "papers.jsonl.gz"
+    assert census_path(tmp_path) == metadata_path(tmp_path, "papers.jsonl.gz") == expected
+    assert expected.is_file() and report["count"] == len(papers_at(tmp_path))
+    # Previously released full snapshots may place the compressed census beside their manifest.
+    legacy = tmp_path / "papers.jsonl.gz"
+    expected.rename(legacy)
+    assert census_path(tmp_path) == metadata_path(tmp_path, "papers.jsonl.gz") == legacy
+    assert run(tmp_path, lambda *_: pytest.fail("Legacy snapshot caused a network call")) == report
+
+
 def test_all_resume_uses_committed_pages(tmp_path):
     rows = [row(str(i), 0) for i in range(25)]
     def interrupted(page, size):
