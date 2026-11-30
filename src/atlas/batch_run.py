@@ -210,12 +210,14 @@ def materialize(folder,progress):
         for pos,(key,) in enumerate(db.execute("""SELECT i.hash FROM documents d JOIN inputs i ON i.id=d.input_id
                                                   ORDER BY d.rownum""")):
             ordered.update((("\n" if pos else "")+key).encode())
+        from .full_cache import write_vector_keys
+        keys_sha256=write_vector_keys(db,artifacts(folder))
     vectors.flush()
     del vectors
     os.replace(partial,dest)
     save_json(info,dict(model=EMBEDDER,dimensions=DIM,rows=rows,content_sha256=cost["content_sha256"],
                        ordered_input_sha256=ordered.hexdigest(),vectors_sha256=file_hash(dest),
-                       cache_hits_at_start=cost["cached_inputs"],delivery="OpenAI Batch"))
+                       cache_hits_at_start=cost["cached_inputs"],keys_sha256=keys_sha256,delivery="OpenAI Batch"))
     return dest
 
 

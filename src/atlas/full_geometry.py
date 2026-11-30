@@ -11,9 +11,9 @@ from threadpoolctl import threadpool_limits
 
 from .batch_run import artifacts
 from .collect import CATEGORIES
-from .full_neighbors import build_graph
+from .full_neighbors import build_graph, cpu_search, normalized
 from .geometry import SEEDS, cluster_metrics, projection
-from .io import census_stream, read_json, save_json
+from .io import census_stream, now, read_json, save_json
 
 
 def store_array(path,array):
@@ -102,12 +102,38 @@ def main_arrays(folder,progress):
         raise ValueError("Embedding matrix shape differs from the saved receipt")
     with threadpool_limits(limits=4):
         knn,dist = build_graph(vectors,root/"graph",info["vectors_sha256"],progress)
+        audit_graph(folder,vectors,knn,info["vectors_sha256"],progress)
         pca = stream_pca(vectors,root,progress)
         if not (root/"pca-labels.npy").exists():
             labels,_ = membership(pca)
             store_array(root/"pca-labels.npy",labels)
         seed = seed_arrays(root,vectors,knn,dist,42,progress)
     return vectors,knn,dist,pca,seed
+
+
+def audit_graph(folder,vectors,knn,fingerprint,progress):
+    """Audit fixed random queries on the CPU against every candidate, independently of GPU screening."""
+    output=folder/"neighbor-audit.json"
+    if output.exists():
+        old=read_json(output)
+        if old.get("vectors_sha256")==fingerprint and old.get("mismatched_rows")==0:return old
+    n=len(vectors)
+    sample=np.sort(np.random.default_rng(20261130).choice(n,min(128,n),replace=False))
+    queries=normalized(vectors[sample],np)
+    k=knn.shape[1]-1
+    ids=np.full((len(sample),k),np.iinfo("i4").max,dtype="i4")
+    best=np.full((len(sample),k),-np.inf,dtype="f8")
+    for i in range(0,n,8192):
+        base=normalized(vectors[i:i+8192],np)
+        for j,row in enumerate(sample):
+            cpu_search(queries[j:j+1],base,i,row,ids[j:j+1],best[j:j+1])
+        progress("Audit original neighbors against every paper",min(i+8192,n),n,queries=len(sample))
+    mismatch=np.any(ids!=knn[sample,1:],axis=1)
+    out=dict(vectors_sha256=fingerprint,seed=20261130,query_rows=sample.tolist(),candidates_per_query=n-1,
+             neighbors_checked=k,mismatched_rows=int(mismatch.sum()),mismatch_examples=sample[mismatch][:20].tolist())
+    save_json(output,out)
+    if mismatch.any():raise ValueError("Independent full-corpus cosine audit found different neighbor IDs")
+    return out
 
 
 def recall(xy,reference,*,block=16384):
@@ -140,6 +166,10 @@ def evaluate_full(folder,progress):
     for i in range(0,len(reference),65536):
         digest.update(reference[i:i+65536].astype("<i4",copy=False).tobytes())
     fingerprint = digest.hexdigest()
+    if (folder/"evaluation.json").exists():
+        existing=read_json(folder/"evaluation.json")
+        if existing.get("reference_sha256")==fingerprint and [r["seed"] for r in existing["seeds"]]==list(SEEDS):
+            return existing
     bits = {tag:1<<i for i,tag in enumerate(sorted(CATEGORIES))}
     with census_stream(folder) as stream:
         masks = np.fromiter((sum(bits[tag] for tag in json.loads(s)["subjects"]) for s in stream),dtype=object,count=len(vectors))
@@ -164,7 +194,7 @@ def evaluate_full(folder,progress):
     delta = np.array([r["difference"] for r in scores])
     mean = float(delta.mean())
     radius = float(t.ppf(.975,len(delta)-1)*delta.std(ddof=1)/np.sqrt(len(delta)))
-    out = dict(snapshot=folder.name,n=len(vectors),tagged=int(np.sum(masks!=0)),k=10,seeds=scores,
+    out = dict(snapshot=folder.name,evaluated_at=now(),n=len(vectors),tagged=int(np.sum(masks!=0)),k=10,seeds=scores,
                reference_sha256=fingerprint,primary=dict(mean_difference=mean,ci95=[mean-radius,mean+radius],
                conclusion="supported" if mean>radius else "falsified" if mean+radius<=0 else "inconclusive"),
                pca_ablation=cluster_metrics(np.load(root/"pca-labels.npy"),base["labels"],masks,42))
