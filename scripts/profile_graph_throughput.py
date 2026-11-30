@@ -6,6 +6,7 @@ from time import perf_counter
 import numpy as np
 
 from atlas.full_neighbors import CUDA_DOT, gpu_search, normalized
+from atlas.gpu_memory import graph_tiles
 from atlas.io import RESULTS, now, save_json
 
 
@@ -14,10 +15,7 @@ def measure(folder, previous):
     import cupy as cp
     inputs = np.load(previous/"embeddings.npy", mmap_mode="r")
     size, dimensions = inputs.shape
-    available = cp.cuda.runtime.memGetInfo()[0]
-    # Match the production catalog tile and microbatch in atlas.full_neighbors.build_graph.
-    tile = max(256, min(32768, int(available*.16/(12*dimensions))//256*256))
-    micro = 1024
+    query_block,tile,micro = graph_tiles(cp,dimensions)
     rng = np.random.default_rng(20261201)
     starts = sorted(int(b)*micro for b in rng.choice(size//micro, 3, replace=False))
     queries = []
@@ -44,7 +42,8 @@ def measure(folder, previous):
     steady=[r["comparisons_per_second"] for r in timings if r["offset"]>=tile and r["candidates"]==tile]
     if not steady:raise ValueError("The calibration corpus needs at least two full catalog tiles")
     return dict(source=previous.name,started_at=begun,ended_at=now(),source_rows=size,dimensions=dimensions,
-                device=cp.cuda.runtime.getDeviceProperties(0)["name"].decode(),catalog_tile=tile,query_microbatch=micro,
+                device=cp.cuda.runtime.getDeviceProperties(0)["name"].decode(),catalog_tile=tile,
+                query_block=query_block,query_microbatch=micro,
                 draw_seed=20261201,query_starts=starts,measurements=timings,
                 steady_comparisons_per_second=dict(low=min(steady),median=median(steady),high=max(steady)),
                 interpretation="Historical-vector tile timings include GPU comparison and CPU selection. Catalog I/O, normalization, thermal variation, projections and API turnaround are outside this measurement.")

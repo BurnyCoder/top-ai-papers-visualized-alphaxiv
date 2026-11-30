@@ -53,6 +53,26 @@ def test_graph_resume_and_hash(tmp_path):
     assert np.array_equal(ids[:,1:],expected(x,5))
 
 
+def test_gpu_memory_pressure_retries_the_uncommitted_rows_and_preserves_exact_neighbors(tmp_path,monkeypatch):
+    from atlas import full_neighbors as search
+    cp=pytest.importorskip("cupy")
+    if not cp.cuda.runtime.getDeviceCount():pytest.skip("No CUDA device")
+    original=search.gpu_search
+    tripped=[]
+    def pressured(cp,kernel,q,q32,base,base32,offset,start,best_ids,best_scores):
+        if start>=24 and not tripped:
+            tripped.append(len(q))
+            raise MemoryError("Injected host allocation failure")
+        return original(cp,kernel,q,q32,base,base32,offset,start,best_ids,best_scores)
+    monkeypatch.setattr(search,"gpu_search",pressured)
+    x=population()
+    events=[]
+    ids,_=build_graph(x,tmp_path,"pressure",lambda s,d,n,**kw:events.append((s,d)),
+                      count=7,device="cuda",query_block=24,catalog_block=20,micro_block=8)
+    assert tripped==[8] and ("Reduce GPU working set",24) in events
+    assert np.array_equal(ids[:,1:],expected(x,7))
+
+
 def test_out_of_core_pca_and_projection_recall_with_ties(tmp_path):
     from atlas.full_geometry import stream_pca, recall
     from atlas.geometry import recall_at_ten
