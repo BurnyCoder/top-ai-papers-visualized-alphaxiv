@@ -16,6 +16,7 @@ from .io import file_hash, read_json, save_json
 
 METADATA=("manifest.json","papers.jsonl.gz","cost-preflight.json","funding-check.json","embedding-info.json",
           "labels.json","evaluation.json","batch-spend.json","neighbor-audit.json","display-seed.json","release-audit.json")
+IDENTITY_FILES=("raw-group-discrepancy.json","group-identity-evidence.json")
 
 
 def place(source,dest):
@@ -128,6 +129,8 @@ def stage_release(folder,target,report):
     """Allowlist every source path. The private Batch database and provider envelopes never enter this tree."""
     root=artifacts(folder)
     for name in METADATA:place(folder/name,target/name)
+    for name in IDENTITY_FILES:
+        if (folder/name).is_file():place(folder/name,target/name)
     for name in numerical_files():place(root/name,target/"numeric"/name)
     split_vectors(root/"embeddings.npy",target/"embeddings",read_json(folder/"embedding-info.json")["vectors_sha256"])
     for name in ("web","tables"):
@@ -140,6 +143,8 @@ def stage_release(folder,target,report):
     for figure in (report/"figures").glob("*.png"):place(figure,target/"reports"/"figures"/figure.name)
     for doc in ("preregistration.md","planned-runs.md","collection-amendment.md","numerical-protocol.md"):
         place(report/doc,target/"reports"/doc)
+    if (folder/"group-identity-evidence.json").is_file():
+        place(report/"group-identity-amendment.md",target/"reports"/"group-identity-amendment.md")
     public_traces(folder,target)
     hashes={}
     for p in sorted(target.rglob("*")):
@@ -154,7 +159,8 @@ def restore_source(source,folder,*,with_vectors=True):
     listing=read_json(source/"checksums.json")
     if listing["snapshot"]!=folder.name:raise ValueError("Snapshot name does not match the release")
     root=artifacts(folder)
-    for name in [*METADATA,*("numeric/"+n for n in numerical_files())]:
+    optional=[n for n in IDENTITY_FILES if n in listing["files"]]
+    for name in [*METADATA,*optional,*("numeric/"+n for n in numerical_files())]:
         src=source/name
         if file_hash(src)!=listing["files"][name]["sha256"]:raise ValueError(f"Frozen checksum differs for {name}")
         dest=root/name.removeprefix("numeric/") if name.startswith("numeric/") else folder/name

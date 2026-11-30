@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import os
 import sqlite3
@@ -10,6 +11,7 @@ from collections import Counter
 from contextlib import ExitStack
 from filelock import FileLock
 
+from .group_identity import EVIDENCE, check_discrepancies, load_evidence, repeated_mapped_versions
 from .io import CACHE, now, save_json, write_census
 
 
@@ -153,9 +155,9 @@ def common_frontier(index):
     return max(tails)
 
 
-def rank_requirements(index, widths, *, through="", evidence=None):
+def rank_requirements(index, widths, *, through="", evidence=None, aliases=None):
     """Find uncorroborated groups and transitions in the whole index, or within a closed prefix."""
-    only, targets = [], [[], []]
+    only, raw_only, targets = [], [], [[], []]
     max_targets = 12000
     previous = None
     gaps = nodes = 0
@@ -174,22 +176,26 @@ def rank_requirements(index, widths, *, through="", evidence=None):
                 gaps += 1
             previous = row
         for owner, width in enumerate(widths):
-            missing = 0
+            missing = raw_missing = 0
             out = output(f"only-in-{width}.txt")
             for group,k,posa,posb in index.execute("""SELECT g.id,g.k,n.posa,n.posb FROM groups g
                     JOIN nodes n ON g.k=n.k WHERE g.mask=? AND g.k>=? ORDER BY g.id""",(1<<owner,through)):
+                raw_missing += 1
+                if aliases and group in aliases:
+                    continue
                 if out:out.write(group+"\n")
                 missing += 1
                 if len(targets[1-owner]) < max_targets:
                     targets[1-owner].append((k, posa if posa is not None else posb))
             only.append(dict(page_size=width, count=missing))
+            raw_only.append(dict(page_size=width, count=raw_missing))
     return dict(chronological_nodes=nodes, oldest_key=previous[0] if previous else None,
-                unwitnessed_transitions=gaps, only_in_pass=only), targets
+                unwitnessed_transitions=gaps, only_in_pass=only, raw_only_in_pass=raw_only), targets
 
 
-def report(index, db, plan, folder, anchor):
+def report(index, db, plan, folder, anchor, aliases):
     """Only the full chain, two complete traversals and observed empty tails can certify a census."""
-    ranks,targets = rank_requirements(index,plan["widths"],evidence=folder/"work")
+    ranks,targets = rank_requirements(index,plan["widths"],evidence=folder/"work",aliases=aliases)
     oldest = ranks["oldest_key"]
     valid = bool(ranks["chronological_nodes"]) and ranks["unwitnessed_transitions"] == 0
     passes = []
@@ -197,13 +203,15 @@ def report(index, db, plan, folder, anchor):
         stats = dict(index.execute("SELECT name,n FROM stats WHERE owner=? AND source='base'", (owner,)))
         bad = index.execute("""SELECT COALESCE(SUM(n),0) FROM stats WHERE owner=?
             AND name IN ('within_page_inversions','within_page_repetitions')""", (owner,)).fetchone()[0]
-        groups = index.execute("SELECT COUNT(*) FROM groups WHERE mask & ?", (1 << owner,)).fetchone()[0]
+        raw_groups = index.execute("SELECT COUNT(*) FROM groups WHERE mask & ?", (1 << owner,)).fetchone()[0]
         versions = index.execute("SELECT COUNT(*) FROM versions WHERE owner=? AND external=0", (owner,)).fetchone()[0]
         repeats = index.execute("SELECT COALESCE(SUM(MAX(0,base_hits-1)),0) FROM versions WHERE owner=?",
                                 (owner,)).fetchone()[0]
         reversals = index.execute("""SELECT COUNT(*) FROM ends e JOIN ends p ON p.owner=e.owner AND p.page=e.page-1
             WHERE e.owner=? AND e.first>p.last""", (owner,)).fetchone()[0]
         missing = ranks["only_in_pass"][owner]["count"]
+        groups = raw_groups - (ranks["raw_only_in_pass"][owner]["count"] - missing)
+        versions -= repeated_mapped_versions(index, aliases, owner)
         last = db.execute("SELECT MAX(page) FROM pages WHERE width=? AND n>0", (width,)).fetchone()[0]
         empty = None if last is None else last + 1
         end = db.execute("SELECT n FROM pages WHERE width=? AND page=?", (width, empty)).fetchone()
@@ -214,7 +222,7 @@ def report(index, db, plan, folder, anchor):
         first, final = db.execute("SELECT MIN(at),MAX(at) FROM pages WHERE width=?", (width,)).fetchone()
         supplements = db.execute("SELECT COUNT(*) FROM supplements WHERE owner=?", (owner,)).fetchone()[0]
         native_versions = stats.get("raw_rows",0)-stats.get("after_anchor",0)-stats.get("excluded_external",0)
-        passes.append(dict(page_size=width, unique_papers=groups, extra_versions=versions-groups,
+        passes.append(dict(page_size=width, raw_group_ids=raw_groups, unique_papers=groups, extra_versions=versions-groups,
                            observed_from=first, observed_to=final, raw_rows=stats.get("raw_rows",0),
                            after_anchor=stats.get("after_anchor",0), excluded_external=stats.get("excluded_external",0),
                            missing_publication_date=stats.get("missing_publication_date",0),
@@ -275,39 +283,73 @@ def create_supplement_table(db):
         page INTEGER,at TEXT,n INTEGER,digest TEXT,data BLOB, UNIQUE(owner,width,page,digest))""")
 
 
-def verify(db, work, folder, plan, progress, fetch, *, repair=True):
+def verify(db, work, folder, plan, progress, fetch, *, repair=True, resolve=None):
     """Freeze exactly the independently corroborated population and keep all observations for review."""
     create_supplement_table(db)
     first = db.execute("SELECT data FROM pages WHERE width=? AND page=0",(plan["widths"][0],)).fetchone()
     anchor = key(json.loads(zlib.decompress(first[0]))[0])
     with FileLock(str(work/"coverage-index.lock")),sqlite3.connect(index_location(work)) as index:
         prepare_index(index)
+        previous_failure = (folder/"coverage-unresolved.json").is_file()
         for attempt in range(5):
             index_archive(db, index, plan["widths"], anchor, progress)
-            valid, audit, targets = report(index, db, plan, folder, anchor)
+            proof = load_evidence(folder, index, anchor)
+            aliases = proof["aliases"]
+            valid, audit, targets = report(index, db, plan, folder, anchor, aliases)
+            if not valid and repair and resolve and (attempt == 4 or previous_failure):
+                previous_failure = False
+                if any(entry["count"] for entry in audit["only_in_pass"]):
+                    progress("Check disputed source versions with alphaXiv", 0, None, model_spend_usd=0)
+                    if check_discrepancies(folder, index, plan["widths"], proof, resolve):
+                        if not (folder/"raw-group-discrepancy.json").is_file():
+                            save_json(folder/"raw-group-discrepancy.json",{**audit,"coverage":"unresolved"})
+                        valid, audit, targets = report(index, db, plan, folder, anchor, aliases)
             if valid:
                 stats = Counter()
                 def papers():
-                    for (data,) in index.execute("SELECT data FROM papers ORDER BY id"):
+                    for group,data in index.execute("SELECT id,data FROM papers ORDER BY id"):
+                        if group in aliases:
+                            continue
                         paper = json.loads(zlib.decompress(data))
+                        stats["exported"] += 1
                         stats["title_only"] += paper["title_only"]
                         stats["zero_likes"] += paper["likes"] == 0
+                        if stats["exported"] % 25000 == 0:
+                            progress("Write verified paper census",stats["exported"],total,model_spend_usd=0)
                         yield paper
+                total = audit["passes"][0]["unique_papers"]
+                progress("Write verified paper census",0,total,model_spend_usd=0)
                 digest = write_census(folder, papers(), compressed=True)
+                if stats["exported"] != total or total != audit["passes"][1]["unique_papers"]:
+                    raise ValueError("Frozen paper count differs from the canonicalized feed membership")
+                if aliases:
+                    audit.update(resolved_group_aliases=len(aliases), group_identity_evidence=EVIDENCE)
+                progress("Write verified paper census",total,total,model_spend_usd=0)
+                rank_rows=sum(p["raw_rows"] for p in audit["passes"])
+                rank_rows+=db.execute("SELECT COALESCE(SUM(n),0) FROM supplements").fetchone()[0]
+                progress("Write chronological rank evidence",0,rank_rows,model_spend_usd=0)
                 ranks = (work/"artifacts"/"raw-ranks.jsonl.gz")
                 ranks.parent.mkdir(exist_ok=True)
                 temp = ranks.with_suffix(".partial")
                 with temp.open("wb") as file, gzip.GzipFile(filename="",fileobj=file,mode="wb",mtime=0,compresslevel=4) as out:
                     def put(owner,w,page,at,n,sha,blob,source):
                         rows = [[g,v,d,p is None] for g,v,d,p in json.loads(zlib.decompress(blob))]
+                        if len(rows) != n or hashlib.sha256("\n".join(r[0] for r in rows).encode()).hexdigest() != sha:
+                            raise ValueError(f"Rank evidence differs from its stored digest for {source} {w}/{page}")
                         out.write((json.dumps(dict(owner=owner,width=w,page=page,at=at,n=n,sha256=sha,
                                   source=source,rows=rows),separators=(",",":"))+"\n").encode())
+                        stats["rank_rows"] += n
+                        if stats["rank_rows"] // 25000 != (stats["rank_rows"]-n) // 25000:
+                            progress("Write chronological rank evidence",stats["rank_rows"],rank_rows,model_spend_usd=0)
                     for owner,w in enumerate(plan["widths"]):
                         for record in db.execute("SELECT page,at,n,digest,data FROM pages WHERE width=? ORDER BY page",(w,)):
                             put(owner,w,*record,"base")
                     for record in db.execute("SELECT owner,width,page,at,n,digest,data FROM supplements ORDER BY ident"):
                         put(*record,"supplement")
                 os.replace(temp,ranks)
+                if stats["rank_rows"] != rank_rows:
+                    raise ValueError("Archived rank export differs from the observed row count")
+                progress("Write chronological rank evidence",rank_rows,rank_rows,model_spend_usd=0)
                 audit.update(coverage="verified",count=audit["passes"][0]["unique_papers"],content_sha256=digest,
                              title_only=stats["title_only"],zero_likes=stats["zero_likes"],
                              rank_evidence=ranks.name,feed_access="authenticated public metadata")

@@ -1,0 +1,93 @@
+{
+  "snapshot": "2026-11-30-all",
+  "population": "all paper groups",
+  "feed": "https://api.alphaxiv.org/papers/v3/feed",
+  "query": {
+    "sort": "Recent",
+    "interval": "All time",
+    "includeExternalBlogs": "false",
+    "linkBlogs": "false"
+  },
+  "publication_through_utc": "2026-11-30T00:00:00.000000+00:00",
+  "head_key": "2026-11-30T00:00:00.000000+00:00|01a22b81-a592-7b6a-9e46-2fffbf7a010e",
+  "chronological_nodes": 3502992,
+  "oldest_key": "1986-04-25T15:39:49.000000+00:00|0077de1d-9588-73c2-8bd8-214497dfefc8",
+  "unwitnessed_transitions": 0,
+  "only_in_pass": [
+    {
+      "page_size": 200,
+      "count": 1
+    },
+    {
+      "page_size": 197,
+      "count": 0
+    }
+  ],
+  "started_at": "2026-11-30T09:31:20+00:00",
+  "ended_at": "2026-11-30T22:59:54+00:00",
+  "passes": [
+    {
+      "page_size": 200,
+      "unique_papers": 3502877,
+      "extra_versions": 19,
+      "observed_from": "2026-11-30T09:32:08+00:00",
+      "observed_to": "2026-11-30T22:37:09+00:00",
+      "raw_rows": 3504665,
+      "after_anchor": 0,
+      "excluded_external": 108,
+      "missing_publication_date": 0,
+      "repeated_base_id_versions": 1943,
+      "cross_page_reversals": 139,
+      "within_page_violations": 0,
+      "supplemental_pages": 231,
+      "base_paper_observations": 3504557,
+      "empty_page": 17524,
+      "final_nonempty_page_rows": 65,
+      "malformed_page_lengths": 0,
+      "observed_oldest": "1986-04-25T15:39:49.000000+00:00|0077de1d-9588-73c2-8bd8-214497dfefc8",
+      "observed_head": true
+    },
+    {
+      "page_size": 197,
+      "unique_papers": 3502876,
+      "extra_versions": 5,
+      "observed_from": "2026-11-30T09:32:08+00:00",
+      "observed_to": "2026-11-30T22:38:38+00:00",
+      "raw_rows": 3504665,
+      "after_anchor": 0,
+      "excluded_external": 108,
+      "missing_publication_date": 0,
+      "repeated_base_id_versions": 1802,
+      "cross_page_reversals": 138,
+      "within_page_violations": 0,
+      "supplemental_pages": 83,
+      "base_paper_observations": 3504557,
+      "empty_page": 17791,
+      "final_nonempty_page_rows": 35,
+      "malformed_page_lengths": 0,
+      "observed_oldest": "1986-04-25T15:39:49.000000+00:00|0077de1d-9588-73c2-8bd8-214497dfefc8",
+      "observed_head": true
+    }
+  ],
+  "boundaries": {
+    "200": {
+      "empty_page": 17511,
+      "occupied_ranks": 3502095,
+      "observed_at": "2026-11-30T09:31:50+00:00",
+      "probe_lengths": {
+        "17510": 95,
+        "17511": 0
+      }
+    },
+    "197": {
+      "empty_page": 17778,
+      "occupied_ranks": 3502095,
+      "observed_at": "2026-11-30T09:32:04+00:00",
+      "probe_lengths": {
+        "17777": 26,
+        "17778": 0
+      }
+    }
+  },
+  "coverage": "unresolved"
+}

@@ -4,7 +4,7 @@ import hashlib
 import json
 import sqlite3
 
-from .io import CACHE
+from .io import CACHE, read_json
 
 MARKER = "spool-new-pages-on-project-disk"
 
@@ -27,6 +27,28 @@ def plan_digest(folder, plan):
     """Tie the checkpoint to the registered head, page widths, boundary observations and snapshot."""
     encoded = json.dumps([folder.name, plan], sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(encoded).hexdigest()
+
+
+def archived_passes_complete(folder, plan, db):
+    """After a verified transfer and a full coverage audit, retry reconciliation directly on the archive."""
+    audit_path = folder / "coverage-unresolved.json"
+    receipt_path = folder / "work" / "spool-archive-receipt.json"
+    if not audit_path.is_file() or not receipt_path.is_file():
+        return False
+    receipt, audit = read_json(receipt_path), read_json(audit_path)
+    if (receipt["snapshot"] != folder.name or receipt["plan_sha256"] != plan_digest(folder, plan)
+            or audit["snapshot"] != folder.name or audit["started_at"] != plan["started_at"]
+            or audit["coverage"] != "unresolved" or [p["page_size"] for p in audit["passes"]] != plan["widths"]):
+        return False
+    for entry in audit["passes"]:
+        width, tail = entry["page_size"], entry["empty_page"]
+        if tail is None:
+            return False
+        last = max(tail, plan["boundaries"][str(width)]["empty_page"])
+        count, = db.execute("SELECT COUNT(*) FROM pages WHERE width=? AND page BETWEEN 0 AND ?", (width,last)).fetchone()
+        if count != last+1 or db.execute("SELECT n FROM pages WHERE width=? AND page=?", (width,tail)).fetchone() != (0,):
+            return False
+    return True
 
 
 def indexed_inventory(work, plan, *stores):

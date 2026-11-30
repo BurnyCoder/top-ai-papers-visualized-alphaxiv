@@ -10,7 +10,7 @@ import tempfile
 import httpx
 from filelock import FileLock
 
-from atlas.full_archive import METADATA
+from atlas.full_archive import IDENTITY_FILES, METADATA
 from atlas.hub_embeddings import API,REPO,verify_shards
 from atlas.io import CACHE,HUB,PAGES,RESULTS,ROOT,Progress,now,read_json,save_json
 from embedding_downloads import DOWNLOADS,write_downloads
@@ -117,7 +117,7 @@ def checkpoint(folder,phase,revision):
 
 def publish_git(folder,phase,report):
     """An isolated temporary Git index publishes only measured files, preserving the working branch and staging area."""
-    paths=[report,*[folder/n for n in (*METADATA,"public-embedding-verification.json","public-hub-verification.json","public-browser-verification.json")
+    paths=[report,*[folder/n for n in (*METADATA,*IDENTITY_FILES,"public-embedding-verification.json","public-hub-verification.json","public-browser-verification.json")
            if n!="papers.jsonl.gz" and (folder/n).exists() and (folder/n).stat().st_size<40_000_000]]
     if phase=="embeddings":paths.append(DOWNLOADS)
     if phase=="release":

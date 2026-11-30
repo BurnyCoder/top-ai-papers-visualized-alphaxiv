@@ -15,7 +15,8 @@ from itertools import islice
 import httpx
 
 from .collect import FEED, QUERY, feed_rows, paper_record
-from .feed_spool import MARKER, archive_pages, indexed_inventory, open_spool, plan_digest, prepare_pages, spool_path
+from .feed_spool import (MARKER, archive_pages, archived_passes_complete, indexed_inventory, open_spool,
+                         plan_digest, prepare_pages, spool_path)
 from .io import census_digest, census_path, now, read_json, save_json
 
 WIDTHS = (200, 197)
@@ -133,7 +134,7 @@ def fill_pages(db, fetch, plan, workers, progress, *, archive=None, inventory=No
 
 
 
-def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=8, estimate=0, repair=True):
+def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=8, estimate=0, repair=True, resolve=None):
     """Use a bounded, read-only production API client or an injected fixture; never call a model."""
     manifest = folder / "manifest.json"
     if manifest.exists():
@@ -151,8 +152,10 @@ def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=8, estim
             raise ValueError("ALPHAXIV_API_KEY is required for the chronological census")
         headers = {"User-Agent": "PaperAtlas/1.0 (public bibliographic census)", "Authorization": "Bearer " + key}
         with httpx.Client(headers=headers, timeout=90) as client:
+            from .group_identity import version_metadata
             return collect_all(folder, progress, fetch=lambda p,w: feed_rows(client,p,w,order="Recent"),
-                               widths=widths, workers=workers, estimate=estimate, repair=repair)
+                               widths=widths, workers=workers, estimate=estimate, repair=repair,
+                               resolve=lambda version: version_metadata(client,version))
     work = folder / "work"
     work.mkdir(parents=True, exist_ok=True)
     plan_path = work / "full-collection.json"
@@ -179,7 +182,9 @@ def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=8, estim
     with sqlite3.connect(work / "pages.sqlite3") as db:
         prepare_pages(db)
         path = spool_path(folder)
-        if (work / MARKER).exists() or path.is_file():
+        if archived_passes_complete(folder, plan, db):
+            progress("Resume coverage checks from both archived passes", 2, 2, model_spend_usd=0)
+        elif (work / MARKER).exists() or path.is_file():
             with open_spool(folder, plan) as staging:
                 inventory = indexed_inventory(work, plan, staging, db)
                 fill_pages(staging, fetch, plan, workers, progress, archive=db, inventory=inventory)
@@ -198,4 +203,5 @@ def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=8, estim
                     db.execute("INSERT INTO pages VALUES(?,?,?,?,?,?)", tail)
                 n = tail[3]
         from .full_coverage import verify
-        return verify(db, work, folder, {**plan, "feed": FEED, "query": RECENT}, progress, fetch, repair=repair)
+        return verify(db, work, folder, {**plan, "feed": FEED, "query": RECENT}, progress, fetch,
+                      repair=repair, resolve=resolve)

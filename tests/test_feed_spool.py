@@ -11,6 +11,27 @@ from atlas.io import read_json
 from test_full_catalog import feed, row, run
 
 
+def test_resume_at_reconciliation_requires_all_archived_pages_and_the_empty_tails(tmp_path):
+    from atlas.io import save_json
+    work = tmp_path / "work"
+    work.mkdir()
+    plan = dict(started_at="start", widths=[4,3], boundaries={"4":{"empty_page":1}, "3":{"empty_page":1}})
+    save_json(work/"spool-archive-receipt.json", dict(plan_sha256=feed_spool.plan_digest(tmp_path,plan),snapshot=tmp_path.name))
+    audit = dict(snapshot=tmp_path.name, started_at="start", coverage="unresolved",
+                 passes=[dict(page_size=4,empty_page=2),dict(page_size=3,empty_page=2)])
+    save_json(tmp_path/"coverage-unresolved.json",audit)
+    with closing(sqlite3.connect(":memory:")) as db:
+        feed_spool.prepare_pages(db)
+        db.executemany("INSERT INTO pages VALUES(?,?,?,?,?,?)",
+                       [(w,p,"at",w if p<2 else 0,"digest",b"x") for w in (4,3) for p in (0,1,2)])
+        assert feed_spool.archived_passes_complete(tmp_path, plan, db)
+        db.execute("UPDATE pages SET n=1 WHERE width=3 AND page=2")
+        assert not feed_spool.archived_passes_complete(tmp_path,plan,db)
+        db.execute("UPDATE pages SET n=0 WHERE width=3 AND page=2")
+        db.execute("DELETE FROM pages WHERE width=4 AND page=1")
+        assert not feed_spool.archived_passes_complete(tmp_path,plan,db)
+
+
 def test_verified_counts_resume_without_rereading_the_archived_records(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
