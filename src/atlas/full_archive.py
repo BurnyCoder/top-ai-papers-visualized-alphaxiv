@@ -1,6 +1,5 @@
 """Stage public research artifacts and restore identical frozen arrays from portable, checksummed shards."""
 import base64
-import gzip
 import hashlib
 import json
 import os
@@ -16,7 +15,7 @@ from .geometry import SEEDS
 from .io import file_hash, read_json, save_json
 
 METADATA=("manifest.json","papers.jsonl.gz","cost-preflight.json","funding-check.json","embedding-info.json",
-          "labels.json","evaluation.json","batch-spend.json","neighbor-audit.json","release-audit.json")
+          "labels.json","evaluation.json","batch-spend.json","neighbor-audit.json","display-seed.json","release-audit.json")
 
 
 def place(source,dest):
@@ -135,6 +134,9 @@ def stage_release(folder,target,report):
         for src in (root/"release"/name).rglob("*"):
             if src.is_file():place(src,target/src.relative_to(root/"release"))
     for name in ("paper.pdf","summary.md"):place(report/name,target/"reports"/name)
+    from .full_site import install_site
+    install_site(target/"viewer",folder.name,base="../web/")
+    place(report/"paper.pdf",target/"viewer"/"paper.pdf")
     for figure in (report/"figures").glob("*.png"):place(figure,target/"reports"/"figures"/figure.name)
     for doc in ("preregistration.md","planned-runs.md","collection-amendment.md","numerical-protocol.md"):
         place(report/doc,target/"reports"/doc)

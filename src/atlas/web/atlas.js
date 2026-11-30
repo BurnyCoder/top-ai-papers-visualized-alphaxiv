@@ -301,9 +301,10 @@ async function load(){
   if(data.controls)enableProjectionControls(data.controls);
   by("likes").min=String(threshold+1);by("likes").value=by("likes").min;
   const root=threshold===100?"./":"../";
+  option("edition","all","All papers");
   for(const n of [10,20,50,100])option("edition",n,"Over "+n+" likes");
   by("edition").value=String(threshold);by("edition").hidden=false;
-  by("edition").onchange=e=>{const n=Number(e.target.value);location.href=root+(n===100?"":"over-"+n+"/");};
+  by("edition").onchange=e=>{const n=e.target.value;location.href=root+(n==="all"?"all/":n==="100"?"":"over-"+n+"/");};
   const subjects=new Set(),years=new Set();
   papers.forEach((p,i)=>{ids.set(p.paper_id,i);p.search=[p.title,p.paper_id,p.id,...p.authors].join(" ").toLocaleLowerCase();
     p.radius=likeRadius(p.likes);

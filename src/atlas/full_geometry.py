@@ -158,7 +158,7 @@ def recall(xy,reference,*,block=16384):
     return correct/(len(p)*10)
 
 
-def evaluate_full(folder,progress):
+def evaluate_full(folder,progress,*,display_only=False):
     root = artifacts(folder)
     vectors,knn,dist,pca,base = main_arrays(folder,progress)
     reference = knn[:,1:11]
@@ -166,17 +166,22 @@ def evaluate_full(folder,progress):
     for i in range(0,len(reference),65536):
         digest.update(reference[i:i+65536].astype("<i4",copy=False).tobytes())
     fingerprint = digest.hexdigest()
-    if (folder/"evaluation.json").exists():
+    display_path=folder/"display-seed.json"
+    display=read_json(display_path) if display_path.exists() else {}
+    if display.get("reference_sha256")!=fingerprint:display={}
+    if display_only and display:return display
+    if not display_only and (folder/"evaluation.json").exists():
         existing=read_json(folder/"evaluation.json")
         if existing.get("reference_sha256")==fingerprint and [r["seed"] for r in existing["seeds"]]==list(SEEDS):
             return existing
     bits = {tag:1<<i for i,tag in enumerate(sorted(CATEGORIES))}
     with census_stream(folder) as stream:
         masks = np.fromiter((sum(bits[tag] for tag in json.loads(s)["subjects"]) for s in stream),dtype=object,count=len(vectors))
-    pca_score = recall(pca[:,:2],reference)
+    pca_score = display["metrics"]["pca_recall"] if display else recall(pca[:,:2],reference)
     scores = []
+    seeds=(42,) if display_only else SEEDS
     with threadpool_limits(limits=4):
-        for seed in SEEDS:
+        for seed in seeds:
             path = root/f"metrics-{seed}.json"
             if path.exists() and read_json(path).get("reference_sha256")==fingerprint:
                 row = read_json(path)
@@ -190,13 +195,23 @@ def evaluate_full(folder,progress):
                            **cluster_metrics(data["labels"],base["labels"],masks,seed))
                 save_json(path,row)
             scores.append(row)
-            progress("Full-catalog seed evaluation",len(scores),len(SEEDS),seed=seed,recall_at_10=row["umap_recall"])
+            progress("Full-catalog seed evaluation",len(scores),len(seeds),seed=seed,recall_at_10=row["umap_recall"])
+    ablation=display["pca_ablation"] if display else cluster_metrics(np.load(root/"pca-labels.npy"),base["labels"],masks,42)
+    if not display:
+        display=dict(snapshot=folder.name,n=len(vectors),reference_sha256=fingerprint,metrics=scores[0],
+                     tagged=int(np.sum(masks!=0)),pca_ablation=ablation)
+        save_json(display_path,display)
+    if display_only:
+        main=display["metrics"]
+        progress("Display seed and controls",1,1,seed=42,clusters=main["clusters"],unassigned=main["unassigned"],
+                 recall_at_10=main["umap_recall"],pca_recall=main["pca_recall"],shuffled_recall=main["shuffled_recall"])
+        return display
     delta = np.array([r["difference"] for r in scores])
     mean = float(delta.mean())
     radius = float(t.ppf(.975,len(delta)-1)*delta.std(ddof=1)/np.sqrt(len(delta)))
     out = dict(snapshot=folder.name,evaluated_at=now(),n=len(vectors),tagged=int(np.sum(masks!=0)),k=10,seeds=scores,
                reference_sha256=fingerprint,primary=dict(mean_difference=mean,ci95=[mean-radius,mean+radius],
                conclusion="supported" if mean>radius else "falsified" if mean+radius<=0 else "inconclusive"),
-               pca_ablation=cluster_metrics(np.load(root/"pca-labels.npy"),base["labels"],masks,42))
+               pca_ablation=ablation)
     save_json(folder/"evaluation.json",out)
     return out

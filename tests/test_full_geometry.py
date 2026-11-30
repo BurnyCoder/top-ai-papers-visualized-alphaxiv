@@ -88,3 +88,26 @@ def test_representatives_use_original_vectors_and_stable_ids():
         ids=np.flatnonzero(labels==g)
         scores=x[ids].astype("f8")@x[ids].mean(axis=0,dtype="f8")
         assert members==ids[np.lexsort((ids,-scores))[:7]].tolist()
+
+
+def test_display_metrics_precede_naming_and_match_the_final_seed_rows(tmp_path,monkeypatch):
+    from atlas import full_geometry as geometry
+    from atlas.batch_run import artifacts
+    from atlas.io import write_census
+    x=population()
+    near=np.column_stack([np.arange(len(x)),expected(x,30)]).astype("i4")
+    labels=np.repeat([-1,0,1],25)
+    pca=x[:,:10].copy()
+    base={"xy":x[:,1:3].copy(),"labels":labels}
+    root=artifacts(tmp_path)
+    np.save(root/"pca-labels.npy",labels)
+    write_census(tmp_path,[dict(subjects=["cs.AI"] if i%2 else []) for i in range(len(x))],compressed=True)
+    monkeypatch.setattr(geometry,"main_arrays",lambda *args:(x,near,np.zeros(near.shape),pca,base))
+    monkeypatch.setattr(geometry,"seed_arrays",lambda *args:base)
+    quiet=lambda *a,**k:None
+    display=geometry.evaluate_full(tmp_path,quiet,display_only=True)
+    assert not (tmp_path/"evaluation.json").exists()
+    result=geometry.evaluate_full(tmp_path,quiet)
+    assert len(result["seeds"])==10 and result["seeds"][0]==display["metrics"]
+    assert display["pca_ablation"]==result["pca_ablation"]
+    assert geometry.evaluate_full(tmp_path,quiet)==result

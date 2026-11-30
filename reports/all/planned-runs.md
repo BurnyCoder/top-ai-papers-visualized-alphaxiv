@@ -15,3 +15,5 @@ Numeric estimates made before freezing the census are planning inputs. Record me
 The owner approved the large encoder and Luna via OpenAI Batch, with an incremental USD 65 limit for this edition. The collection amendment specifies the dated head anchor and how to certify overlapping chronological pages. [Amendment](collection-amendment.md)
 
 The [numerical protocol](numerical-protocol.md) specifies out-of-core cosine retrieval, PCA and the minimum-samples convention for exact density clustering.
+
+The display seed and its two controls are evaluated before naming. The subsequent sensitivity analysis reuses that seed row unchanged. Each measured checkpoint has a GitHub commit and versioned files in the project's existing Hub dataset. The final tag includes checksums, original-precision vector shards, all seed coordinates and memberships, label traces, tables and an offline viewer. The public release check matches remote objects to local content identities and opens the deployed Pages application on desktop and mobile. [Publication instructions](../../docs/full-catalog.md)

@@ -7,8 +7,9 @@ import os
 import sqlite3
 import zlib
 from collections import Counter
+from filelock import FileLock
 
-from .io import now, save_json, write_census
+from .io import CACHE, now, save_json, write_census
 
 
 def key(row):
@@ -24,11 +25,28 @@ SCHEMA = """
     CREATE TABLE IF NOT EXISTS versions(owner INTEGER, external INTEGER, id TEXT, version TEXT, base_hits INTEGER,
         PRIMARY KEY(owner,external,id,version)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS ends(owner INTEGER,page INTEGER,first TEXT,last TEXT,PRIMARY KEY(owner,page)) WITHOUT ROWID;
-    CREATE TABLE IF NOT EXISTS papers(id TEXT PRIMARY KEY, at TEXT, owner INTEGER, rank INTEGER, data BLOB) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS papers(id TEXT NOT NULL PRIMARY KEY, at TEXT, owner INTEGER, rank INTEGER, data BLOB);
     CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY, mask INTEGER, k TEXT) WITHOUT ROWID;
-    PRAGMA cache_size=-131072;
+    PRAGMA cache_size=-262144;
     PRAGMA journal_mode=WAL;
+    PRAGMA synchronous=NORMAL;
 """
+
+
+def prepare_index(db):
+    """Ordinary rowid leaves hold abstract blobs efficiently; compact composite-key tables retain WITHOUT ROWID."""
+    db.executescript(SCHEMA)
+    old=db.execute("SELECT sql FROM sqlite_schema WHERE name='papers'").fetchone()[0]
+    if "WITHOUT ROWID" not in old.upper():return
+    # https://sqlite.org/withoutrowid.html#when_to_use_without_rowid
+    db.execute("BEGIN IMMEDIATE")
+    with db:
+        db.execute("ALTER TABLE papers RENAME TO old_paper_storage")
+        db.execute("CREATE TABLE papers(id TEXT NOT NULL PRIMARY KEY, at TEXT, owner INTEGER, rank INTEGER, data BLOB)")
+        db.execute("INSERT INTO papers SELECT * FROM old_paper_storage ORDER BY id")
+        before=db.execute("SELECT COUNT(*) FROM old_paper_storage").fetchone()
+        if before!=db.execute("SELECT COUNT(*) FROM papers").fetchone():raise ValueError("Incomplete rank-index migration")
+        db.execute("DROP TABLE old_paper_storage")
 
 
 def index_page(index, owner, width, page, at, rows, anchor, source, supplemental=False):
@@ -73,21 +91,39 @@ def index_page(index, owner, width, page, at, rows, anchor, source, supplemental
     index.execute("INSERT INTO indexed VALUES(?)", (source,))
 
 
-def index_archive(db, index, widths, anchor, progress):
+def index_location(work):
+    """An optional project-local SSD index can be rebuilt entirely from archived public responses."""
+    if (work/"rank-index-on-project-disk").exists():
+        dest=CACHE/"rank-indices"/work.parent.name
+        dest.mkdir(parents=True,exist_ok=True)
+        return dest/"rank-coverage.sqlite3"
+    return work/"rank-coverage.sqlite3"
+
+
+def index_archive(db, index, widths, anchor, progress,*,base_only=False,limit=None):
     """Index new base pages and repairs in the same transactions as their resume markers."""
     done = {r[0] for r in index.execute("SELECT source FROM indexed")}
     total = db.execute("SELECT COUNT(*) FROM pages").fetchone()[0]
-    total += db.execute("SELECT COUNT(*) FROM supplements").fetchone()[0]
+    if not base_only:total+=db.execute("SELECT COUNT(*) FROM supplements").fetchone()[0]
     count = len(done)
     for owner, width in enumerate(widths):
-        for page, at, blob in db.execute("SELECT page, at, data FROM pages WHERE width=? ORDER BY page", (width,)):
+        # A short read transaction gets ranks through the covering index. Read blobs only for new pages.
+        pages=[r[0] for r in db.execute("SELECT page FROM pages WHERE width=? ORDER BY page",(width,))]
+        for page in pages:
             tag = f"base/{width}/{page}"
             if tag not in done:
+                if limit is not None and count-len(done)>=limit:
+                    index.commit()
+                    return count-len(done)
+                at,blob=db.execute("SELECT at,data FROM pages WHERE width=? AND page=?",(width,page)).fetchone()
                 index_page(index, owner, width, page, at, json.loads(zlib.decompress(blob)), anchor, tag)
                 count += 1
                 if count % 100 == 0:
                     index.commit()
                     progress("Verify chronological ranks", count, total)
+    if base_only:
+        index.commit()
+        return count-len(done)
     for ident, owner, width, page, at, blob in db.execute(
         "SELECT ident,owner,width,page,at,data FROM supplements ORDER BY ident"
     ):
@@ -208,8 +244,8 @@ def verify(db, work, folder, plan, progress, fetch, *, repair=True):
         page INTEGER,at TEXT,n INTEGER,digest TEXT,data BLOB, UNIQUE(owner,width,page,digest))""")
     first = db.execute("SELECT data FROM pages WHERE width=? AND page=0",(plan["widths"][0],)).fetchone()
     anchor = key(json.loads(zlib.decompress(first[0]))[0])
-    with sqlite3.connect(work / "rank-coverage.sqlite3") as index:
-        index.executescript(SCHEMA)
+    with FileLock(str(work/"coverage-index.lock")),sqlite3.connect(index_location(work)) as index:
+        prepare_index(index)
         for attempt in range(5):
             index_archive(db, index, plan["widths"], anchor, progress)
             valid, audit, targets = report(index, db, plan, folder, anchor)

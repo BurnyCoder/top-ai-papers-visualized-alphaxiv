@@ -17,6 +17,10 @@ def build_full(folder,progress,*,project=ROOT):
     statements=render_report(folder,report,config)
     install_site(release,folder.name,base="web/")
     install_site(site,folder.name)
+    from .publish import install_web_assets
+    for sub in ("","over-10","over-20","over-50"):
+        older=project/"docs"/sub
+        if (older/"atlas.js").is_file():install_web_assets(older,("atlas.js",))
     for target in (release,site):copyfile(report/"paper.pdf",target/"paper.pdf")
     readme=project/"README.md"
     if readme.is_file():
