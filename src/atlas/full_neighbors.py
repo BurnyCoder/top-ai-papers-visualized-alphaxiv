@@ -1,16 +1,22 @@
 """Stream all cosine comparisons and retain exact binary64 top neighbors with stable row-ID ties."""
+import gc
 import numpy as np
 
+from .gpu_memory import allocation_failure, graph_tiles
 from .io import read_json, save_json
 
 
 def normalized(x,xp):
     """Compute norms in binary64, even though the archived hosted vectors are binary32."""
-    v = xp.asarray(x,dtype=xp.float64)
+    if xp is np:
+        v = xp.asarray(x,dtype=xp.float64)
+    else:
+        # Transfer at the source precision, then widen on the device. https://docs.cupy.dev/en/stable/reference/generated/cupy.asarray.html
+        v = xp.asarray(x,blocking=True).astype(xp.float64,copy=True)
     norm = xp.sqrt(xp.einsum("ij,ij->i",v,v))
     if bool(xp.any(~xp.isfinite(norm) | (norm==0))):
         raise ValueError("Invalid embedding norm during cosine retrieval")
-    return v/norm[:,None]
+    return v/norm[:,None] if xp is np else xp.divide(v,norm[:,None],out=v)
 
 
 def merge(best_ids,best_scores,row,ids,similarities):
@@ -116,6 +122,27 @@ def gpu_search(cp,kernel,q,q32,base,base32,offset,start,best_ids,best_scores):
         left = stop
 
 
+def search_block(vectors,start,end,count,cb,mb,cp,kernel):
+    """Keep transient allocations within one query block so a failed block can be retried from its first row."""
+    xp = cp if cp is not None else np
+    query = normalized(vectors[start:end],xp)
+    q32 = query.astype(cp.float32) if cp is not None else None
+    best_ids = np.full((end-start,count-1),np.iinfo(np.int32).max,dtype="i4")
+    best = np.full(best_ids.shape,-np.inf,dtype="f8")
+    for offset in range(0,len(vectors),cb):
+        base = normalized(vectors[offset:offset+cb],xp)
+        base32 = base.astype(cp.float32) if cp is not None else None
+        for lo in range(0,len(query),mb):
+            hi = min(len(query),lo+mb)
+            if cp is None:
+                cpu_search(query[lo:hi],base,offset,start+lo,best_ids[lo:hi],best[lo:hi])
+            else:
+                gpu_search(cp,kernel,query[lo:hi],q32[lo:hi],base,base32,offset,start+lo,
+                           best_ids[lo:hi],best[lo:hi])
+        del base,base32
+    return best_ids,best
+
+
 def build_graph(vectors,work,fingerprint,progress,*,count=30,device="auto",query_block=None,
                 catalog_block=None,micro_block=None):
     """Checkpoint independent blocks of query rows. Working memory stays independent of corpus size."""
@@ -143,44 +170,43 @@ def build_graph(vectors,work,fingerprint,progress,*,count=30,device="auto",query
             if device=="cuda":raise
     if device=="cuda" and cp is None:
         raise RuntimeError("CUDA device unavailable")
-    xp = cp if cp is not None else np
+    kernel=None
     if cp is None:
         qb,cb,mb = query_block or 128,catalog_block or 4096,micro_block or 128
     else:
-        available = cp.cuda.runtime.memGetInfo()[0]
-        # Twelve bytes per coordinate for the resident binary64 and screening binary32 tiles.
-        qb = query_block or max(256,min(49152,int(available*.23/(12*d))//256*256))
-        cb = catalog_block or max(256,min(32768,int(available*.16/(12*d))//256*256))
-        mb = micro_block or 1024
+        defaults=graph_tiles(cp,d)
+        previous=state.get("cuda_tiles",defaults)
+        qb,cb,mb=(given or min(old,default) for given,old,default in
+                  zip((query_block,catalog_block,micro_block),previous,defaults,strict=True))
         kernel = cp.RawKernel(CUDA_DOT,"precise",options=("--std=c++11",))
     save_json(state_path,state)
-    for start in range(state["done"],n,qb):
+    while state["done"]<n:
+        start=state["done"]
         end = min(n,start+qb)
-        query = normalized(vectors[start:end],xp)
-        q32 = query.astype(cp.float32) if cp is not None else None
-        best_ids = np.full((end-start,count-1),np.iinfo(np.int32).max,dtype="i4")
-        best = np.full(best_ids.shape,-np.inf,dtype="f8")
-        for offset in range(0,n,cb):
-            base = normalized(vectors[offset:offset+cb],xp)
-            base32 = base.astype(cp.float32) if cp is not None else None
-            for lo in range(0,len(query),mb):
-                hi = min(len(query),lo+mb)
-                if cp is None:
-                    cpu_search(query[lo:hi],base,offset,start+lo,best_ids[lo:hi],best[lo:hi])
-                else:
-                    gpu_search(cp,kernel,query[lo:hi],q32[lo:hi],base,base32,offset,start+lo,
-                               best_ids[lo:hi],best[lo:hi])
-            del base,base32
-        if not np.isfinite(best).all():
-            raise RuntimeError("Cosine graph has incomplete rows")
-        ids[start:end,0] = np.arange(start,end)
-        ids[start:end,1:] = best_ids
-        dist[start:end,0] = 0
-        dist[start:end,1:] = np.clip(1-best,0,2)
-        ids.flush()
-        dist.flush()
-        state.update(done=end,device="cuda" if cp is not None else "cpu")
+        try:
+            best_ids,best=search_block(vectors,start,end,count,cb,mb,cp,kernel)
+        except (MemoryError,RuntimeError) as error:
+            if cp is None or max(qb,cb,mb)<=1 or not allocation_failure(cp,error):
+                raise
+        else:
+            if not np.isfinite(best).all():
+                raise RuntimeError("Cosine graph has incomplete rows")
+            ids[start:end,0] = np.arange(start,end)
+            ids[start:end,1:] = best_ids
+            dist[start:end,0] = 0
+            dist[start:end,1:] = np.clip(1-best,0,2)
+            ids.flush()
+            dist.flush()
+            state.update(done=end,device="cuda" if cp is not None else "cpu")
+            save_json(state_path,state)
+            progress("Exact original-space cosine neighbors",end,n,device=state["device"])
+            continue
+        # The exception and its traceback have left scope, so their live arrays can be released before retrying.
+        gc.collect()
+        cp.get_default_memory_pool().free_all_blocks()
+        cp.get_default_pinned_memory_pool().free_all_blocks()
+        qb,cb,mb=(max(1,size//2) for size in (qb,cb,mb))
+        state["cuda_tiles"]=[qb,cb,mb]
         save_json(state_path,state)
-        progress("Exact original-space cosine neighbors",end,n,device=state["device"])
-        del query,q32
+        progress("Reduce GPU working set",start,n,query_block=qb,catalog_block=cb,micro_block=mb)
     return ids,dist

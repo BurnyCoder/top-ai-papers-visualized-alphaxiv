@@ -2,7 +2,7 @@
 
 <!-- results-all:start -->
 
-The full-catalog edition is collecting papers across every like count, including original alphaXiv submissions. Its dashboard reports both chronological passes and the currently authorized USD 65 Batch ceiling. [Full-catalog run dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html) · [Full-catalog protocol](reports/all/preregistration.md) · [Run matrix](reports/all/planned-runs.md) · [Reproduce the census](docs/full-catalog.md)
+The full-catalog edition has frozen the paper list across all like counts, including original alphaXiv submissions. Follow the live dashboard for the current stage, or open the dated status report to compare the completed maps, examine the two-crawl census, and see what determines the time and cost of the full map. [Live dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html) · [Measured status](reports/all/run-status.md) · [Preregistration](reports/all/preregistration.md) · [Run matrix](reports/all/planned-runs.md) · [Reproduce the census](docs/full-catalog.md)
 
 <!-- results-all:end -->
 
