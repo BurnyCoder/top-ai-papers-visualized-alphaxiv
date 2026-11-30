@@ -88,11 +88,11 @@ def verify_passes(previous, current):
     return dict(added=sorted(current.keys()-previous.keys()), removed=sorted(previous.keys()-current.keys()))
 
 
-def feed_rows(client,page,size,topic=None):
+def feed_rows(client,page,size,topic=None,*,order="Likes"):
     """Fetch one public feed page and honor a transient service retry instruction."""
     for attempt in range(6):
         try:
-            params={**QUERY,"pageSize":size,"pageNum":page}
+            params={**QUERY,"sort":order,"pageSize":size,"pageNum":page}
             if topic:params["topics"]=json.dumps([topic],separators=(",",":"))
             response=client.get(FEED,params=params)
             response.raise_for_status()
