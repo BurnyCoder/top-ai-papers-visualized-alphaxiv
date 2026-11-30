@@ -1,6 +1,6 @@
 # Paper Atlas
 
-The full-catalog edition is in development. It will include papers with zero likes and original alphaXiv submissions. The links below open the published, thresholded editions. [Full-catalog protocol](reports/all/preregistration.md) · [Run matrix](reports/all/planned-runs.md) · [Reproduce the census](docs/full-catalog.md)
+The full-catalog edition is collecting papers across every like count, including original alphaXiv submissions. Its dashboard reports both chronological passes and the currently authorized USD 65 Batch ceiling. [Full-catalog run dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html) · [Full-catalog protocol](reports/all/preregistration.md) · [Run matrix](reports/all/planned-runs.md) · [Reproduce the census](docs/full-catalog.md)
 
 Explore all alphaXiv papers with **more than 10 likes**. Each dot’s area is proportional to the paper’s likes at collection time. Its color shows the topic assigned by a separate ten-dimensional clustering. Search by title, author or ID, inspect the ten closest papers in the original embeddings, or switch between UMAP, PCA and shuffled positions. [Open the atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [Paper](reports/over-10/paper.pdf) · [Dataset and embeddings](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/atlas-2026-11-26-over-10) · [Preregistration](reports/over-10/preregistration.md) · [Run matrix](reports/over-10/planned-runs.md)
 

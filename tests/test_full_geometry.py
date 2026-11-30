@@ -1,0 +1,90 @@
+"""Compare bounded-memory numerical paths with full binary64 references, including exact and near ties."""
+import numpy as np
+import pytest
+from scipy.spatial.distance import cdist
+
+from atlas.full_neighbors import build_graph
+
+
+def population():
+    rng = np.random.default_rng(31)
+    x = rng.normal(size=(75,32)).astype("<f4")
+    x[15:24] = x[7]
+    x[40] = x[8]
+    x[40,0] = np.nextafter(x[40,0], np.float32(0))
+    return x
+
+
+def expected(x,k):
+    unit = np.asarray(x,dtype="float64")
+    unit /= np.linalg.norm(unit,axis=1)[:,None]
+    d = -(unit@unit.T)
+    np.fill_diagonal(d,np.inf)
+    return np.argsort(d,kind="stable")[:,:k-1]
+
+
+@pytest.mark.parametrize("device", ["cpu","cuda"])
+def test_graph_stable_against_full_enumeration(tmp_path,device):
+    if device=="cuda":
+        cp = pytest.importorskip("cupy")
+        try:
+            if not cp.cuda.runtime.getDeviceCount():pytest.skip("No CUDA GPU")
+        except RuntimeError:pytest.skip("No usable CUDA runtime")
+    x = population()
+    ids,dist = build_graph(x,tmp_path,"fixture",lambda *a,**kw:None,count=7,device=device,
+                           query_block=23,catalog_block=17,micro_block=11)
+    assert np.array_equal(ids[:,0],np.arange(len(x)))
+    assert np.array_equal(ids[:,1:],expected(x,7))
+    truth=cdist(x,x,metric="cosine")
+    assert np.allclose(dist[:,1:],np.take_along_axis(truth,ids[:,1:],axis=1),atol=1e-7)
+    cached,_ = build_graph(x,tmp_path,"fixture",lambda *a,**kw:pytest.fail("Completed graph reran"),count=7)
+    assert np.array_equal(cached,ids)
+
+
+def test_graph_resume_and_hash(tmp_path):
+    x = population()
+    def cut(stage,done,total,**extra):
+        if done>=16:raise RuntimeError("stop after checkpoint")
+    with pytest.raises(RuntimeError,match="checkpoint"):
+        build_graph(x,tmp_path,"first",cut,count=5,device="cpu",query_block=16,catalog_block=19)
+    with pytest.raises(ValueError,match="fingerprint"):
+        build_graph(x,tmp_path,"wrong",lambda *a,**k:None,count=5)
+    ids,_ = build_graph(x,tmp_path,"first",lambda *a,**k:None,count=5,device="cpu",query_block=16,catalog_block=19)
+    assert np.array_equal(ids[:,1:],expected(x,5))
+
+
+def test_out_of_core_pca_and_projection_recall_with_ties(tmp_path):
+    from atlas.full_geometry import stream_pca, recall
+    from atlas.geometry import recall_at_ten
+    from sklearn.decomposition import PCA
+    x = population()
+    actual = stream_pca(x,tmp_path,lambda *a,**k:None,block=11)
+    reference = PCA(n_components=10,svd_solver="full").fit_transform(x.astype("f8"))
+    assert np.allclose(actual,reference,atol=2e-9)
+    near = expected(x,11)
+    xy = np.round(actual[:,:2],1)
+    assert recall(xy,near,block=7)==pytest.approx(recall_at_ten(xy,near))
+
+
+def test_cluster_minimum_samples_convention():
+    from atlas.full_geometry import membership
+    from atlas.geometry import membership as baseline
+    from sklearn.metrics import adjusted_rand_score
+    rng=np.random.default_rng(36)
+    x=np.vstack([rng.normal(size=(47,5))*.15+i*4 for i in range(4)])
+    labels,_=membership(x)
+    reference,_=baseline(x)
+    assert adjusted_rand_score(reference,labels)==1
+
+
+def test_representatives_use_original_vectors_and_stable_ids():
+    from atlas.full_labels import representatives
+    rng=np.random.default_rng(15)
+    x=rng.normal(size=(60,12)).astype("f4")
+    labels=np.repeat([-1,0,1,2],15)
+    x[31:39]=x[30]
+    result=representatives(x,labels,3,block=7)
+    for g,members in result.items():
+        ids=np.flatnonzero(labels==g)
+        scores=x[ids].astype("f8")@x[ids].mean(axis=0,dtype="f8")
+        assert members==ids[np.lexsort((ids,-scores))[:7]].tolist()

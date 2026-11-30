@@ -7,6 +7,7 @@ import os
 import sqlite3
 import time
 import zlib
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from itertools import islice
@@ -107,29 +108,25 @@ def fill_pages(db, fetch, plan, workers, progress):
     phase = "Full-catalog feed pages"
     progress(phase, done, total, raw_rows=raw_rows, model_spend_usd=0)
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        for batch in iter_batches(jobs(), workers * 4):
-            requests = [pool.submit(observe, fetch, job) for job in batch]
-            for request in requests:
-                page = request.result()
-                with db:
-                    db.execute("INSERT INTO pages VALUES (?, ?, ?, ?, ?, ?)", page)
-                done += 1
-                raw_rows += page[3]
-                if time.monotonic() - last_progress >= 6 or done == total:
-                    progress(phase, done, total, raw_rows=raw_rows, model_spend_usd=0)
-                    last_progress = time.monotonic()
-
-
-def iter_batches(items, size):
-    """Bound the queued HTTP work and the number of in-memory responses."""
-    iterator = iter(items)
-    while batch := list(islice(iterator, size)):
-        yield batch
+        jobs_left = jobs()
+        waiting = deque(pool.submit(observe, fetch, job) for job in islice(jobs_left, workers * 3))
+        while waiting:
+            page = waiting.popleft().result()
+            job = next(jobs_left, None)
+            if job is not None:
+                waiting.append(pool.submit(observe, fetch, job))
+            with db:
+                db.execute("INSERT INTO pages VALUES (?, ?, ?, ?, ?, ?)", page)
+            done += 1
+            raw_rows += page[3]
+            if time.monotonic() - last_progress >= 6 or done == total:
+                progress(phase, done, total, raw_rows=raw_rows, model_spend_usd=0)
+                last_progress = time.monotonic()
 
 
 
 
-def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=6, estimate=0, repair=True):
+def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=8, estimate=0, repair=True):
     """Use a bounded, read-only production API client or an injected fixture; never call a model."""
     manifest = folder / "manifest.json"
     if manifest.exists():

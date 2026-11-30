@@ -116,10 +116,18 @@ def embed(folder, papers, progress, client=None, budget=None):
     return np.load(output,mmap_mode="r",allow_pickle=False)
 
 
+def term_counter():
+    """Common tokenization and stop words for topic evidence across atlas editions."""
+    from sklearn.feature_extraction.text import CountVectorizer
+    from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+    generic = "paper papers study studies model models results method methods propose proposed approach approaches performance demonstrate using existing".split()
+    return CountVectorizer(ngram_range=(1,2), stop_words=sorted(set(ENGLISH_STOP_WORDS).union(generic)),
+                           max_features=35000, min_df=2)
+
+
 def cluster_inputs(papers, vectors, labels):
     """Rank cluster-level term counts by TF–IDF and select central documents in the original space."""
-    from sklearn.feature_extraction.text import CountVectorizer, TfidfTransformer
-    from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+    from sklearn.feature_extraction.text import TfidfTransformer
     from scipy.sparse import csr_matrix
     members = defaultdict(list)
     for i, group in enumerate(labels):
@@ -128,9 +136,7 @@ def cluster_inputs(papers, vectors, labels):
     groups = sorted(members)
     if not groups:
         return {}
-    generic = "paper papers study studies model models results method methods propose proposed approach approaches performance demonstrate using existing".split()
-    counter = CountVectorizer(ngram_range=(1,2), stop_words=sorted(set(ENGLISH_STOP_WORDS).union(generic)),
-                              max_features=35000, min_df=2)
+    counter = term_counter()
     counts = counter.fit_transform(paper_text(p) for p in papers)
     # Sparse group-by membership sums the original vocabulary without a dense groups × terms array.
     assigned=np.flatnonzero(labels>=0)
