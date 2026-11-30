@@ -83,6 +83,7 @@ def main():
     update.add_argument("--through", choices=STAGES, default="build")
     update.add_argument("--threshold", type=int, help="Select a historical exclusive public-like cutoff. New editions default to all papers.")
     update.add_argument("--all-papers", action="store_true", help="Collect the entire chronological paper feed, including zero likes")
+    update.add_argument("--spool-pages", action="store_true", help="Checkpoint new full-feed pages on the project disk before archiving them")
     update.add_argument("--estimate-rows", type=int, default=0, help="Optional full-catalog page-search starting point; never a cutoff")
     update.add_argument("--max-api-usd",type=Decimal,help="Hard cumulative reservation ceiling for this snapshot")
     rebuild = commands.add_parser("build", help="Rebuild static outputs from the frozen files without API calls")
@@ -108,6 +109,8 @@ def main():
         if full:
             if args.threshold is not None or args.max_api_usd not in (None,Decimal(CAP_USD)):
                 parser.error(f"The registered all-paper edition uses no threshold and a USD {CAP_USD} Batch ceiling")
+        elif args.spool_pages:
+            parser.error("--spool-pages applies to the full chronological feed")
     folder.mkdir(parents=True, exist_ok=True)
     start_log(args.snapshot)
     progress = Progress(args.snapshot)
@@ -119,6 +122,10 @@ def main():
             if args.action == "refresh":
                 load_dotenv(ROOT / ".env", override=True)
                 if full:
+                    if args.spool_pages:
+                        from .feed_spool import MARKER
+                        (folder / "work").mkdir(exist_ok=True)
+                        (folder / "work" / MARKER).touch()
                     refresh_full(folder,args.through,args.estimate_rows,progress)
                 else:
                     refresh(folder, args.through, progress, args.threshold, args.max_api_usd)

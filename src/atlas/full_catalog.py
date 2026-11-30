@@ -15,6 +15,7 @@ from itertools import islice
 import httpx
 
 from .collect import FEED, QUERY, feed_rows, paper_record
+from .feed_spool import MARKER, archive_pages, open_spool, plan_digest, prepare_pages, spool_path
 from .io import census_digest, census_path, now, read_json, save_json
 
 WIDTHS = (200, 197)
@@ -90,12 +91,16 @@ def observe(fetch, job):
     return width, page, now(), len(rows), digest, packed
 
 
-def fill_pages(db, fetch, plan, workers, progress):
-    """Commit each response atomically. A resumed run downloads only missing pages."""
+def fill_pages(db, fetch, plan, workers, progress, *, archive=None):
+    """Commit each response atomically and resume from the union of accepted pages on both disks."""
     widths = plan["widths"]
     ends = {w: plan["boundaries"][str(w)]["empty_page"] for w in widths}
-    existing = set(db.execute("SELECT width, page FROM pages"))
-    raw_rows = db.execute("SELECT COALESCE(SUM(n), 0) FROM pages").fetchone()[0]
+    existing = {}
+    for source in ((db,) if archive is None else (archive, db)):
+        for width, page, n in source.execute("SELECT width,page,n FROM pages"):
+            if width in ends and 0 <= page <= ends[width]:
+                existing[width, page] = n
+    raw_rows = sum(existing.values())
     total = sum(n + 1 for n in ends.values())
     done = len(existing)
     def jobs():
@@ -170,10 +175,17 @@ def collect_all(folder, progress, *, fetch=None, widths=WIDTHS, workers=8, estim
             estimate = plan["boundaries"][str(width)]["occupied_ranks"]
             save_json(plan_path, plan)
     with sqlite3.connect(work / "pages.sqlite3") as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS pages(width INTEGER, page INTEGER, at TEXT, n INTEGER,
-                   digest TEXT, data BLOB, PRIMARY KEY(width,page))""")
-        db.execute("PRAGMA journal_mode=WAL")
-        fill_pages(db, fetch, plan, workers, progress)
+        prepare_pages(db)
+        path = spool_path(folder)
+        if (work / MARKER).exists() or path.is_file():
+            with open_spool(folder, plan) as staging:
+                fill_pages(staging, fetch, plan, workers, progress, archive=db)
+            verified = archive_pages(db, path, progress)
+            save_json(work / "spool-archive-receipt.json", dict(snapshot=folder.name, verified_at=now(),
+                      verified_pages=verified, plan_sha256=plan_digest(folder, plan),
+                      verification="All staged observation fields and compressed bytes matched the archive"))
+        else:
+            fill_pages(db, fetch, plan, workers, progress)
         for width in widths:
             page,n = db.execute("SELECT page,n FROM pages WHERE width=? ORDER BY page DESC LIMIT 1",(width,)).fetchone()
             while n:
