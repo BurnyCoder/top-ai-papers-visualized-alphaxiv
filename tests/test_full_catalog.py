@@ -109,3 +109,49 @@ def test_rank_index_migration_preserves_previously_committed_paper_payload(tmp_p
         assert db.execute("SELECT * FROM papers").fetchone()==original
         assert not db.execute("PRAGMA index_info(papers)").fetchall()
 
+
+def test_prefix_repairs_ignore_unread_older_pages_and_require_an_observed_transition():
+    import sqlite3
+    from atlas.full_catalog import page_data
+    from atlas.full_coverage import common_frontier, index_page, key, prepare_index, rank_requirements
+
+    with sqlite3.connect(":memory:") as index:
+        prepare_index(index)
+        anchor = key(page_data([row("9", 0)])[0])
+        for owner, width, page, sequence in ((0,4,0,"9865"),(0,4,1,"4321"),
+                                             (1,3,0,"987"),(1,3,1,"654"),(1,3,3,"1")):
+            rows = page_data([row(i,0) for i in sequence])
+            index_page(index,owner,width,page,"now",rows,anchor,f"{owner}/{page}")
+        frontier = common_frontier(index)
+        assert frontier.endswith("|4")
+        counts, targets = rank_requirements(index,(4,3),through=frontier)
+        assert counts["chronological_nodes"] == 6
+        assert counts["unwitnessed_transitions"] == 1
+        assert [r["count"] for r in counts["only_in_pass"]] == [0,1]
+        assert any(k.endswith("|7") for k,_ in targets[0])
+
+
+def test_partial_reconciliation_saves_observations_without_freezing_the_snapshot(tmp_path):
+    import runpy
+    import sqlite3
+    from pathlib import Path
+    from atlas.full_catalog import observe
+    from atlas.io import save_json
+
+    reconcile=runpy.run_path(str(Path(__file__).resolve().parents[1]/"scripts"/"reconcile_prefix.py"))["reconcile"]
+    work=tmp_path/"work"
+    work.mkdir()
+    save_json(work/"full-collection.json",{"widths":[4,3]})
+    source=[row(str(i),0) for i in range(10)]
+    with sqlite3.connect(work/"pages.sqlite3") as db:
+        db.execute("""CREATE TABLE pages(width INTEGER,page INTEGER,at TEXT,n INTEGER,digest TEXT,data BLOB,
+                    PRIMARY KEY(width,page))""")
+        for width,page,sequence in ((4,0,"9865"),(4,1,"4321"),(3,0,"987"),(3,1,"654")):
+            seen=[source[int(i)] for i in sequence]
+            db.execute("INSERT INTO pages VALUES(?,?,?,?,?,?)",observe(lambda *_:seen,(width,page)))
+    receipt=read_json(reconcile(tmp_path,feed(source)))
+    before,after=receipt["observations"][0],receipt["observations"][-1]
+    assert before["unwitnessed_transitions"]==1 and after["unwitnessed_transitions"]==0
+    assert sum(x["count"] for x in after["only_in_pass"])==0
+    assert after["archived_supplemental_pages"]>0 and not (tmp_path/"manifest.json").exists()
+
