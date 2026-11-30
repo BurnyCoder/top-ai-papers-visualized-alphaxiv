@@ -1,0 +1,60 @@
+{
+  "verified_at": "2026-11-30T11:40:20+00:00",
+  "distinct_paper_groups": 100942,
+  "distinct_input_hashes": 100942,
+  "byte_identical_cache_rows": 100942,
+  "editions": [
+    {
+      "snapshot": "2026-11-26",
+      "revision": "7b47ed7703c21a6e2ac0acec5578822187b6544f",
+      "threshold_exclusive": 100,
+      "model": "text-embedding-3-large",
+      "rows": 3703,
+      "dimensions": 3072,
+      "matrix_sha256": "250f8f231d44a4d40b307a2dbea65cc2138bdb41cbb4410c99f2831b76d5db32",
+      "shards": 1,
+      "vectors": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/7b47ed7703c21a6e2ac0acec5578822187b6544f/results/2026-11-26/embeddings.npy",
+      "paper_ids": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/7b47ed7703c21a6e2ac0acec5578822187b6544f/results/2026-11-26/papers.jsonl",
+      "receipt": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/7b47ed7703c21a6e2ac0acec5578822187b6544f/results/2026-11-26/embedding-info.json"
+    },
+    {
+      "snapshot": "2026-11-26-over-10",
+      "revision": "23c05068784e9fa565344d5b7304c4d6dda32c4a",
+      "threshold_exclusive": 10,
+      "model": "text-embedding-3-large",
+      "rows": 100942,
+      "dimensions": 3072,
+      "matrix_sha256": "714a20cfa667810d0dbd4b0ea073e31825be9c506ce986d90ba56f6ea55f5f5b",
+      "shards": 1,
+      "vectors": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/23c05068784e9fa565344d5b7304c4d6dda32c4a/results/2026-11-26-over-10/embeddings.npy",
+      "paper_ids": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/23c05068784e9fa565344d5b7304c4d6dda32c4a/results/2026-11-26-over-10/papers.jsonl.gz",
+      "receipt": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/23c05068784e9fa565344d5b7304c4d6dda32c4a/results/2026-11-26-over-10/embedding-info.json"
+    },
+    {
+      "snapshot": "2026-11-26-over-20",
+      "revision": "f9c4972c21d009cfc59e8a403bf8573a0ec82abc",
+      "threshold_exclusive": 20,
+      "model": "text-embedding-3-large",
+      "rows": 36276,
+      "dimensions": 3072,
+      "matrix_sha256": "993abbf2c2c766ba15b4bdecc93627d8bdbc95893198d27b1b89f533aa06dacf",
+      "shards": 1,
+      "vectors": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/f9c4972c21d009cfc59e8a403bf8573a0ec82abc/results/2026-11-26-over-20/embeddings.npy",
+      "paper_ids": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/f9c4972c21d009cfc59e8a403bf8573a0ec82abc/results/2026-11-26-over-20/papers.jsonl",
+      "receipt": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/f9c4972c21d009cfc59e8a403bf8573a0ec82abc/results/2026-11-26-over-20/embedding-info.json"
+    },
+    {
+      "snapshot": "2026-11-26-over-50",
+      "revision": "93b97f95e4c13d55d0e057b93923fd43d8e3c6ad",
+      "threshold_exclusive": 50,
+      "model": "text-embedding-3-large",
+      "rows": 10140,
+      "dimensions": 3072,
+      "matrix_sha256": "ea7118b3fa3e7e32ba346a19b3d0288db79ebb7e20bee7443fc7e60c064921c0",
+      "shards": 1,
+      "vectors": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/93b97f95e4c13d55d0e057b93923fd43d8e3c6ad/results/2026-11-26-over-50/embeddings.npy",
+      "paper_ids": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/93b97f95e4c13d55d0e057b93923fd43d8e3c6ad/results/2026-11-26-over-50/papers.jsonl",
+      "receipt": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/93b97f95e4c13d55d0e057b93923fd43d8e3c6ad/results/2026-11-26-over-50/embedding-info.json"
+    }
+  ]
+}
