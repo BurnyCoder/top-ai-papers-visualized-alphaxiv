@@ -29,6 +29,38 @@ def plan_digest(folder, plan):
     return hashlib.sha256(encoded).hexdigest()
 
 
+def indexed_inventory(work, plan, *stores):
+    """Resume progress from transactionally verified row counts and the actual page keys on both disks."""
+    from .full_coverage import index_location
+    path = index_location(work)
+    if not path.is_file():
+        return None
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as index:
+        # The markers and counts must describe the same committed rank-index transaction. https://sqlite.org/isolation.html
+        index.execute("BEGIN")
+        if not index.execute("SELECT 1 FROM sqlite_schema WHERE name='stats'").fetchone():
+            return None
+        observed = {tuple(map(int, source.split("/")[1:])) for source, in
+                    index.execute("SELECT source FROM indexed WHERE source GLOB 'base/*'")}
+        count = index.execute("SELECT SUM(n) FROM stats WHERE source='base' AND name='raw_rows'").fetchone()[0]
+    if count is None:
+        return None
+    ends = {w: plan["boundaries"][str(w)]["empty_page"] for w in plan["widths"]}
+    # This query is covered by the primary key. It does not seek to each individual archived blob.
+    keys = [{(w, p) for w, p in db.execute("SELECT width,page FROM pages") if w in ends and 0 <= p <= ends[w]}
+            for db in stores]
+    existing = set.union(*keys)
+    if not observed <= existing:
+        return None
+    missing = existing - observed
+    for db, stored in zip(stores, keys):
+        uncounted = missing & stored
+        for key in uncounted:
+            count += db.execute("SELECT n FROM pages WHERE width=? AND page=?", key).fetchone()[0]
+        missing -= uncounted
+    return existing, count
+
+
 def matches_plan(db, expected):
     """A concurrent reader can arrive just before the first plan transaction commits."""
     if not db.execute("SELECT 1 FROM sqlite_schema WHERE name='spool_plan'").fetchone():
