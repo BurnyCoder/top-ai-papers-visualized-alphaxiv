@@ -63,8 +63,8 @@ def refresh_full(folder,through,estimate,progress):
     from .batch_run import full_embed
     full_embed(folder,progress)
     if through=="embed":return
-    from .full_geometry import main_arrays,evaluate_full
-    main_arrays(folder,progress)
+    from .full_geometry import evaluate_full
+    evaluate_full(folder,progress,display_only=True)
     if through=="main":return
     from .full_labels import full_labels
     full_labels(folder,progress)
@@ -124,7 +124,8 @@ def main():
                     refresh(folder, args.through, progress, args.threshold, args.max_api_usd)
             elif args.action == "preflight":
                 from .batch_inputs import prepare_inputs
-                prepare_inputs(folder,progress)
+                from .batch_run import funding_check
+                funding_check(folder,prepare_inputs(folder,progress))
             elif full:
                 from .full_build import build_full
                 build_full(folder,progress)

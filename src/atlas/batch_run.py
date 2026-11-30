@@ -8,6 +8,7 @@ import time
 from decimal import Decimal
 
 import numpy as np
+from openai import APIConnectionError, APIStatusError
 
 from .batch_inputs import CAP_USD, DIM, EMBEDDER, open_inputs, prepare_inputs
 from .batch_jobs import (NANO, apply_embedding, batch_dir, checked_response, finish_job, prepare_embedding_job,
@@ -20,12 +21,18 @@ INITIAL_QUEUE = 16_000_000
 TERMINAL = {"completed","expired","failed","cancelled"}
 
 
+def label_instruction(attempts):
+    return LABEL_INSTRUCTION+(" Check the evidence IDs exactly." if attempts else "")
+
+
 def prepare_label_job(db,folder):
     """Use the registered Luna prompt and response schema, and reserve a UTF-8 upper bound on input tokens."""
     groups = []
-    for group,raw in db.execute("""SELECT t.id,t.payload FROM label_tasks t LEFT JOIN label_claim c ON c.label=t.id
+    for group,raw,attempts in db.execute("""SELECT t.id,t.payload,COALESCE(r.attempts,0) FROM label_tasks t
+            LEFT JOIN label_rejections r ON r.label=t.id LEFT JOIN label_claim c ON c.label=t.id
             WHERE t.result IS NULL AND c.label IS NULL ORDER BY t.id LIMIT 256"""):
-        body = dict(model=NAMER,instructions=LABEL_INSTRUCTION,input=raw,store=False,
+        if attempts>=3:raise ValueError(f"Luna returned invalid evidence three times for topic {group}")
+        body = dict(model=NAMER,instructions=label_instruction(attempts),input=raw,store=False,
                     reasoning={"effort":"low"},max_output_tokens=1300,
                     text={"format":{"type":"json_schema","name":"cluster_name","strict":True,"schema":LABEL_SCHEMA}})
         upper = len(json.dumps(body,ensure_ascii=False).encode())+4096
@@ -57,9 +64,13 @@ def apply_label(db,job,record):
         valid = False
     with db:
         if valid:
+            row=db.execute("SELECT attempts FROM label_rejections WHERE label=?",(group,)).fetchone()
             label = dict(name=title,evidence=ids,representatives=available,terms=payload["terms"],model=NAMER,
-                         prompt_sha256=digest(LABEL_INSTRUCTION+raw))
+                         prompt_sha256=digest(label_instruction(row[0] if row else 0)+raw))
             db.execute("UPDATE label_tasks SET result=? WHERE id=?",(json.dumps(label,ensure_ascii=False),group))
+        else:
+            db.execute("""INSERT INTO label_rejections VALUES(?,1) ON CONFLICT(label)
+                          DO UPDATE SET attempts=attempts+1""",(group,))
         db.execute("UPDATE requests SET state='received',billed=?,receipt=? WHERE job=? AND cid=?",
                    (cost,receipt,job,record["custom_id"]))
 
@@ -121,45 +132,57 @@ def money_report(db,folder):
     return result
 
 
+def queue_pass(db,folder,phase,progress,client,limit,total):
+    """Poll and advance a durable queue once. A transport retry always returns through stored job state."""
+    prepare=prepare_embedding_job if phase=="embeddings" else prepare_label_job
+    table,field=("pieces","vec") if phase=="embeddings" else ("label_tasks","result")
+    active=list(db.execute("SELECT id,remote FROM jobs WHERE phase=? AND state='active' ORDER BY id",(phase,)))
+    for job,remote in active:
+        batch=client.batches.retrieve(remote)
+        if batch.status in TERMINAL and ingest(db,folder,job,phase,batch,client)=="queue_full":
+            limit=max(1_200_000,limit//2)
+    events=money_report(db,folder)
+    remain=db.execute(f"SELECT COUNT(*) FROM {table} WHERE {field} IS NULL").fetchone()[0]
+    progress("OpenAI Batch "+phase,total-remain,total,confirmed_usd=events["confirmed_usd"],
+             held_usd=events["held_usd"],api_limit_usd=CAP_USD)
+    if not remain:return limit,0
+    pending=list(db.execute("""SELECT id FROM jobs WHERE phase=? AND state IN
+                  ('prepared','held','submitting') ORDER BY id""",(phase,)))
+    if pending:
+        for (job,) in pending:
+            if not submit(db,folder,job,client):LOG.info("Reconciling acknowledgement for Batch %d",job)
+        return limit,30
+    queued=db.execute("SELECT COALESCE(SUM(input_tokens),0) FROM jobs WHERE phase=? AND state='active'",(phase,)).fetchone()[0]
+    while queued<limit-1_199_999:
+        job=prepare(db,folder)
+        if job is None:break
+        submit(db,folder,job,client)
+        queued+=db.execute("SELECT input_tokens FROM jobs WHERE id=?",(job,)).fetchone()[0]
+    return limit,45
+
+
 def run_queue(folder,phase,progress,client=None):
     """Resume previously submitted jobs first and batch missing pieces within the available queue and credit."""
-    client = client or hosted_client(True)
-    prepare = prepare_embedding_job if phase=="embeddings" else prepare_label_job
-    table, field = ("pieces","vec") if phase=="embeddings" else ("label_tasks","result")
     limit = INITIAL_QUEUE
     with open_inputs(folder) as db:
         setup(db)
-        total = db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        table,field=("pieces","vec") if phase=="embeddings" else ("label_tasks","result")
+        if not db.execute(f"SELECT 1 FROM {table} WHERE {field} IS NULL LIMIT 1").fetchone():
+            money_report(db,folder)
+            return
+        total=db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        client=client or hosted_client(True)
         while True:
-            active = list(db.execute("SELECT id,remote FROM jobs WHERE phase=? AND state='active' ORDER BY id",(phase,)))
-            for job,remote in active:
-                batch = client.batches.retrieve(remote)
-                if batch.status in TERMINAL:
-                    if ingest(db,folder,job,phase,batch,client)=="queue_full":
-                        limit = max(1_200_000,limit//2)
-            events = money_report(db,folder)
-            remain = db.execute(f"SELECT COUNT(*) FROM {table} WHERE {field} IS NULL").fetchone()[0]
-            progress("OpenAI Batch "+phase,total-remain,total,confirmed_usd=events["confirmed_usd"],
-                     held_usd=events["held_usd"],api_limit_usd=CAP_USD)
-            if remain==0:
-                return
-            pending = list(db.execute("""SELECT id FROM jobs WHERE phase=? AND state IN
-                ('prepared','held','submitting') ORDER BY id""",(phase,)))
-            if pending:
-                for (job,) in pending:
-                    if not submit(db,folder,job,client):
-                        LOG.info("Awaiting acknowledgement for previously reserved Batch %d",job)
-                time.sleep(10)
-                continue
-            queued = db.execute("SELECT COALESCE(SUM(input_tokens),0) FROM jobs WHERE phase=? AND state='active'",
-                                (phase,)).fetchone()[0]
-            while queued < limit-1_199_999:
-                job = prepare(db,folder)
-                if job is None:
-                    break
-                submit(db,folder,job,client)
-                queued += db.execute("SELECT input_tokens FROM jobs WHERE id=?",(job,)).fetchone()[0]
-            time.sleep(45)
+            try:
+                limit,wait=queue_pass(db,folder,phase,progress,client,limit,total)
+                if not wait:return
+            except (APIConnectionError,APIStatusError) as error:
+                status=getattr(error,"status_code",None)
+                if getattr(error,"code",None)=="insufficient_quota":raise
+                if status is not None and status not in (408,409,429) and status<500:raise
+                LOG.warning("Transient Batch connection issue (%s). Retry from durable state.",status or "transport")
+                wait=45
+            time.sleep(wait)
 
 
 def artifacts(folder):
@@ -221,9 +244,8 @@ def materialize(folder,progress):
     return dest
 
 
-def full_embed(folder,progress):
-    """Check affordability of the complete collection before the first physical OpenAI submission."""
-    cost = prepare_inputs(folder,progress)
+def funding_check(folder,cost):
+    """Price naming at historical receipt rates and compare the complete projection with the authorized ceiling."""
     previous = RESULTS/"2026-11-26-over-10"
     rate = read_json(previous/"budget.json")["estimated_by_phase_usd"]["labels"]
     projected = Decimal(str(rate))*cost["paper_groups"]/int(read_json(previous/"manifest.json")["count"])/2
@@ -234,5 +256,13 @@ def full_embed(folder,progress):
     if projected_total>CAP_USD:
         from .budget import BudgetExceeded
         raise BudgetExceeded("Exact embedding cost plus projected naming cost exceeds the authorized full-edition cap")
+
+
+def full_embed(folder,progress):
+    """Check affordability of the complete collection before the first physical OpenAI submission."""
+    if (artifacts(folder)/"embeddings.npy").exists() and (folder/"embedding-info.json").exists():
+        return materialize(folder,progress)
+    cost=prepare_inputs(folder,progress)
+    funding_check(folder,cost)
     run_queue(folder,"embeddings",progress)
     return materialize(folder,progress)

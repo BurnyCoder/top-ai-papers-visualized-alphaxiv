@@ -71,6 +71,23 @@ def test_labels_include_output_and_cache_cost_and_reject_overreported_usage():
     assert bill("embeddings",{"prompt_tokens":3,"total_tokens":3},{}) == 195
 
 
+def test_unacknowledged_attempt_and_replacement_keep_two_separate_reservations(tmp_path):
+    fresh(tmp_path)
+    with open_inputs(tmp_path) as db:
+        setup(db)
+        first=prepare_embedding_job(db,tmp_path)
+        reserve(db,first)
+        with db:db.execute("UPDATE jobs SET state='submitting',updated='2025-01-01T00:00:00+00:00' WHERE id=?",(first,))
+        missing=SimpleNamespace(batches=SimpleNamespace(list=lambda **kw:[]))
+        held=totals(db)["held_nano_usd"]
+        assert not submit(db,tmp_path,first,missing)
+        assert db.execute("SELECT state FROM jobs WHERE id=?",(first,)).fetchone()==("unacknowledged",)
+        replacement=prepare_embedding_job(db,tmp_path)
+        assert replacement!=first
+        reserve(db,replacement)
+        assert totals(db)["held_nano_usd"]==held*2
+
+
 def test_label_evidence_and_actual_charges_survive_invalid_model_output(tmp_path):
     from atlas.batch_run import prepare_label_job, apply_label
     fresh(tmp_path)

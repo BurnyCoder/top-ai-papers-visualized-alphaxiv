@@ -4,6 +4,7 @@ API contract: https://developers.openai.com/api/docs/guides/batch
 All monetary amounts here are integer billionths of a US dollar, rounded upward when necessary.
 """
 import base64
+from datetime import datetime,timezone
 import hashlib
 import json
 import os
@@ -32,6 +33,7 @@ def setup(db):
         CREATE TABLE IF NOT EXISTS piece_claim(piece INTEGER PRIMARY KEY, job INTEGER);
         CREATE TABLE IF NOT EXISTS label_tasks(id INTEGER PRIMARY KEY,payload TEXT,result TEXT);
         CREATE TABLE IF NOT EXISTS label_claim(label INTEGER PRIMARY KEY, job INTEGER);
+        CREATE TABLE IF NOT EXISTS label_rejections(label INTEGER PRIMARY KEY,attempts INTEGER);
     """)
     if not db.execute("SELECT 1 FROM spending").fetchone():
         db.execute("INSERT INTO spending VALUES(?)",(CAP_NANO,))
@@ -160,7 +162,14 @@ def submit(db,folder,job,client):
     """The caller uses SDK max_retries=0; a missing acknowledgement cannot submit the job twice."""
     phase,state,file,sha = db.execute("SELECT phase,state,file,digest FROM jobs WHERE id=?",(job,)).fetchone()
     if state == "submitting":
-        return recover_submission(db,job,client)
+        if recover_submission(db,job,client):return True
+        updated=db.execute("SELECT updated FROM jobs WHERE id=?",(job,)).fetchone()[0]
+        age=(datetime.now(timezone.utc)-datetime.fromisoformat(updated)).total_seconds()
+        if age>=1800:
+            # Never reuse this physical attempt. A distinct replacement has its own full reservation.
+            finish_job(db,job,"unacknowledged")
+            LOG.warning("Batch %d remains fully reserved after 30 minutes without an acknowledgement",job)
+        return False
     if state not in ("prepared","held"):
         return True
     path = batch_dir(folder)/f"{job}.jsonl"
