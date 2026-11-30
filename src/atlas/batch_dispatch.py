@@ -7,6 +7,7 @@ from .batch_jobs import submit
 
 WORKERS = 4
 JOB_TOKENS = 1_200_000
+INITIAL_EMBEDDING_QUEUE = 20_000_000
 
 
 def submit_wave(folder, jobs, client):
@@ -32,7 +33,7 @@ def poll_jobs(client, active):
 def queue_capacity(db, phase, validated, refusals):
     """Grow one wave once the provider validates the previous target. Persist provider limits across restarts."""
     # The published embedding tiers have different capacities. https://developers.openai.com/api/docs/models/text-embedding-3-large
-    initial = 20_000_000 if phase == "embeddings" else 16_000_000
+    initial = INITIAL_EMBEDDING_QUEUE if phase == "embeddings" else 16_000_000
     row = db.execute("SELECT target,ceiling FROM queue_capacity WHERE phase=?", (phase,)).fetchone()
     target, ceiling = row or (initial, None)
     if refusals:

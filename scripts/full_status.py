@@ -1,0 +1,95 @@
+"""Reproduce the dated progress comparison from the census, earlier evaluations and workstation timings."""
+import argparse
+from math import ceil
+from statistics import mean
+
+from atlas.batch_dispatch import INITIAL_EMBEDDING_QUEUE, WORKERS
+from atlas.io import HUB, PAGES, RESULTS, ROOT, now, read_json
+
+
+def earlier_editions():
+    """Order the nested like-threshold editions by measured population."""
+    editions = []
+    for path in RESULTS.glob("*/evaluation.json"):
+        manifest = read_json(path.parent / "manifest.json")
+        if manifest.get("population") == "all paper groups":
+            continue
+        threshold = path.parent.name.partition("-over-")[2] or "100"
+        editions.append((threshold, read_json(path)))
+    return sorted(editions, key=lambda edition: edition[1]["n"])
+
+
+def make_report(folder):
+    """Keep local timing projections and observed research results in their respective units."""
+    manifest = read_json(folder / "manifest.json")
+    forecast = read_json(folder / "planning-cost.json")
+    timing = read_json(folder / "graph-throughput-pilot.json")
+    n = manifest["count"]
+    progress = read_json(RESULTS / "progress.json")
+    files = f"../../results/{folder.name}"
+    lines = ["# Full-catalog status", "", f"Recorded {now()}.",
+             "", f"The frozen feed contains **{n:,} unique papers**, including {manifest['zero_likes']:,} "
+             f"with zero likes and {manifest['title_only']:,} without an abstract. The two chronological passes "
+             f"agree after resolving {manifest['resolved_group_aliases']} changed group ID. "
+             f"[Census]({files}/manifest.json) · [Identity evidence]({files}/group-identity-evidence.json)",
+             "", f"The current worker reports **{progress['stage']}** at {progress['updated_at']}."
+             if progress.get("snapshot") == folder.name else "See the dashboard for the current stage."]
+    if progress.get("snapshot") == folder.name and progress.get("total"):
+        lines[-1] += f" It has processed {progress['done']:,} of {progress['total']:,} units in that stage."
+    lines[-1] += f" [Live progress]({PAGES}all/progress.html)"
+    lines.extend(["", "## Previously published experiments", "",
+                  "Recall is the fraction of each paper’s ten closest original embedding neighbors retained on screen, "
+                  "averaged over seeds. The cluster count and unassigned fraction use the display seed.", "",
+                  "| Likes | Papers | Topic clusters | UMAP recall | PCA recall | Shuffled recall | Unassigned |",
+                  "|---:|---:|---:|---:|---:|---:|---:|"])
+    for threshold, evaluation in earlier_editions():
+        seeds = evaluation["seeds"]
+        display = next(row for row in seeds if row["seed"] == 42)
+        recall = [mean(row[key] for row in seeds) for key in ("umap_recall", "pca_recall", "shuffled_recall")]
+        source = f"../../results/{evaluation['snapshot']}/evaluation.json"
+        lines.append(f"| [>{threshold}]({source}) | {evaluation['n']:,} | {display['clusters']:,} | "
+                     f"{recall[0]:.2%} | {recall[1]:.2%} | {recall[2]:.3%} | {display['unassigned_fraction']:.2%} |")
+    lines.extend(["", "All editions use the same hosted embedding and naming models. Each population gets its own "
+                  "two-dimensional map, ten-dimensional clustering space, PCA baseline, shuffled control, "
+                  "ten-PC clustering ablation and cross-seed stability measurements. The full edition adds zero- "
+                  "and low-like papers and uses OpenAI Batch. "
+                  f"[Registered runs](planned-runs.md) · [Available embeddings]({HUB}/blob/main/EMBEDDINGS.md)",
+                  "", "## Time and credit estimates", ""])
+    price = folder / "cost-preflight.json"
+    if price.exists():
+        exact = read_json(price)
+        tokens = exact["uncached_tokens"]
+        lines.append(f"The frozen corpus has {tokens:,} uncached embedding tokens, priced at "
+                     f"USD {float(exact['embedding_usd']):.2f}. [Exact input price]({files}/cost-preflight.json)")
+    else:
+        tokens = round(forecast["projected_uncached_tokens"])
+        cost = forecast["projected_batch_usd"]
+        lines.append(f"The planning sample estimates {tokens:,} new embedding tokens, USD {cost['embeddings']:.2f} "
+                     f"for embeddings and USD {cost['labels']:.2f} for topic names. "
+                     f"[Sampling assumptions]({files}/planning-cost.json)")
+    queues = ceil(tokens / INITIAL_EMBEDDING_QUEUE)
+    lines.extend(["", f"The dispatcher can submit {WORKERS} files concurrently. At a constant capacity of "
+                  f"{INITIAL_EMBEDDING_QUEUE:,} pending tokens, the input would fill about {queues} queues. "
+                  f"If each queue cleared in 15 or 60 minutes, embeddings would take about {queues / 4:g} or "
+                  f"{queues:g} hours respectively. The worker tests larger capacities, within the project’s shared quota. "
+                  "[OpenAI Batch limits](https://developers.openai.com/api/docs/guides/batch#rate-limits)"])
+    rates = timing["steady_comparisons_per_second"]
+    hours = {name: n * (n - 1) / rate / 3600 for name, rate in rates.items()}
+    scans = ceil(n / timing["query_block"])
+    terabytes = scans * n * timing["dimensions"] * 4 / 1e12
+    lines.extend(["", f"On {timing['device']}, the measured median tile throughput implies {hours['median']:.1f} "
+                  f"hours of score comparisons and selection. The fastest and slowest steady tiles imply "
+                  f"{hours['high']:.1f}–{hours['low']:.1f} hours. At the observed query-block size, "
+                  f"{scans:,} logical matrix scans read {terabytes:.1f} TB. If every byte came from storage at a "
+                  f"sustained 100 MB/s, reads alone would take {terabytes * 1e6 / 100 / 3600:.1f} hours. "
+                  "The OS cache, workstation load and tile size affect actual timings. The full projections and "
+                  f"release will have their own timings. [All tile measurements]({files}/graph-throughput-pilot.json)"])
+    return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("snapshot")
+    options = cli.parse_args()
+    destination = ROOT / "reports" / "all" / "run-status.md"
+    destination.write_text(make_report(RESULTS / options.snapshot), encoding="utf-8", newline="\n")

@@ -1,0 +1,361 @@
+{
+  "source": "2026-11-26-over-10",
+  "started_at": "2026-11-30T23:36:41+00:00",
+  "ended_at": "2026-11-30T23:36:44+00:00",
+  "source_rows": 100942,
+  "dimensions": 3072,
+  "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "catalog_tile": 6400,
+  "query_block": 9472,
+  "query_microbatch": 1024,
+  "draw_seed": 20261201,
+  "query_starts": [
+    22528,
+    41984,
+    65536
+  ],
+  "measurements": [
+    {
+      "query_start": 22528,
+      "offset": 0,
+      "candidates": 6400,
+      "seconds": 0.32720130000961944,
+      "comparisons_per_second": 20029260.27435505
+    },
+    {
+      "query_start": 41984,
+      "offset": 0,
+      "candidates": 6400,
+      "seconds": 0.034162199997808784,
+      "comparisons_per_second": 191837762.217315
+    },
+    {
+      "query_start": 65536,
+      "offset": 0,
+      "candidates": 6400,
+      "seconds": 0.03187039998010732,
+      "comparisons_per_second": 205632813.02056414
+    },
+    {
+      "query_start": 22528,
+      "offset": 6400,
+      "candidates": 6400,
+      "seconds": 0.04974799999035895,
+      "comparisons_per_second": 131735949.20941693
+    },
+    {
+      "query_start": 41984,
+      "offset": 6400,
+      "candidates": 6400,
+      "seconds": 0.03736890002619475,
+      "comparisons_per_second": 175375780.2719929
+    },
+    {
+      "query_start": 65536,
+      "offset": 6400,
+      "candidates": 6400,
+      "seconds": 0.045600300014484674,
+      "comparisons_per_second": 143718352.68448424
+    },
+    {
+      "query_start": 22528,
+      "offset": 12800,
+      "candidates": 6400,
+      "seconds": 0.028040200006216764,
+      "comparisons_per_second": 233721585.38623148
+    },
+    {
+      "query_start": 41984,
+      "offset": 12800,
+      "candidates": 6400,
+      "seconds": 0.025514300010399893,
+      "comparisons_per_second": 256859878.47319677
+    },
+    {
+      "query_start": 65536,
+      "offset": 12800,
+      "candidates": 6400,
+      "seconds": 0.033175099990330637,
+      "comparisons_per_second": 197545749.73127863
+    },
+    {
+      "query_start": 22528,
+      "offset": 19200,
+      "candidates": 6400,
+      "seconds": 0.0279580999922473,
+      "comparisons_per_second": 234407917.6273529
+    },
+    {
+      "query_start": 41984,
+      "offset": 19200,
+      "candidates": 6400,
+      "seconds": 0.018061899987515062,
+      "comparisons_per_second": 362841118.8485181
+    },
+    {
+      "query_start": 65536,
+      "offset": 19200,
+      "candidates": 6400,
+      "seconds": 0.022639300004811957,
+      "comparisons_per_second": 289478914.9225921
+    },
+    {
+      "query_start": 22528,
+      "offset": 25600,
+      "candidates": 6400,
+      "seconds": 0.018679800006793812,
+      "comparisons_per_second": 350838873.9502814
+    },
+    {
+      "query_start": 41984,
+      "offset": 25600,
+      "candidates": 6400,
+      "seconds": 0.017518800013931468,
+      "comparisons_per_second": 374089549.21503663
+    },
+    {
+      "query_start": 65536,
+      "offset": 25600,
+      "candidates": 6400,
+      "seconds": 0.018534600007114932,
+      "comparisons_per_second": 353587344.6140866
+    },
+    {
+      "query_start": 22528,
+      "offset": 32000,
+      "candidates": 6400,
+      "seconds": 0.019259100023191422,
+      "comparisons_per_second": 340285890.41587025
+    },
+    {
+      "query_start": 41984,
+      "offset": 32000,
+      "candidates": 6400,
+      "seconds": 0.01658659998793155,
+      "comparisons_per_second": 395114128.55970573
+    },
+    {
+      "query_start": 65536,
+      "offset": 32000,
+      "candidates": 6400,
+      "seconds": 0.01679720001993701,
+      "comparisons_per_second": 390160264.3429483
+    },
+    {
+      "query_start": 22528,
+      "offset": 38400,
+      "candidates": 6400,
+      "seconds": 0.016192999988561496,
+      "comparisons_per_second": 404718088.34863025
+    },
+    {
+      "query_start": 41984,
+      "offset": 38400,
+      "candidates": 6400,
+      "seconds": 0.017458599992096424,
+      "comparisons_per_second": 375379469.31408244
+    },
+    {
+      "query_start": 65536,
+      "offset": 38400,
+      "candidates": 6400,
+      "seconds": 0.016490499983774498,
+      "comparisons_per_second": 397416694.8514772
+    },
+    {
+      "query_start": 22528,
+      "offset": 44800,
+      "candidates": 6400,
+      "seconds": 0.014495200011879206,
+      "comparisons_per_second": 452122081.4220672
+    },
+    {
+      "query_start": 41984,
+      "offset": 44800,
+      "candidates": 6400,
+      "seconds": 0.016996099991956726,
+      "comparisons_per_second": 385594342.4139327
+    },
+    {
+      "query_start": 65536,
+      "offset": 44800,
+      "candidates": 6400,
+      "seconds": 0.01457910001045093,
+      "comparisons_per_second": 449520203.25686055
+    },
+    {
+      "query_start": 22528,
+      "offset": 51200,
+      "candidates": 6400,
+      "seconds": 0.016424699977505952,
+      "comparisons_per_second": 399008810.44861233
+    },
+    {
+      "query_start": 41984,
+      "offset": 51200,
+      "candidates": 6400,
+      "seconds": 0.01517450000392273,
+      "comparisons_per_second": 431882434.2354504
+    },
+    {
+      "query_start": 65536,
+      "offset": 51200,
+      "candidates": 6400,
+      "seconds": 0.013147899997420609,
+      "comparisons_per_second": 498452224.4073733
+    },
+    {
+      "query_start": 22528,
+      "offset": 57600,
+      "candidates": 6400,
+      "seconds": 0.01718639998580329,
+      "comparisons_per_second": 381324768.73653334
+    },
+    {
+      "query_start": 41984,
+      "offset": 57600,
+      "candidates": 6400,
+      "seconds": 0.015260699990903959,
+      "comparisons_per_second": 429442948.4824569
+    },
+    {
+      "query_start": 65536,
+      "offset": 57600,
+      "candidates": 6400,
+      "seconds": 0.01778540000668727,
+      "comparisons_per_second": 368482013.1982335
+    },
+    {
+      "query_start": 22528,
+      "offset": 64000,
+      "candidates": 6400,
+      "seconds": 0.015504199982387945,
+      "comparisons_per_second": 422698366.0843247
+    },
+    {
+      "query_start": 41984,
+      "offset": 64000,
+      "candidates": 6400,
+      "seconds": 0.015281600004527718,
+      "comparisons_per_second": 428855617.08579355
+    },
+    {
+      "query_start": 65536,
+      "offset": 64000,
+      "candidates": 6400,
+      "seconds": 0.015993599983630702,
+      "comparisons_per_second": 409763905.98161435
+    },
+    {
+      "query_start": 22528,
+      "offset": 70400,
+      "candidates": 6400,
+      "seconds": 0.01542360000894405,
+      "comparisons_per_second": 424907284.6935611
+    },
+    {
+      "query_start": 41984,
+      "offset": 70400,
+      "candidates": 6400,
+      "seconds": 0.013902799983043224,
+      "comparisons_per_second": 471387059.296919
+    },
+    {
+      "query_start": 65536,
+      "offset": 70400,
+      "candidates": 6400,
+      "seconds": 0.014794999995501712,
+      "comparisons_per_second": 442960459.7494129
+    },
+    {
+      "query_start": 22528,
+      "offset": 76800,
+      "candidates": 6400,
+      "seconds": 0.015256400016369298,
+      "comparisons_per_second": 429563985.8006043
+    },
+    {
+      "query_start": 41984,
+      "offset": 76800,
+      "candidates": 6400,
+      "seconds": 0.014961999986553565,
+      "comparisons_per_second": 438016308.3738643
+    },
+    {
+      "query_start": 65536,
+      "offset": 76800,
+      "candidates": 6400,
+      "seconds": 0.016174099990166724,
+      "comparisons_per_second": 405191015.51148784
+    },
+    {
+      "query_start": 22528,
+      "offset": 83200,
+      "candidates": 6400,
+      "seconds": 0.01417760000913404,
+      "comparisons_per_second": 462250310.0509104
+    },
+    {
+      "query_start": 41984,
+      "offset": 83200,
+      "candidates": 6400,
+      "seconds": 0.013603300001705065,
+      "comparisons_per_second": 481765453.9103422
+    },
+    {
+      "query_start": 65536,
+      "offset": 83200,
+      "candidates": 6400,
+      "seconds": 0.014919100009137765,
+      "comparisons_per_second": 439275827.361302
+    },
+    {
+      "query_start": 22528,
+      "offset": 89600,
+      "candidates": 6400,
+      "seconds": 0.014068800024688244,
+      "comparisons_per_second": 465825087.32085156
+    },
+    {
+      "query_start": 41984,
+      "offset": 89600,
+      "candidates": 6400,
+      "seconds": 0.015941699995892122,
+      "comparisons_per_second": 411097938.2179278
+    },
+    {
+      "query_start": 65536,
+      "offset": 89600,
+      "candidates": 6400,
+      "seconds": 0.012973099976079538,
+      "comparisons_per_second": 505168387.8243335
+    },
+    {
+      "query_start": 22528,
+      "offset": 96000,
+      "candidates": 4942,
+      "seconds": 0.013222200010204688,
+      "comparisons_per_second": 382735701.78142077
+    },
+    {
+      "query_start": 41984,
+      "offset": 96000,
+      "candidates": 4942,
+      "seconds": 0.012695000012172386,
+      "comparisons_per_second": 398630011.4334558
+    },
+    {
+      "query_start": 65536,
+      "offset": 96000,
+      "candidates": 4942,
+      "seconds": 0.013391300017246976,
+      "comparisons_per_second": 377902667.66350704
+    }
+  ],
+  "steady_comparisons_per_second": {
+    "low": 131735949.20941693,
+    "median": 401863449.3986213,
+    "high": 505168387.8243335
+  },
+  "interpretation": "Historical-vector tile timings include GPU comparison and CPU selection. Catalog I/O, normalization, thermal variation, projections and API turnaround are outside this measurement."
+}
