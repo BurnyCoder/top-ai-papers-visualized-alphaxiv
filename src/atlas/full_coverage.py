@@ -7,6 +7,7 @@ import os
 import sqlite3
 import zlib
 from collections import Counter
+from contextlib import ExitStack
 from filelock import FileLock
 
 from .io import CACHE, now, save_json, write_census
@@ -136,26 +137,62 @@ def index_archive(db, index, widths, anchor, progress,*,base_only=False,limit=No
     index.commit()
 
 
-def report(index, db, plan, folder, anchor):
-    """A missing adjacency can reveal a shared gap even when the two paper-ID sets agree."""
-    work = folder / "work"
-    passes, only, targets = [], [], [[], []]
+def common_frontier(index):
+    """Find the oldest key covered by uninterrupted base pages from page zero in both passes."""
+    tails = []
+    for owner in (0, 1):
+        last = None
+        for number, (page, end) in enumerate(index.execute(
+                "SELECT page,last FROM ends WHERE owner=? ORDER BY page", (owner,))):
+            if page != number:
+                break
+            last = end
+        if last is None:
+            raise ValueError("Both passes need page zero before a prefix can be checked")
+        tails.append(last)
+    return max(tails)
+
+
+def rank_requirements(index, widths, *, through="", evidence=None):
+    """Find uncorroborated groups and transitions in the whole index, or within a closed prefix."""
+    only, targets = [], [[], []]
     max_targets = 12000
     previous = None
     gaps = nodes = 0
-    with (work / "chronological-gaps.jsonl").open("w", encoding="utf-8", newline="\n") as out:
-        for row in index.execute("SELECT k,successor,posa,posb FROM nodes ORDER BY k DESC"):
+    with ExitStack() as files:
+        def output(name):
+            return files.enter_context((evidence/name).open("w", encoding="utf-8", newline="\n")) if evidence else None
+        out = output("chronological-gaps.jsonl")
+        for row in index.execute("SELECT k,successor,posa,posb FROM nodes WHERE k>=? ORDER BY k DESC",(through,)):
             nodes += 1
             if previous and previous[1] != row[0]:
-                out.write(json.dumps([previous[0], row[0]]) + "\n")
+                if out:out.write(json.dumps([previous[0], row[0]]) + "\n")
                 owner = gaps % 2
                 if len(targets[owner]) < max_targets:
                     position = row[2 + owner]
                     targets[owner].append((row[0], position if position is not None else row[3 - owner]))
                 gaps += 1
             previous = row
-    oldest = previous[0] if previous else None
-    valid = bool(nodes) and gaps == 0
+        for owner, width in enumerate(widths):
+            missing = 0
+            out = output(f"only-in-{width}.txt")
+            for group,k,posa,posb in index.execute("""SELECT g.id,g.k,n.posa,n.posb FROM groups g
+                    JOIN nodes n ON g.k=n.k WHERE g.mask=? AND g.k>=? ORDER BY g.id""",(1<<owner,through)):
+                if out:out.write(group+"\n")
+                missing += 1
+                if len(targets[1-owner]) < max_targets:
+                    targets[1-owner].append((k, posa if posa is not None else posb))
+            only.append(dict(page_size=width, count=missing))
+    return dict(chronological_nodes=nodes, oldest_key=previous[0] if previous else None,
+                unwitnessed_transitions=gaps, only_in_pass=only), targets
+
+
+def report(index, db, plan, folder, anchor):
+    """Only the full chain, two complete traversals and observed empty tails can certify a census."""
+    ranks,targets = rank_requirements(index,plan["widths"],evidence=folder/"work")
+    oldest = ranks["oldest_key"]
+    valid = bool(ranks["chronological_nodes"]) and ranks["unwitnessed_transitions"] == 0
+    passes = []
     for owner, width in enumerate(plan["widths"]):
         stats = dict(index.execute("SELECT name,n FROM stats WHERE owner=? AND source='base'", (owner,)))
         bad = index.execute("""SELECT COALESCE(SUM(n),0) FROM stats WHERE owner=?
@@ -166,15 +203,7 @@ def report(index, db, plan, folder, anchor):
                                 (owner,)).fetchone()[0]
         reversals = index.execute("""SELECT COUNT(*) FROM ends e JOIN ends p ON p.owner=e.owner AND p.page=e.page-1
             WHERE e.owner=? AND e.first>p.last""", (owner,)).fetchone()[0]
-        missing = 0
-        with (work / f"only-in-{width}.txt").open("w", encoding="utf-8", newline="\n") as out:
-            for group, k, posa, posb in index.execute("""SELECT g.id,g.k,n.posa,n.posb FROM groups g
-                JOIN nodes n ON g.k=n.k WHERE g.mask=? ORDER BY g.id""", (1 << owner,)):
-                out.write(group + "\n")
-                missing += 1
-                if len(targets[1-owner]) < max_targets:
-                    targets[1-owner].append((k, posa if posa is not None else posb))
-        only.append(dict(page_size=width, count=missing))
+        missing = ranks["only_in_pass"][owner]["count"]
         last = db.execute("SELECT MAX(page) FROM pages WHERE width=? AND n>0", (width,)).fetchone()[0]
         empty = None if last is None else last + 1
         end = db.execute("SELECT n FROM pages WHERE width=? AND page=?", (width, empty)).fetchone()
@@ -196,9 +225,8 @@ def report(index, db, plan, folder, anchor):
                            observed_oldest=t, observed_head=bool(head_witness and head_witness[owner] is not None)))
         valid = valid and missing == bad == lengths == 0 and groups > 0 and end == (0,) and t == oldest and passes[-1]["observed_head"]
     audit = dict(snapshot=folder.name, population="all paper groups", feed=plan["feed"], query=plan["query"],
-                 publication_through_utc=plan["publication_through_utc"], head_key=anchor, oldest_key=oldest,
-                 started_at=plan["started_at"], ended_at=now(), passes=passes, only_in_pass=only,
-                 chronological_nodes=nodes, unwitnessed_transitions=gaps, boundaries=plan["boundaries"])
+                 publication_through_utc=plan["publication_through_utc"], head_key=anchor, **ranks,
+                 started_at=plan["started_at"], ended_at=now(), passes=passes, boundaries=plan["boundaries"])
     return bool(valid), audit, targets
 
 
@@ -238,10 +266,14 @@ def supplement(db, fetch, owner, target, hints, round_number, memo):
         step *= 2
 
 
-def verify(db, work, folder, plan, progress, fetch, *, repair=True):
-    """Freeze exactly the independently corroborated population and keep all observations for review."""
+def create_supplement_table(db):
     db.execute("""CREATE TABLE IF NOT EXISTS supplements(ident INTEGER PRIMARY KEY,owner INTEGER,width INTEGER,
         page INTEGER,at TEXT,n INTEGER,digest TEXT,data BLOB, UNIQUE(owner,width,page,digest))""")
+
+
+def verify(db, work, folder, plan, progress, fetch, *, repair=True):
+    """Freeze exactly the independently corroborated population and keep all observations for review."""
+    create_supplement_table(db)
     first = db.execute("SELECT data FROM pages WHERE width=? AND page=0",(plan["widths"][0],)).fetchone()
     anchor = key(json.loads(zlib.decompress(first[0]))[0])
     with FileLock(str(work/"coverage-index.lock")),sqlite3.connect(index_location(work)) as index:
