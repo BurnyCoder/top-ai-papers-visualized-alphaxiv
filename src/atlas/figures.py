@@ -38,6 +38,14 @@ def figures(folder, A, clusters, evaluation, threshold=100):
                                         "C   Shuffled positions · primary topics","D   PCA · PCA-based topic assignments"],strict=True):
         points(ax,xy,cols,name)
     save(fig,"comparisons.png")
+    study_figures(folder,evaluation,threshold)
+
+
+def study_figures(folder,evaluation,threshold=None):
+    """Reuse the same seed metrics and data-flow panels across full and threshold editions."""
+    def save(fig,name):
+        fig.savefig(folder/name,dpi=160,bbox_inches="tight",pad_inches=.15)
+        plt.close(fig)
     rows=evaluation["seeds"]; seeds=[r["seed"] for r in rows]
     fig,axs=plt.subplots(1,2,figsize=(10,3.45),layout="constrained")
     for key,name,c in [("umap_recall","UMAP","#006e59"),("pca_recall","PCA","#aa532e"),("shuffled_recall","Shuffled","#6d7280")]:
@@ -49,7 +57,8 @@ def figures(folder, A, clusters, evaluation, threshold=100):
     for ax in axs: ax.legend(fontsize=8,frameon=False);ax.set_xlabel("UMAP seed");ax.grid(axis="y",alpha=.18)
     save(fig,"metrics.png")
     fig,ax=plt.subplots(figsize=(10,2.25));ax.axis("off");ax.set_xlim(0,1);ax.set_ylim(0,1)
-    nodes=[(.09,.5,f"alphaXiv\nlikes > {threshold}"),(.32,.5,"OpenAI\ntitle + abstract"),(.58,.8,"UMAP 2D\ndisplay"),(.58,.5,"UMAP 10D\nHDBSCAN"),(.58,.2,"Original vectors\n10 neighbors"),(.85,.5,"Luna names\nand evidence")]
+    population="all paper groups" if threshold is None else f"likes > {threshold}"
+    nodes=[(.09,.5,"alphaXiv\n"+population),(.32,.5,"OpenAI\ntitle + abstract"),(.58,.8,"UMAP 2D\ndisplay"),(.58,.5,"UMAP 10D\nHDBSCAN"),(.58,.2,"Original vectors\n10 neighbors"),(.85,.5,"Luna names\nand evidence")]
     for a,b in [(0,1),(1,2),(1,3),(1,4),(3,5)]:
         x,y,_=nodes[a];u,v,_=nodes[b];ax.annotate("",xy=(u-.073,v),xytext=(x+.074,y),arrowprops={"arrowstyle":"->","color":"#578374"})
     for x,y,label in nodes:

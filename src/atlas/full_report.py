@@ -1,0 +1,120 @@
+"""Render the registered analysis, complete seed table, source links and author disclosure from frozen results."""
+from datetime import datetime
+from statistics import mean
+from xml.sax.saxutils import escape
+
+from reportlab.platypus import PageBreak
+
+from .io import GITHUB, HUB, read_json
+from .paper import paper_layout, pct, write_document
+
+METHODS={
+    "alphaXiv feed":"https://api-dev.alphaxiv.org/api.json",
+    "OpenAI embeddings":"https://developers.openai.com/api/docs/models/text-embedding-3-large",
+    "UMAP":"https://arxiv.org/abs/1802.03426",
+    "Clustering with UMAP":"https://umap-learn.readthedocs.io/en/latest/clustering.html",
+    "HDBSCAN":"https://doi.org/10.21105/joss.00205",
+    "Minimum-samples convention":"https://scikit-learn.org/stable/modules/generated/sklearn.cluster.HDBSCAN.html",
+    "Neighborhood fidelity":"https://www.nature.com/articles/s42003-022-03628-x",
+    "Cluster naming":"https://arxiv.org/html/2511.02601v1",
+    "GPT-6 Luna":"https://developers.openai.com/api/docs/models/gpt-6-luna",
+}
+
+
+def markdown_table(rows):
+    lines=["| "+" | ".join(map(str,row))+" |" for row in rows]
+    return "\n".join([lines[0],"| "+" | ".join(["---"]*len(rows[0]))+" |",*lines[1:]])
+
+
+def render_report(folder,out,config):
+    m=read_json(folder/"manifest.json")
+    e=read_json(folder/"evaluation.json")
+    budget=read_json(folder/"batch-spend.json")
+    cost=read_json(folder/"cost-preflight.json")
+    audit=read_json(folder/"neighbor-audit.json")
+    names=read_json(folder/"labels.json")
+    rows=e["seeds"]
+    r,alt,primary=rows[0],e["pca_ablation"],e["primary"]
+    if [s["seed"] for s in rows]!=list(range(42,52)):raise ValueError("Registered seed rows are incomplete")
+    data=f"{HUB}/tree/atlas-{folder.name}/snapshots/{folder.name}"
+    protocol=f"{GITHUB}/blob/main/reports/all/preregistration.md"
+    date=datetime.fromisoformat(e["evaluated_at"]).strftime("%d %B %Y")
+    title="A semantic atlas of the full alphaXiv paper feed"
+    pp=lambda x:f"{100*x:.2f}"
+    lo,hi=primary["ci95"]
+    first=(f"The verified feed contained {m['count']:,} distinct paper groups, including {m['zero_likes']:,} "
+           f"with zero public likes and {m['title_only']:,} represented by their titles alone.")
+    result=(f"Across {len(rows)} seeds, two-dimensional UMAP retained {pct(mean(s['umap_recall'] for s in rows))} "
+            f"of the original ten nearest neighbors. Centered PCA retained {pct(r['pca_recall'])}. The paired difference "
+            f"was {pp(primary['mean_difference'])} percentage points (95% seed interval {pp(lo)} to {pp(hi)}). "
+            f"The registered directional hypothesis was {primary['conclusion']}.")
+    limits=(f"The shuffled-position control retained {pct(mean(s['shuffled_recall'] for s in rows))}. At the display seed "
+            f"{r['unassigned']:,} papers ({pct(r['unassigned_fraction'])}) received no cluster assignment. "
+            f"{pct(1-r['umap_recall'])} of the original neighbors fell outside each paper’s ten nearest screen points on average.")
+    spending=(f"Provider receipts priced at the approved Batch rates total USD {budget['confirmed_usd']:.4f}. "
+              f"USD {budget['held_usd']:.4f} remains reserved for unsettled attempts under the USD {budget['cap_usd']:.2f} ceiling.")
+    display=[["Display and assignments","Recall at 10","Clusters","Unassigned","Shared tag"],
+             *[[name,pct(score),f"{g['clusters']:,}",pct(g["unassigned_fraction"]),pct(g["tag_agreement"]["fraction"])]
+               for name,score,g in (("UMAP / primary",r["umap_recall"],r),("PCA / primary",r["pca_recall"],r),
+                  ("Shuffled / primary",r["shuffled_recall"],r),("PCA / ten-PC ablation",r["pca_recall"],alt))]]
+    seed_table=[["Seed","UMAP","PCA","Shuffled","Unassigned","ARI (all)","ARI (joint)"],
+                *[[s["seed"],pct(s["umap_recall"]),pct(s["pca_recall"]),pct(s["shuffled_recall"]),
+                   pct(s["unassigned_fraction"]),f"{s['ari_all']:.3f}",
+                   "n/a" if s['ari_joint'] is None else f"{s['ari_joint']:.3f}"] for s in rows]]
+    sources=f"[Frozen data]({data}) · [Preregistration]({protocol})"
+    summary=(f"# Full alphaXiv paper atlas\n\nLibor “Burny” Burian · {date}\n\n{first}\n\n{result}\n\n"
+             f"{limits}\n\n{spending} {sources}\n\n## Display seed\n\n{markdown_table(display)}\n\n"
+             f"## All registered seeds\n\n{markdown_table(seed_table)}\n\n"
+             f"ARI is adjusted Rand agreement with seed 42. Joint ARI includes papers assigned in both runs. "
+             f"Shared tag is the fraction of tagged, within-cluster pairs with at least one common arXiv subject. "
+             f"The shuffled-tag control at seed 42 gives {pct(r['shuffled_tag_agreement']['fraction'])}. "
+             f"The interval describes seed variation for this frozen corpus. {sources}\n")
+    (out/"summary.md").write_text(summary,encoding="utf-8",newline="\n")
+    story,p,image,table,link=paper_layout(out/"figures")
+    def refs(*keys):return " · ".join(link(METHODS[key],key) for key in keys)
+    p(title,"PaperTitle");p("Libor “Burny” Burian · "+date,"CaptionText")
+    p("Abstract","Sub");p(first+" "+result+" "+limits)
+    p("Motivation and contribution","Sub")
+    p("A popularity ranking makes frequently liked papers easy to find. The full-feed atlas also locates papers that have received no likes. This work contributes a dated, independently checked collection, original-space recommendations and an evaluation of what survives projection to a screen. "+link(data,"Frozen observations")+" · "+link(protocol,"Registered analysis"))
+    image("atlas.png",85)
+    p("Figure 1. Every paper contributes to a spatial bin. Color averages the colors of its topic assignments. Opacity increases with the log of the bin count. The interactive map draws individual papers with area proportional to positive likes and a hollow mark for zero.","CaptionText")
+    story.append(PageBreak())
+    p("Methods and provenance","SectionTitle")
+    p("Population and observation window","Sub")
+    p(f"The two authenticated, chronological traversals ran between {m['started_at']} and {m['ended_at']}. We anchored the population to the captured head, retained native alphaXiv submissions, excluded external entries and combined versions by group ID. Released bibliographic fields use the latest accepted observation. "+refs("alphaXiv feed")+" · "+link(protocol.rsplit("/",1)[0]+"/collection-amendment.md","Collection amendment"))
+    table([["Page width","Base rows","Repeated ID/versions","Repair pages","Unique groups"],
+           *[[q["page_size"],f"{q['raw_rows']:,}",f"{q['repeated_base_id_versions']:,}",q["supplemental_pages"],f"{q['unique_papers']:,}"] for q in m["passes"]]],
+           [23,28,42,31,36])
+    p(f"Both paper sets agreed. The combined chronology had {m['chronological_nodes']:,} distinct dated nodes and {m['unwitnessed_transitions']:,} unwitnessed transitions. Each pass reached an empty page after its oldest observation. A live feed can still add, remove or backdate entries outside this window.")
+    p("Representation and retrieval","Sub")
+    p(f"OpenAI text-embedding-3-large encoded the title and abstract into 3,072 dimensions. Oversize inputs were split at 8,000 tokens, averaged by token count and normalized. The input hash included the model. Of {cost['distinct_inputs']:,} distinct inputs, {cost['cached_inputs']:,} matched cached vectors. Exact cosine rankings broke ties by sorted group ID. An independent CPU scan checked {len(audit['query_rows']):,} sampled queries against {audit['candidates_per_query']:,} other papers each and found {audit['mismatched_rows']:,} mismatched rankings. "+refs("OpenAI embeddings"))
+    p("Projection and density clustering","Sub")
+    p("Separate cosine UMAP optimizations used the fixed original-space neighbor graph with 30 entries including self. Minimum distance was 0.1 for the display and zero in ten dimensions. Euclidean HDBSCAN used excess-of-mass selection, minimum cluster size 20 and a minimum-samples count of five including self. Centered PCA supplied the two-axis display baseline and the separate ten-PC clustering ablation. "+refs("UMAP","Clustering with UMAP","HDBSCAN","Minimum-samples convention"))
+    image("architecture.png",43)
+    p("Figure 2. Map positions, density assignments and original-space retrieval use the same frozen representations.","CaptionText")
+    story.append(PageBreak())
+    p("Projection fidelity","SectionTitle");p(result+" "+link(protocol,"Preregistered decision rule")+" · "+refs("Neighborhood fidelity"))
+    table(display,[46,30,25,29,30]);image("comparisons.png",111)
+    p("Figure 3. All four panels use all paper identities. The shuffled panel permutes locations while preserving their distribution. The fourth panel replaces the clustering representation with ten principal components.","CaptionText")
+    p("At each seed we measured the fraction of each paper’s ten original neighbors that also appeared among its ten neighbors in the displayed Euclidean plane. The population mean gives each paper equal weight. The interval is a two-sided Student interval over the paired seed differences.")
+    story.append(PageBreak())
+    p("Topics, stability and interpretation","SectionTitle")
+    p(f"At seed 42 the density model returned {r['clusters']:,} groups. Available arXiv subject tags covered {e['tagged']:,} papers. Among tagged within-cluster pairs, {pct(r['tag_agreement']['fraction'])} shared at least one subject. Permuting the available tags among tagged papers yielded {pct(r['shuffled_tag_agreement']['fraction'])}. Larger groups contribute more pairs to this statistic.")
+    image("metrics.png",66)
+    p("Figure 4. The left panel measures original neighbors recovered. The right compares each seed with seed 42. Its reference point is a self-comparison.","CaptionText")
+    p("Inspecting Luna’s labels","Sub")
+    p("For each cluster, Luna received up to seven papers nearest its original-space mean, abstract excerpts and up to twelve distinctive phrases. The phrase vocabulary came from a fixed random sample, with counts calculated on every assigned paper. The returned evidence IDs had to belong to the prompt. "+refs("GPT-6 Luna","Cluster naming"))
+    for group,name,size,_ in sorted((t for t in config["topics"] if t[0]>=0),key=lambda t:-t[2])[:3]:
+        support=names[str(group)]["evidence"][:2]
+        p(escape(name)+f" ({size:,} papers). "+" · ".join(link("https://www.alphaxiv.org/abs/"+i,i) for i in support),"CaptionText")
+    p("Limits and conclusion","Sub")
+    p("This is a transductive, descriptive study of public feed records. Subject tags are incomplete and cross-listed, and language models can misname topics. The seed interval holds the dated population and representations fixed. Ages and exposure can affect likes. The released source-space neighbors let readers inspect relationships that disappear in the screen projection.")
+    story.append(PageBreak())
+    p("Appendix · seed results and reproduction","SectionTitle");table(seed_table,[13,23,23,23,29,24,25])
+    p("The appendix reports every planned seed. Joint ARI conditions on assignment in both partitions. The full evaluation also preserves joint coverage, shuffled-tag agreement and pair counts for each seed.")
+    p("Cost and reproducibility","Sub");p(spending)
+    p("Restore the version-pinned release into the project checkout and run the offline atlas build. Archived group IDs align the ordered input corpus, embeddings, neighbor indices, coordinates and table rows. "+link(data,"Dataset and checksums")+" · "+link(GITHUB+"/blob/main/docs/full-catalog.md","Reproduction instructions")+" · "+link(protocol,"Preregistration"))
+    p("AI statement","Sub")
+    p("A human provided the exact specification. Codex wrote the codebase and this paper to execute it. Human cleanup and rewriting are in progress.","CaptionText")
+    write_document(out/"paper.pdf",title,folder.name,story)
+    return dict(first=first,result=result,limits=limits,spending=spending,table=markdown_table(display),sources=sources)

@@ -1,5 +1,7 @@
 # Experiment index
 
+- [Full public feed](2026-11-30-all/experiment.md) · [Learnings](2026-11-30-all/learnings.md)
+
 - [2026-11-26](2026-11-26/experiment.md) · [Learnings](2026-11-26/learnings.md)
 - [2026-11-26-over-10](2026-11-26-over-10/experiment.md) · [Learnings](2026-11-26-over-10/learnings.md)
 - [2026-11-26-over-20](2026-11-26-over-20/experiment.md) · [Learnings](2026-11-26-over-20/learnings.md)

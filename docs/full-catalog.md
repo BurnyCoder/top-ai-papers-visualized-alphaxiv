@@ -13,3 +13,20 @@ Allow disk space for both compressed page passes, the membership index and the f
 After coverage verification, `uv run atlas preflight --snapshot 2026-11-30-all` prices the exact token arrays after checking existing vectors and duplicate inputs. The model command is `uv run atlas refresh --all-papers --through embed --snapshot 2026-11-30-all`. It requires `OPENAI_API_KEY` in the ignored `.env`. The approved Batch budget covers the large encoder and Luna combined. The ledger reserves a maximum charge before submitting each job and replaces individual reservations with checked provider receipts. Unacknowledged submissions retain their full reservation. Numerical arrays and provider files are kept on the snapshot work disk. [Budget amendment](../reports/all/collection-amendment.md) · [OpenAI Batch](https://developers.openai.com/api/docs/guides/batch)
 
 Install `uv sync --extra cuda` on a supported NVIDIA workstation to accelerate exhaustive cosine comparisons. Use the same refresh command with `--through main`, `--through label` or `--through evaluate` for the two independent projections, evidence-grounded names and the ten-seed statistical analysis. The exact graph checkpoints completed blocks on disk. [Numerical protocol](../reports/all/numerical-protocol.md)
+
+## Full run and offline rebuild
+
+`uv run atlas refresh` starts a fresh all-paper snapshot. Supply `--snapshot <id>` to name it or resume after interruption. For a filtered edition, pass an explicit `--threshold`. The full build generates one record per frozen group, two-dimensional positions, an independently fitted ten-dimensional clustering, original-space neighbors, the public paper, figures, CSV and Parquet. A desktop with several million records needs a work disk with room for intermediate databases, temporary Batch outputs, the vector matrix and a sharded release. On this workstation the named snapshot's `work` directory is on the extra volume. [Run matrix](../reports/all/planned-runs.md)
+
+After a dated release is published, reproduce it with the Hugging Face CLI on PATH. Restore to the same named snapshot used in the published dataset.
+
+```sh
+uv sync --frozen
+uv run python scripts/restore_full.py 2026-11-30-all
+uv run atlas build --snapshot 2026-11-30-all
+uv run python -m http.server 8000 --directory results/2026-11-30-all/work/artifacts/release
+```
+
+Open [the local explorer](http://127.0.0.1:8000/). Its map, both control layouts, search and paper-detail indices are served locally. The sibling Pages shell in `docs/all` points to the exact Hub release tag. The rebuild needs no inference credentials. Add `--without-vectors` to the restore command for just the saved data needed to regenerate figures, the paper, tables and site. A complete restore also reconstructs the original embedding file byte for byte and supplies its model/input-hash index for a future refresh. If you already have a local copy of the Hub snapshot, pass `--source <directory>`. [Hugging Face downloads](https://huggingface.co/docs/huggingface_hub/guides/download)
+
+The application streams every paper's coordinates and loads public paper details, supporting examples and prefix-search postings as needed. Positive-like marker area is proportional to votes, and zero-like papers have hollow markers. The download, light metadata, full records and original census must have the same ordered group-ID SHA-256. The runtime verifies every coordinate tile length. [WebGL point drawing](https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/drawElements) · [SQLite full-text indices](https://www.sqlite.org/fts5.html)
