@@ -1,0 +1,98 @@
+"""Exercise real pagination, transaction checkpoints and coverage with small, changing feeds."""
+import pytest
+
+from atlas.full_catalog import collect_all
+from atlas.io import papers_at, read_json
+
+
+def row(key, votes, day=20, version="v1", external=False):
+    return dict(paper_group_id=key, universal_paper_id=key, canonical_id=key + version,
+                title=key, abstract="" if key == "exclusive" else "An abstract", authors=["A"],
+                first_publication_date=f"2026-11-{day:02d}T00:00:00.000Z",
+                metrics={"public_total_votes": votes}, external_link={} if external else None)
+
+
+def feed(rows):
+    rows = sorted(rows, key=lambda p:(p["first_publication_date"],p["paper_group_id"]), reverse=True)
+    return lambda page, size: rows[page * size:(page + 1) * size]
+
+
+def run(folder, fetch, **kw):
+    return collect_all(folder, lambda *a, **k: None, fetch=fetch, widths=(4, 3), workers=1, **kw)
+
+
+def test_all_includes_zero_exclusives_ties_versions_and_empty_boundary(tmp_path):
+    rows = [row("top", 123), row("zero", 0), row("one", 1), row("exclusive", 0),
+            row("blog", 99, external=True), row("one", 2, version="v2"), row("older", 10, 1)]
+    report = run(tmp_path, feed(rows))
+    records = {p["id"]: p for p in papers_at(tmp_path)}
+    assert set(records) == {"top", "zero", "one", "exclusive", "older"}
+    assert records["exclusive"]["title_only"] and records["zero"]["likes"] == 0
+    assert report["count"] == 5 and report["coverage"] == "verified"
+    assert all(p["excluded_external"] == 1 and p["extra_versions"] == 1 for p in report["passes"])
+    assert [p["empty_page"] for p in report["passes"]] == [2, 3]
+    assert run(tmp_path, lambda *_: pytest.fail("Frozen census caused a network call")) == report
+
+
+def test_all_resume_uses_committed_pages(tmp_path):
+    rows = [row(str(i), 0) for i in range(25)]
+    def interrupted(page, size):
+        if size == 4 and page == 2:
+            raise RuntimeError("injected interruption")
+        return feed(rows)(page, size)
+    with pytest.raises(RuntimeError, match="interruption"):
+        run(tmp_path, interrupted, estimate=25)
+    calls = []
+    def resumed(page, size):
+        calls.append((page, size))
+        return feed(rows)(page, size)
+    assert run(tmp_path, resumed, estimate=25)["count"] == 25
+    assert (1, 4) not in calls
+
+
+def test_equal_page_counts_with_missing_ids_cannot_freeze(tmp_path):
+    rows = [row(str(i), 0) for i in range(17)]
+    def unstable(page, size):
+        records = feed(rows)(page, size)
+        if size == 4 and page == 1:
+            return [rows[0], *records[1:]]
+        return records
+    with pytest.raises(RuntimeError, match="coverage"):
+        run(tmp_path, unstable, repair=False)
+    assert not (tmp_path / "manifest.json").exists()
+    audit = read_json(tmp_path / "coverage-unresolved.json")
+    assert any(p["within_page_violations"] for p in audit["passes"])
+    assert sum(d["count"] for d in audit["only_in_pass"]) == 1
+
+
+def test_common_gap_and_equal_counts_are_rejected(tmp_path):
+    rows = [row(str(i), 0) for i in range(12)]
+    rows[5] = rows[4]
+    with pytest.raises(RuntimeError, match="coverage"):
+        run(tmp_path, feed(rows))
+    assert not (tmp_path / "manifest.json").exists()
+
+
+def test_later_publications_outside_anchor_are_recorded(tmp_path):
+    rows = [row(str(i), 0) for i in range(8)]
+    def live(page, size):
+        return feed([row("future", 0, day=21)] + rows if size == 3 else rows)(page, size)
+    audit = run(tmp_path, live)
+    assert audit["count"] == 8
+    assert [p["after_anchor"] for p in audit["passes"]] == [0, 1]
+
+
+def test_rank_shift_reconciles_using_a_new_observation(tmp_path):
+    rows = [row(f"{i:03d}", i) for i in range(18)]
+    visitor = row("newer", 0, day=21)
+    def shifting(page, size):
+        return feed(([visitor] + rows) if size == 4 and page > 0 else rows)(page, size)
+    audit = run(tmp_path, shifting)
+    assert audit["count"] == len(rows) and audit["unwitnessed_transitions"] == 0
+
+
+def test_shared_gap_needs_a_page_crossing_both_sides(tmp_path):
+    rows = [row(f"{i:03d}", 0) for i in range(29)]
+    audit = run(tmp_path, feed(rows))
+    assert audit["count"] == 29 and audit["unwitnessed_transitions"] == 0
+    assert sum(p["supplemental_pages"] for p in audit["passes"]) > 0

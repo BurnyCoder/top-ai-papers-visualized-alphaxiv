@@ -56,6 +56,8 @@ def main():
     update.add_argument("--snapshot", default=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ"))
     update.add_argument("--through", choices=STAGES, default="build")
     update.add_argument("--threshold", type=int, help=f"Exclusive public-like cutoff (new snapshots default to {CURRENT_THRESHOLD})")
+    update.add_argument("--all-papers", action="store_true", help="Collect the entire chronological paper feed, including zero likes")
+    update.add_argument("--estimate-rows", type=int, default=0, help="Optional full-catalog page-search starting point; never a cutoff")
     update.add_argument("--max-api-usd",type=Decimal,help="Hard cumulative reservation ceiling for this snapshot")
     rebuild = commands.add_parser("build", help="Rebuild static outputs from the frozen files without API calls")
     rebuild.add_argument("--snapshot", required=True)
@@ -64,6 +66,8 @@ def main():
     args = parser.parse_args()
     if args.action=="refresh" and args.threshold is not None and args.threshold < 0:
         parser.error("The exclusive vote threshold must be nonnegative")
+    if args.action == "refresh" and args.all_papers and (args.threshold is not None or args.through != "collect"):
+        parser.error("Use --all-papers --through collect to run the independent metadata census")
     if args.action == "monitor":
         from .monitor import serve
         return serve(args.port)
@@ -80,7 +84,12 @@ def main():
         try:
             if args.action == "refresh":
                 load_dotenv(ROOT / ".env", override=True)
-                refresh(folder, args.through, progress, args.threshold, args.max_api_usd)
+                if args.all_papers:
+                    from .full_catalog import collect_all
+                    result = collect_all(folder, progress, estimate=args.estimate_rows)
+                    progress("Full-catalog census verified", result["count"], result["count"], model_spend_usd=0)
+                else:
+                    refresh(folder, args.through, progress, args.threshold, args.max_api_usd)
             else:
                 from .publish import build
                 build(folder, progress)

@@ -17,6 +17,8 @@ wheels/
 tmp/
 logs/
 results/*/work/
+results/*-all/papers.jsonl.gz
+results/*-all/*.parquet
 results/*/embeddings.npy
 results/*/geometry.npz
 results/*/seed-layouts.npz
