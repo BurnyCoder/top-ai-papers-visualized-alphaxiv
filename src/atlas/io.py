@@ -63,7 +63,9 @@ def read_json(path):
 
 def census_path(folder):
     plain=folder/"papers.jsonl"
-    return plain if plain.exists() else folder/"papers.jsonl.gz"
+    if plain.exists():return plain
+    on_work_volume=folder/"work"/"artifacts"/"papers.jsonl.gz"
+    return on_work_volume if on_work_volume.is_file() else folder/"papers.jsonl.gz"
 
 
 def census_stream(folder):
@@ -79,11 +81,12 @@ def census_digest(folder):
     with census_stream(folder) as source:return hashlib.file_digest(source,"sha256").hexdigest()
 
 
-def write_census(folder,rows,*,compressed):
+def write_census(folder,rows,*,compressed,destination=None):
     """Hash the canonical uncompressed rows as they are written, independent of transport."""
     digest=hashlib.sha256()
-    target=folder/("papers.jsonl.gz" if compressed else "papers.jsonl")
-    with tempfile.NamedTemporaryFile(dir=folder,delete=False) as raw:
+    target=destination or folder/("papers.jsonl.gz" if compressed else "papers.jsonl")
+    target.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=target.parent,delete=False) as raw:
         temp=Path(raw.name)
         with (gzip.GzipFile(filename="",fileobj=raw,mode="wb",mtime=0,compresslevel=5) if compressed else nullcontext(raw)) as out:
             for row in rows:

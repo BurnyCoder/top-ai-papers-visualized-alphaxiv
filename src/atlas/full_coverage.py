@@ -319,7 +319,7 @@ def verify(db, work, folder, plan, progress, fetch, *, repair=True, resolve=None
                         yield paper
                 total = audit["passes"][0]["unique_papers"]
                 progress("Write verified paper census",0,total,model_spend_usd=0)
-                digest = write_census(folder, papers(), compressed=True)
+                digest = write_census(folder, papers(), compressed=True,destination=work/"artifacts"/"papers.jsonl.gz")
                 if stats["exported"] != total or total != audit["passes"][1]["unique_papers"]:
                     raise ValueError("Frozen paper count differs from the canonicalized feed membership")
                 if aliases:
