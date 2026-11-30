@@ -1,0 +1,194 @@
+"""Resume the named full study and publish its measured checkpoints to the project's existing GitHub and Hub repos."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+import httpx
+from filelock import FileLock
+
+from atlas.full_archive import METADATA
+from atlas.io import CACHE,HUB,PAGES,RESULTS,ROOT,Progress,now,read_json,save_json
+from stage_full_hub import stage
+from verify_full_hub import API,REPO,verify
+
+PHASES=("census","embeddings","main","labels","evaluation","release")
+THROUGH=dict(census="collect",embeddings="embed",main="main",labels="label",evaluation="evaluate")
+
+
+def command(parts,*,env=None,capture=False):
+    result=subprocess.run(parts,cwd=ROOT,check=True,env=env,encoding="utf-8",capture_output=capture)
+    return result.stdout.strip() if capture else None
+
+
+def get_revision(revision):
+    response=httpx.get(f"{API}/revision/{revision}",timeout=60)
+    if response.status_code==404:return None
+    response.raise_for_status()
+    return response.json()["sha"]
+
+
+def root_card(folder,target):
+    card=httpx.get(HUB+"/resolve/main/README.md",follow_redirects=True,timeout=60)
+    card.raise_for_status()
+    header,front,body=card.text.replace("\r\n","\n").split("---",2)
+    name=folder.name
+    entry=f"  - split: train\n    path: snapshots/{name}/tables/papers.parquet"
+    if entry not in front:
+        if "configs:\n" not in front:raise ValueError("Unexpected Hub dataset-card configuration")
+        front=front.replace("configs:\n",f"configs:\n- config_name: 'all-{name}'\n  data_files:\n{entry}\n",1)
+    mark="<!-- full-feed:open -->";end="<!-- full-feed:close -->"
+    section=(f"{mark}\n\n[Explore the full alphaXiv feed]({PAGES}all/) · [Dated corpus and vectors]"
+             f"(snapshots/{name}) · [Research paper](snapshots/{name}/reports/paper.pdf)\n\n{end}")
+    if mark in body and end in body:
+        body=body.split(mark,1)[0]+section+body.split(end,1)[1]
+    else:
+        title,content=body.lstrip().split("\n",1)
+        body="\n\n"+title+"\n\n"+section+"\n"+content
+    (target/"README.md").write_text(header+"---"+front+"---"+body,encoding="utf-8",newline="\n")
+
+
+def publish_hub(folder,phase):
+    target=stage(folder,phase)
+    if phase=="release":
+        root=target.parent.parent
+        root_card(folder,root)
+        command(["hf","upload-large-folder",REPO,str(root),"--type","dataset","--num-workers","4","--no-bars"])
+        tag="atlas-"+folder.name
+        existing=get_revision(tag)
+        revision=existing or get_revision("main")
+        evidence=verify(target,folder.name,revision)
+        if existing is None:
+            command(["hf","repos","tag","create",REPO,tag,"--type","dataset","--revision",revision])
+        if get_revision(tag)!=revision:raise ValueError("Published version tag points to a different commit")
+        save_json(folder/"public-hub-verification.json",{**evidence,"tag":tag,"verified_at":now()})
+    else:
+        command(["hf","upload",REPO,str(target),f"snapshots/{folder.name}","--type","dataset",
+                 "--commit-message",f"Publish full-feed {phase} checkpoint"])
+        revision=get_revision("main")
+        remote=httpx.get(f"{HUB}/resolve/{revision}/snapshots/{folder.name}/manifest.json",follow_redirects=True,timeout=90)
+        remote.raise_for_status()
+        if remote.json()!=read_json(folder/"manifest.json"):raise ValueError("Published census manifest differs")
+    return revision
+
+
+def checkpoint(folder,phase,revision):
+    run=ROOT/"reports"/"experiments"/folder.name
+    run.mkdir(parents=True,exist_ok=True)
+    m=read_json(folder/"manifest.json")
+    lines=[f"# Full feed · {phase}",f"Recorded {now()}.",
+           f"The chronological census contains {m['count']:,} unique paper groups. "
+           f"It includes {m['zero_likes']:,} zero-like papers and {m['title_only']:,} title-only inputs."]
+    price=read_json(folder/"cost-preflight.json")
+    lines.append(f"Exact tokenization identified {price['uncached_tokens']:,} uncached embedding tokens. "
+                 f"Their Batch price is USD {price['embedding_usd']}.")
+    for name,describe in (
+        ("embedding-info.json",lambda d:f"The saved {d['model']} matrix has {d['rows']:,} rows and {d['dimensions']:,} columns."),
+        ("display-seed.json",lambda d:f"At display seed 42, UMAP retained {100*d['metrics']['umap_recall']:.2f}% of the original ten neighbors. "
+             f"PCA retained {100*d['metrics']['pca_recall']:.2f}% and shuffled positions retained {100*d['metrics']['shuffled_recall']:.2f}%."),
+        ("labels.json",lambda d:f"Luna supplied names and member-paper evidence for {len(d):,} groups."),
+        ("evaluation.json",lambda d:f"The primary mean difference was {100*d['primary']['mean_difference']:.2f} percentage points. "
+             f"The 95% seed interval was {100*d['primary']['ci95'][0]:.2f} to {100*d['primary']['ci95'][1]:.2f}."),
+        ("batch-spend.json",lambda d:f"Usage receipts total USD {d['confirmed_usd']:.4f}, with USD {d['held_usd']:.4f} held against a USD {d['cap_usd']:.2f} limit.")):
+        if (folder/name).exists():lines.append(describe(read_json(folder/name)))
+    lines.append(f"[Dated evidence]({HUB}/tree/{revision}/snapshots/{folder.name}) · [Preregistration](../../all/preregistration.md)")
+    path=run/f"{phase}.md"
+    path.write_text("\n\n".join(lines)+"\n",encoding="utf-8",newline="\n")
+    return path
+
+
+def publish_git(folder,phase,report):
+    """An isolated temporary Git index publishes only measured files, preserving the working branch and staging area."""
+    paths=[report,*[folder/n for n in (*METADATA,"public-hub-verification.json","public-browser-verification.json")
+           if n!="papers.jsonl.gz" and (folder/n).exists() and (folder/n).stat().st_size<40_000_000]]
+    if phase=="release":
+        paths.extend([ROOT/"docs"/"all",ROOT/"reports"/"all"])
+        paths.extend(ROOT/"docs"/d/"atlas.js" for d in ("","over-10","over-20","over-50"))
+    with tempfile.TemporaryDirectory(dir=folder/"work") as directory:
+        tmp=Path(directory)
+        env={**os.environ,"GIT_INDEX_FILE":str(tmp/"git-index")}
+        def git(*args,capture=False):return command(["git",*args],env=env,capture=capture)
+        git("fetch","origin","main")
+        base=git("rev-parse","origin/main",capture=True)
+        git("read-tree",base)
+        git("add","--",*(str(p.relative_to(ROOT)) for p in paths))
+        if phase=="release":
+            previous=git("show",base+":README.md",capture=True)
+            start,end="<!-- results-all:start -->","<!-- results-all:end -->"
+            added=(ROOT/"README.md").read_text(encoding="utf-8").split(start,1)[1].split(end,1)[0]
+            merged=previous.split(start,1)[0]+start+added+end+previous.split(end,1)[1]+"\n"
+            md=tmp/"README.md";md.write_text(merged,encoding="utf-8",newline="\n")
+            blob=git("hash-object","-w",str(md),capture=True)
+            git("update-index","--add","--cacheinfo","100644,"+blob+",README.md")
+        tree=git("write-tree",capture=True)
+        if tree==git("rev-parse",base+"^{tree}",capture=True):return base
+        title=f"Publish the {folder.name} {phase} research checkpoint"
+        commit=git("commit-tree",tree,"-p",base,"-m",title,capture=True)
+        branch=f"release/{folder.name}-{phase}-{tree[:8]}"
+        remote=git("ls-remote","--heads","origin",branch,capture=True)
+        if remote:
+            git("fetch","origin","refs/heads/"+branch)
+            if git("rev-parse","FETCH_HEAD^{tree}",capture=True)!=tree:raise ValueError("The checkpoint branch has a different tree")
+        else:git("push","origin",commit+":refs/heads/"+branch)
+        description=tmp/"body.md"
+        description.write_text(report.read_text(encoding="utf-8"),encoding="utf-8")
+        prs=json.loads(command(["gh","pr","list","--head",branch,"--base","main","--json","number"],capture=True))
+        pr=str(prs[0]["number"]) if prs else command(["gh","pr","create","--head",branch,"--base","main",
+                "--title",title,"--body-file",str(description)],capture=True)
+        command(["gh","pr","merge",pr,"--merge"])
+        return command(["gh","pr","view",pr,"--json","mergeCommit","--jq",".mergeCommit.oid"],capture=True)
+
+
+def main():
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("snapshot")
+    cli.add_argument("--publish",action="store_true",required=True,help="Publish this run's measured checkpoints")
+    args=cli.parse_args()
+    if Path(args.snapshot).name!=args.snapshot or args.snapshot in (".",".."):cli.error("Invalid snapshot ID")
+    folder=RESULTS/args.snapshot
+    work=folder/"work";work.mkdir(parents=True,exist_ok=True)
+    os.environ.setdefault("HF_XET_CACHE",str(work/"hf-xet-cache"))
+    CACHE.mkdir(exist_ok=True)
+    with FileLock(str(work/"study-driver.lock"),timeout=0):
+        # The standalone collector may already be running, holding the ordinary pipeline lock.
+        with FileLock(str(CACHE/"pipeline.lock")):pass
+        try:
+            for phase in PHASES:
+                receipt=work/f"published-{phase}.json"
+                if receipt.exists():continue
+                print(now(),phase,flush=True)
+                uploaded=work/f"hub-published-{phase}.json"
+                if uploaded.is_file():
+                    details=read_json(uploaded)
+                    hub,report=details["revision"],ROOT/details["report"]
+                else:
+                    atlas=[sys.executable,"-m","atlas.cli"]
+                    if phase=="release":command([*atlas,"build","--snapshot",folder.name])
+                    else:command([*atlas,"refresh","--all-papers","--snapshot",folder.name,"--through",THROUGH[phase]])
+                    if phase=="census":command([*atlas,"preflight","--snapshot",folder.name])
+                    hub=publish_hub(folder,phase)
+                    report=checkpoint(folder,phase,hub)
+                    save_json(uploaded,dict(revision=hub,report=report.relative_to(ROOT).as_posix()))
+                commit=publish_git(folder,phase,report)
+                save_json(receipt,dict(phase=phase,hub=hub,github=commit,completed_at=now()))
+            verified=work/"published-verification.json"
+            if not verified.exists():
+                from check_full_pages import check
+                Progress(folder.name)("Verify the deployed full edition",0,2)
+                check(folder,PAGES+"all/")
+                command(["hf","upload",REPO,str(folder/"public-browser-verification.json"),
+                         f"studies/all/verifications/{folder.name}.json","--type","dataset",
+                         "--commit-message","Verify the public full-catalog explorer on desktop and mobile"])
+                hub=get_revision("atlas-"+folder.name)
+                commit=publish_git(folder,"verification",checkpoint(folder,"verification",hub))
+                save_json(verified,dict(hub=hub,github=commit,completed_at=now()))
+            Progress(folder.name)("Full edition published",len(PHASES),len(PHASES))
+        except Exception as error:
+            Progress(folder.name)("Stopped",0,None,error=str(error))
+            raise
+
+
+if __name__=="__main__":main()

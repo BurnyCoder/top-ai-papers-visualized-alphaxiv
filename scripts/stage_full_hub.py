@@ -1,10 +1,9 @@
 """Prepare a local tree for the existing dataset; metadata, numerical milestones and the final release use one snapshot."""
 import argparse
-from pathlib import Path
 
 from atlas.batch_run import artifacts
 from atlas.full_archive import METADATA, numerical_files, place, public_traces, split_vectors, stage_release
-from atlas.io import GITHUB,HUB,PAGES,RESULTS,ROOT,read_json
+from atlas.io import GITHUB,PAGES,RESULTS,ROOT,read_json
 
 
 def stage(folder,stage):
@@ -28,7 +27,7 @@ def stage(folder,stage):
         if (root/name).is_file():place(root/name,target/"numeric"/name)
     if stage=="embeddings":
         split_vectors(root/"embeddings.npy",target/"embeddings",read_json(folder/"embedding-info.json")["vectors_sha256"])
-    if stage in ("labels","evaluation"):public_traces(folder,target)
+    if stage in ("embeddings","labels","evaluation"):public_traces(folder,target)
     return target
 
 

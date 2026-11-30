@@ -1,0 +1,12 @@
+{
+  "source": "2026-11-26-over-10",
+  "sample_size": 16384,
+  "dimension": 3072,
+  "draw_seed": 20261130,
+  "started_at": "2026-11-30T10:49:07+00:00",
+  "graph_seconds": 23.107,
+  "audit_seconds": 4.79,
+  "checked_queries": 128,
+  "rank_mismatches": 0,
+  "ended_at": "2026-11-30T10:49:35+00:00"
+}
