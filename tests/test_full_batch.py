@@ -72,3 +72,21 @@ def test_refresh_reuses_completed_full_edition_by_input_hash(tmp_path):
     assert receipt["cached_inputs"]==1 and receipt["uncached_inputs"]==1
     with open_inputs(second) as db:
         assert db.execute("SELECT vec FROM inputs WHERE cached=1").fetchone()[0]==unit.tobytes()
+
+
+def test_price_resume_uses_the_committed_prefix_and_preserves_every_group(tmp_path):
+    """A repeated text crosses the transaction boundary at which the price worker is interrupted."""
+    papers = [dict(id=str(n), title=f"Title {n % 23}", abstract="abstract") for n in range(5003)]
+    snapshot(tmp_path, papers)
+    def stop_after_commit(stage, done, total, **extra):
+        if done == 5000:
+            raise InterruptedError("Interrupted after a durable block")
+    with pytest.raises(InterruptedError):
+        prepare_inputs(tmp_path, stop_after_commit, cache_path=tmp_path / "empty")
+    with open_inputs(tmp_path) as db:
+        assert db.execute("SELECT COUNT(*) FROM documents").fetchone() == (5000,)
+        assert db.execute("PRAGMA synchronous").fetchone()[0] >= 2
+    result = prepare_inputs(tmp_path, lambda *args, **kwargs: None, cache_path=tmp_path / "empty")
+    enc = tiktoken.get_encoding("cl100k_base")
+    assert result["uncached_tokens"] == sum(len(enc.encode_ordinary(paper_text(p))) for p in papers[:23])
+    assert result["paper_groups"] == len(papers) and result["distinct_inputs"] == 23
