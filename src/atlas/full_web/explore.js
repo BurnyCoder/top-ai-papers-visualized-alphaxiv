@@ -164,7 +164,10 @@ async function main(){
   el("paperTab").onclick=()=>{dismiss();tab="papers";tabVisual();renderList();};
   el("topicTab").onclick=()=>{dismiss();tab="topics";tabVisual();renderList();};
   let timer;
-  el("query").oninput=()=>{querySeq++;clearTimeout(timer);timer=setTimeout(showQuery,180);};
+  el("query").oninput=()=>{
+    querySeq++;clearTimeout(timer);el("count").textContent="Searching the catalog…";
+    timer=setTimeout(showQuery,180);
+  };
   for(const id of ["topic","subject","year","likes","maxLikes"])el(id).oninput=()=>{dismiss();if(id==="topic")topicSuggestions();filter();};
   function score(){el("layoutScore").textContent="Seed 42 · "+(100*info.recall[layout]).toFixed(2)+"% of the original ten neighbors retained.";}
   el("projection").onchange=async()=>{
