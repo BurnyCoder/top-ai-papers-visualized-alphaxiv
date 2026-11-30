@@ -96,3 +96,16 @@ def test_shared_gap_needs_a_page_crossing_both_sides(tmp_path):
     audit = run(tmp_path, feed(rows))
     assert audit["count"] == 29 and audit["unwitnessed_transitions"] == 0
     assert sum(p["supplemental_pages"] for p in audit["passes"]) > 0
+def test_rank_index_migration_preserves_previously_committed_paper_payload(tmp_path):
+    import sqlite3
+    from atlas.full_coverage import prepare_index
+    with sqlite3.connect(tmp_path/"coverage.sqlite") as db:
+        db.execute("CREATE TABLE papers(id TEXT PRIMARY KEY,at TEXT,owner INTEGER,rank INTEGER,data BLOB) WITHOUT ROWID")
+        original=("group","when",1,2,b"serialized public metadata")
+        db.execute("INSERT INTO papers VALUES(?,?,?,?,?)",original)
+        db.commit()
+        prepare_index(db)
+        prepare_index(db)
+        assert db.execute("SELECT * FROM papers").fetchone()==original
+        assert not db.execute("PRAGMA index_info(papers)").fetchall()
+
