@@ -1,0 +1,172 @@
+"""Full-population projections, independent density clusters and the registered seed comparison."""
+import gc
+import hashlib
+import json
+import os
+
+import numpy as np
+from scipy.spatial import cKDTree
+from scipy.stats import t
+from threadpoolctl import threadpool_limits
+
+from .batch_run import artifacts
+from .collect import CATEGORIES
+from .full_neighbors import build_graph
+from .geometry import SEEDS, cluster_metrics, projection
+from .io import census_stream, read_json, save_json
+
+
+def store_array(path,array):
+    """Install a .npy atomically without making an extra in-memory copy."""
+    temp = path.with_suffix(".partial.npy")
+    np.save(temp,array,allow_pickle=False)
+    os.replace(temp,path)
+
+
+def stream_pca(vectors,root,progress,*,block=4096):
+    """Accumulate centered binary64 covariance, then project every original row onto the leading eigenvectors."""
+    output = root/"pca.npy"
+    if output.exists():
+        return np.load(output,mmap_mode="r")
+    n,d = vectors.shape
+    mean = np.zeros(d,dtype="f8")
+    for i in range(0,n,block):
+        mean += np.sum(vectors[i:i+block],axis=0,dtype="f8")
+    mean /= n
+    xp = np
+    if n>=50000:
+        try:
+            import cupy
+            if cupy.cuda.runtime.getDeviceCount():xp=cupy
+        except (ImportError,OSError,RuntimeError):pass
+    center = xp.asarray(mean)
+    scatter = xp.zeros((d,d),dtype="f8")
+    for i in range(0,n,block):
+        x = xp.asarray(vectors[i:i+block],dtype="f8")-center
+        scatter += x.T@x
+        if i%(block*25)==0:progress("Accumulate centered PCA covariance",min(i+block,n),n)
+    _,basis = np.linalg.eigh(scatter if xp is np else scatter.get())
+    basis = basis[:,-10:][:,::-1].copy()
+    pivots = basis[np.argmax(np.abs(basis),axis=0),np.arange(basis.shape[1])]
+    basis *= np.where(pivots<0,-1.,1.)
+    temporary = output.with_suffix(".partial.npy")
+    scores = np.lib.format.open_memmap(temporary,mode="w+",dtype="<f8",shape=(n,basis.shape[1]))
+    basis_device = xp.asarray(basis)
+    for i in range(0,n,block):
+        x = xp.asarray(vectors[i:i+block],dtype="f8")-center
+        z = x@basis_device
+        scores[i:i+len(x)] = z if xp is np else z.get()
+    scores.flush()
+    del scores
+    os.replace(temporary,output)
+    return np.load(output,mmap_mode="r")
+
+
+def membership(x):
+    """Exact dual-tree MST. contrib counts neighbors excluding self; sklearn includes it."""
+    from hdbscan import HDBSCAN
+    fit = HDBSCAN(min_cluster_size=20,min_samples=4,metric="euclidean",algorithm="boruvka_kdtree",
+                  approx_min_span_tree=False,cluster_selection_method="eom",core_dist_n_jobs=1,
+                  leaf_size=max(40,(len(x)+15999)//16000))
+    fit.fit(np.asarray(x,dtype="f8",order="C"))
+    return fit.labels_.astype("i4"),fit.probabilities_
+
+
+def seed_arrays(root,vectors,knn,dist,seed,progress):
+    """A completed two-dimensional fit survives interruption during the independent ten-dimensional fit."""
+    path = root/f"seed-{seed}"
+    path.mkdir(exist_ok=True)
+    for name,dim in (("xy",2),("z10",10)):
+        target = path/f"{name}.npy"
+        if not target.exists():
+            progress(f"UMAP in {dim} dimensions",0,1,seed=seed,papers=len(vectors))
+            result = projection(vectors,knn,dist,dim,seed)
+            if result.shape!=(len(vectors),dim) or not np.isfinite(result).all():
+                raise ValueError("UMAP returned incomplete coordinates")
+            store_array(target,result)
+            del result
+            gc.collect()
+    if not (path/"strength.npy").exists() or not (path/"labels.npy").exists():
+        progress("Cluster ten-dimensional UMAP",0,1,seed=seed)
+        ids,prob = membership(np.load(path/"z10.npy",mmap_mode="r"))
+        store_array(path/"strength.npy",prob)
+        store_array(path/"labels.npy",ids)
+    return {k:np.load(path/f"{k}.npy",mmap_mode="r") for k in ("xy","z10","labels","strength")}
+
+
+def main_arrays(folder,progress):
+    root = artifacts(folder)
+    info = read_json(folder/"embedding-info.json")
+    vectors = np.load(root/"embeddings.npy",mmap_mode="r")
+    if vectors.shape!=(info["rows"],info["dimensions"]):
+        raise ValueError("Embedding matrix shape differs from the saved receipt")
+    with threadpool_limits(limits=4):
+        knn,dist = build_graph(vectors,root/"graph",info["vectors_sha256"],progress)
+        pca = stream_pca(vectors,root,progress)
+        if not (root/"pca-labels.npy").exists():
+            labels,_ = membership(pca)
+            store_array(root/"pca-labels.npy",labels)
+        seed = seed_arrays(root,vectors,knn,dist,42,progress)
+    return vectors,knn,dist,pca,seed
+
+
+def recall(xy,reference,*,block=16384):
+    """Exact 2D tree queries; collect every equidistant candidate when a boundary is tied."""
+    p = np.asarray(xy,dtype="f8")
+    tree = cKDTree(p)
+    correct = 0
+    for i in range(0,len(p),block):
+        end = min(i+block,len(p))
+        distances,idx = tree.query(p[i:end],k=12,eps=0)
+        distances[idx==np.arange(i,end)[:,None]] = np.inf
+        order = np.lexsort((idx,distances),axis=1)
+        near = np.take_along_axis(idx,order[:,:10],axis=1)
+        ranked = np.take_along_axis(distances,order[:,9:11],axis=1)
+        for r in np.flatnonzero(ranked[:,0]==ranked[:,1]):
+            options = np.asarray(tree.query_ball_point(p[i+r],np.nextafter(ranked[r,0],np.inf)),dtype="i8")
+            options = options[options!=i+r]
+            delta = p[options]-p[i+r]
+            squared = np.einsum("ij,ij->i",delta,delta)
+            near[r] = options[np.lexsort((options,squared))[:10]]
+        correct += int(np.any(near[:,:,None]==reference[i:end,None,:10],axis=2).sum())
+    return correct/(len(p)*10)
+
+
+def evaluate_full(folder,progress):
+    root = artifacts(folder)
+    vectors,knn,dist,pca,base = main_arrays(folder,progress)
+    reference = knn[:,1:11]
+    digest = hashlib.sha256()
+    for i in range(0,len(reference),65536):
+        digest.update(reference[i:i+65536].astype("<i4",copy=False).tobytes())
+    fingerprint = digest.hexdigest()
+    bits = {tag:1<<i for i,tag in enumerate(sorted(CATEGORIES))}
+    with census_stream(folder) as stream:
+        masks = np.fromiter((sum(bits[tag] for tag in json.loads(s)["subjects"]) for s in stream),dtype=object,count=len(vectors))
+    pca_score = recall(pca[:,:2],reference)
+    scores = []
+    with threadpool_limits(limits=4):
+        for seed in SEEDS:
+            path = root/f"metrics-{seed}.json"
+            if path.exists() and read_json(path).get("reference_sha256")==fingerprint:
+                row = read_json(path)
+            else:
+                data = base if seed==42 else seed_arrays(root,vectors,knn,dist,seed,progress)
+                xy = data["xy"]
+                score = recall(xy,reference)
+                shuffled = xy[np.random.default_rng(seed).permutation(len(xy))]
+                row = dict(seed=seed,reference_sha256=fingerprint,umap_recall=score,pca_recall=pca_score,
+                           shuffled_recall=recall(shuffled,reference),difference=score-pca_score,
+                           **cluster_metrics(data["labels"],base["labels"],masks,seed))
+                save_json(path,row)
+            scores.append(row)
+            progress("Full-catalog seed evaluation",len(scores),len(SEEDS),seed=seed,recall_at_10=row["umap_recall"])
+    delta = np.array([r["difference"] for r in scores])
+    mean = float(delta.mean())
+    radius = float(t.ppf(.975,len(delta)-1)*delta.std(ddof=1)/np.sqrt(len(delta)))
+    out = dict(snapshot=folder.name,n=len(vectors),tagged=int(np.sum(masks!=0)),k=10,seeds=scores,
+               reference_sha256=fingerprint,primary=dict(mean_difference=mean,ci95=[mean-radius,mean+radius],
+               conclusion="supported" if mean>radius else "falsified" if mean+radius<=0 else "inconclusive"),
+               pca_ablation=cluster_metrics(np.load(root/"pca-labels.npy"),base["labels"],masks,42))
+    save_json(folder/"evaluation.json",out)
+    return out

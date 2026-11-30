@@ -72,8 +72,8 @@ def main():
         from .batch_inputs import CAP_USD
         if args.threshold is not None or args.max_api_usd not in (None,Decimal(CAP_USD)):
             parser.error(f"The registered all-paper edition uses no threshold and a USD {CAP_USD} Batch ceiling")
-        if args.through not in ("collect","embed"):
-            parser.error("Choose --through collect or --through embed for the full-catalog run")
+        if args.through=="build":
+            parser.error("Choose --through collect, embed, main, label or evaluate for the full-catalog run")
     if args.action == "monitor":
         from .monitor import serve
         return serve(args.port)
@@ -94,9 +94,18 @@ def main():
                     from .full_catalog import collect_all
                     result = collect_all(folder, progress, estimate=args.estimate_rows)
                     progress("Full-catalog census verified", result["count"], result["count"], model_spend_usd=0)
-                    if args.through=="embed":
+                    if args.through!="collect":
                         from .batch_run import full_embed
                         full_embed(folder,progress)
+                    if args.through in ("main","label","evaluate"):
+                        from .full_geometry import main_arrays
+                        main_arrays(folder,progress)
+                    if args.through in ("label","evaluate"):
+                        from .full_labels import full_labels
+                        full_labels(folder,progress)
+                    if args.through=="evaluate":
+                        from .full_geometry import evaluate_full
+                        evaluate_full(folder,progress)
                 else:
                     refresh(folder, args.through, progress, args.threshold, args.max_api_usd)
             elif args.action == "preflight":

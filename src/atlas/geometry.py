@@ -194,8 +194,12 @@ def recall_at_ten(xy, neighbors):
 def tag_overlap(labels, masks):
     """Exact pooled within-cluster pair agreement with multi-category cross-listings counted once."""
     matching = pairs = 0
-    for group in np.unique(labels[labels>=0]):
-        counts = Counter(int(m) for m in masks[labels==group] if m)
+    assigned = np.flatnonzero(labels>=0)
+    if not len(assigned):return dict(shared=0,pairs=0,fraction=None)
+    ordered = assigned[np.argsort(labels[assigned],kind="stable")]
+    bounds = np.r_[0,np.flatnonzero(np.diff(labels[ordered]))+1,len(ordered)]
+    for start,end in zip(bounds[:-1],bounds[1:]):
+        counts = Counter(int(m) for m in masks[ordered[start:end]] if m)
         values = list(counts.items())
         n = sum(counts.values())
         pairs += n*(n-1)//2

@@ -1,7 +1,9 @@
 """Prove consecutive chronological ranks from individual responses and reconcile group ownership on disk."""
 from __future__ import annotations
 
+import gzip
 import json
+import os
 import sqlite3
 import zlib
 from collections import Counter
@@ -212,11 +214,31 @@ def verify(db, work, folder, plan, progress, fetch, *, repair=True):
             index_archive(db, index, plan["widths"], anchor, progress)
             valid, audit, targets = report(index, db, plan, folder, anchor)
             if valid:
+                stats = Counter()
                 def papers():
                     for (data,) in index.execute("SELECT data FROM papers ORDER BY id"):
-                        yield json.loads(zlib.decompress(data))
+                        paper = json.loads(zlib.decompress(data))
+                        stats["title_only"] += paper["title_only"]
+                        stats["zero_likes"] += paper["likes"] == 0
+                        yield paper
                 digest = write_census(folder, papers(), compressed=True)
-                audit.update(coverage="verified", count=audit["passes"][0]["unique_papers"], content_sha256=digest)
+                ranks = (work/"artifacts"/"raw-ranks.jsonl.gz")
+                ranks.parent.mkdir(exist_ok=True)
+                temp = ranks.with_suffix(".partial")
+                with temp.open("wb") as file, gzip.GzipFile(filename="",fileobj=file,mode="wb",mtime=0,compresslevel=4) as out:
+                    def put(owner,w,page,at,n,sha,blob,source):
+                        rows = [[g,v,d,p is None] for g,v,d,p in json.loads(zlib.decompress(blob))]
+                        out.write((json.dumps(dict(owner=owner,width=w,page=page,at=at,n=n,sha256=sha,
+                                  source=source,rows=rows),separators=(",",":"))+"\n").encode())
+                    for owner,w in enumerate(plan["widths"]):
+                        for record in db.execute("SELECT page,at,n,digest,data FROM pages WHERE width=? ORDER BY page",(w,)):
+                            put(owner,w,*record,"base")
+                    for record in db.execute("SELECT owner,width,page,at,n,digest,data FROM supplements ORDER BY ident"):
+                        put(*record,"supplement")
+                os.replace(temp,ranks)
+                audit.update(coverage="verified",count=audit["passes"][0]["unique_papers"],content_sha256=digest,
+                             title_only=stats["title_only"],zero_likes=stats["zero_likes"],
+                             rank_evidence=ranks.name,feed_access="authenticated public metadata")
                 save_json(folder / "manifest.json", audit)
                 (folder / "coverage-unresolved.json").unlink(missing_ok=True)
                 return audit

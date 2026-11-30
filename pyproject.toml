@@ -16,6 +16,7 @@ dependencies = [
     "reportlab",
     "pyarrow",
     "filelock>=4.3.1",
+    "hdbscan>=0.8.44",
 ]
 
 [project.scripts]
