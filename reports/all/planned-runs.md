@@ -13,3 +13,5 @@
 Numeric estimates made before freezing the census are planning inputs. Record measured costs and coverage separately. [Preregistration](preregistration.md)
 
 The owner approved the large encoder and Luna via OpenAI Batch, with an incremental USD 65 limit for this edition. The collection amendment specifies the dated head anchor and how to certify overlapping chronological pages. [Amendment](collection-amendment.md)
+
+The [numerical protocol](numerical-protocol.md) specifies out-of-core cosine retrieval, PCA and the minimum-samples convention for exact density clustering.
