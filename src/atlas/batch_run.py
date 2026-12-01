@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed, wait as wait_futures
 from decimal import Decimal
@@ -238,6 +239,14 @@ def run_queue(folder,phase,progress,client=None):
                 if not delay:
                     if result_task:result_task.result()
                     return
+            except sqlite3.OperationalError as error:
+                # Restart this pass from its committed claims, including any acknowledged provider submissions.
+                # Extended BUSY codes share their low byte. https://sqlite.org/rescode.html#busy_snapshot
+                if getattr(error, "sqlite_errorcode", 0) & 0xFF != sqlite3.SQLITE_BUSY:
+                    raise
+                db.rollback()
+                LOG.warning("SQLite writer busy. Retrying from the committed batch ledger.")
+                delay = 2
             except (APIConnectionError,APIStatusError,httpx.TransportError) as error:
                 status=getattr(error,"status_code",None)
                 if getattr(error,"code",None)=="insufficient_quota":raise

@@ -18,6 +18,26 @@ def fresh(folder):
     prepare_inputs(folder, lambda *a,**k:None, cache_path=folder/"missing.sqlite")
 
 
+def test_result_commit_while_packing_a_token_limited_job(tmp_path, monkeypatch):
+    from atlas import batch_jobs
+
+    fresh(tmp_path)
+    original = batch_jobs.write_job
+    with open_inputs(tmp_path) as scheduler, open_inputs(tmp_path) as writer:
+        setup(scheduler)
+        def append_after_read(*args):
+            # A second WAL connection finishes a receipt after the scheduler selected a partial page.
+            with writer:
+                writer.execute("INSERT INTO provider_progress VALUES(42,1,0,1)")
+            return original(*args)
+
+        monkeypatch.setattr(batch_jobs, "write_job", append_after_read)
+        limit = scheduler.execute("SELECT n FROM pieces ORDER BY id LIMIT 1").fetchone()[0]
+        job = prepare_embedding_job(scheduler, tmp_path, max_tokens=limit)
+        assert scheduler.execute("SELECT piece FROM piece_claim WHERE job=?", (job,)).fetchall() == [(1,)]
+        assert scheduler.execute("SELECT completed FROM provider_progress WHERE job=42").fetchone() == (1,)
+
+
 def test_batch_body_receipt_and_resume(tmp_path):
     fresh(tmp_path)
     with open_inputs(tmp_path) as db:
