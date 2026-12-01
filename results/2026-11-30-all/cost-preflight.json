@@ -1,0 +1,18 @@
+{
+  "snapshot": "2026-11-30-all",
+  "content_sha256": "1d5a9217ae5530c921573b641e5da85604e38e4899ae409016d823d87a2c7831",
+  "model": "text-embedding-3-large",
+  "dimensions": 3072,
+  "paper_groups": 3502876,
+  "distinct_inputs": 3502543,
+  "cached_inputs": 100861,
+  "uncached_inputs": 3401682,
+  "embedding_pieces": 3401683,
+  "uncached_tokens": 825922305,
+  "batch_usd_per_million": "0.065",
+  "embedding_usd": "53.684949825",
+  "cap_usd": 65,
+  "remaining_after_embeddings_usd": "11.315050175",
+  "pricing": "https://developers.openai.com/api/docs/models/text-embedding-3-large",
+  "batch": "https://developers.openai.com/api/docs/guides/batch"
+}
