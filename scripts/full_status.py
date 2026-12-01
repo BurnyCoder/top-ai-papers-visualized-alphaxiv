@@ -56,11 +56,20 @@ def make_report(folder):
                   f"[Registered runs](planned-runs.md) · [Available embeddings]({HUB}/blob/main/EMBEDDINGS.md)",
                   "", "## Time and credit estimates", ""])
     price = folder / "cost-preflight.json"
+    if not price.exists():
+        price = folder / "independent-price-audit.json"
     if price.exists():
         exact = read_json(price)
         tokens = exact["uncached_tokens"]
         lines.append(f"The frozen corpus has {tokens:,} uncached embedding tokens, priced at "
-                     f"USD {float(exact['embedding_usd']):.2f}. [Exact input price]({files}/cost-preflight.json)")
+                     f"USD {float(exact['embedding_usd']):.2f}. This reuses {exact['cached_inputs']:,} distinct cached inputs. "
+                     f"[Exact input price]({files}/{price.name})")
+        funding_path = folder / "funding-check.json"
+        if funding_path.is_file():
+            funding = read_json(funding_path)
+            lines[-1] += (f" Topic names are projected at USD {float(funding['projected_label_usd']):.2f}, giving "
+                          f"USD {float(funding['projected_total_usd']):.2f} against the USD {funding['cap_usd']} cap. "
+                          f"[Funding check]({files}/funding-check.json)")
     else:
         tokens = round(forecast["projected_uncached_tokens"])
         cost = forecast["projected_batch_usd"]
