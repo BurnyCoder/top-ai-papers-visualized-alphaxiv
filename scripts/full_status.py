@@ -26,17 +26,37 @@ def make_report(folder):
     timing = read_json(folder / "graph-throughput-pilot.json")
     n = manifest["count"]
     progress = read_json(RESULTS / "progress.json")
+    stage = progress.get("stage")
+    if stage == "Price frozen embedding inputs" and (folder / "independent-price-audit.json").is_file():
+        stage = "Prepare embedding request files"
     files = f"../../results/{folder.name}"
     lines = ["# Full-catalog status", "", f"Recorded {now()}.",
              "", f"The frozen feed contains **{n:,} unique papers**, including {manifest['zero_likes']:,} "
              f"with zero likes and {manifest['title_only']:,} without an abstract. The two chronological passes "
              f"agree after resolving {manifest['resolved_group_aliases']} changed group ID. "
              f"[Census]({files}/manifest.json) · [Identity evidence]({files}/group-identity-evidence.json)",
-             "", f"The current worker reports **{progress['stage']}** at {progress['updated_at']}."
+             "", f"The current worker reports **{stage}** at {progress['updated_at']}."
              if progress.get("snapshot") == folder.name else "See the dashboard for the current stage."]
     if progress.get("snapshot") == folder.name and progress.get("total"):
         lines[-1] += f" It has processed {progress['done']:,} of {progress['total']:,} units in that stage."
     lines[-1] += f" [Live progress]({PAGES}all/progress.html)"
+    receipt = folder / "initial-batch-queue.json"
+    measured = folder / "initial-provider-observation.json"
+    launch = read_json(receipt) if receipt.is_file() else {}
+    observed = read_json(measured) if measured.is_file() else {}
+    if launch:
+        lines.extend(["", f"OpenAI accepted the first {launch['accepted_jobs']} embedding batches, covering "
+                      f"{launch['submitted_input_tokens']:,} tokens. The ledger reserved USD {launch['held_usd']:.2f} "
+                      f"for those jobs. [Submission receipt]({files}/{receipt.name})"])
+        if observed:
+            completed = observed['provider_jobs_by_state'].get('completed', 0)
+            lines[-1] += (f" By {observed['provider_observed_at']}, {completed} batches had completed and OpenAI "
+                          f"reported {observed['provider_requests_completed']:,} successful requests and "
+                          f"{observed['provider_requests_failed']:,} failed requests. "
+                          f"[Provider observation]({files}/{measured.name})")
+            median_seconds = observed.get("median_completed_batch_seconds")
+            if median_seconds is not None:
+                lines[-1] += f" Median creation-to-completion time among the finished jobs was {median_seconds:g} seconds."
     lines.extend(["", "## Previously published experiments", "",
                   "Recall is the fraction of each paper’s ten closest original embedding neighbors retained on screen, "
                   "averaged over seeds. The cluster count and unassigned fraction use the display seed.", "",
@@ -77,6 +97,15 @@ def make_report(folder):
                      f"for embeddings and USD {cost['labels']:.2f} for topic names. "
                      f"[Sampling assumptions]({files}/planning-cost.json)")
     queues = ceil(tokens / INITIAL_EMBEDDING_QUEUE)
+    if launch and observed:
+        seconds = observed.get("successful_wave_seconds")
+        if seconds and observed["fully_successful_batch_tokens"] == launch["submitted_input_tokens"]:
+            hours = tokens * seconds / launch["submitted_input_tokens"] / 3600
+            lines.extend(["", f"The first parallel group processed {launch['submitted_input_tokens']:,} tokens in "
+                          f"{seconds:,} seconds from first job creation to last completion. Sustaining that rate "
+                          f"would put OpenAI processing at about {hours:.1f} hours for all uncached inputs. "
+                          "Request preparation, output downloads, disk writes and vector verification add time. "
+                          f"[First group timing]({files}/initial-provider-observation.json)"])
     lines.extend(["", f"The dispatcher can submit {WORKERS} files concurrently. At a constant capacity of "
                   f"{INITIAL_EMBEDDING_QUEUE:,} pending tokens, the input would fill about {queues} queues. "
                   f"If each queue cleared in 15 or 60 minutes, embeddings would take about {queues / 4:g} or "

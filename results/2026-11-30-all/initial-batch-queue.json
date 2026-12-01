@@ -1,0 +1,11 @@
+{
+  "snapshot": "2026-11-30-all",
+  "recorded_at": "2026-12-01T00:34:13+00:00",
+  "content_sha256": "1d5a9217ae5530c921573b641e5da85604e38e4899ae409016d823d87a2c7831",
+  "indexed_papers": 1450000,
+  "accepted_jobs": 24,
+  "submitted_input_tokens": 19999967,
+  "confirmed_usd": 0.0,
+  "held_usd": 1.299997855,
+  "cap_usd": 65
+}
