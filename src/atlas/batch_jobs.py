@@ -144,6 +144,9 @@ def prepare_embedding_job(db,folder,*,max_pieces=4096,max_tokens=1_200_000):
         token_arrays.append(ids.tolist())
         total += n
         tokens += n
+    # A token limit can leave unread rows. Release this WAL snapshot before the receipt writer can
+    # commit and make a write from the old snapshot impossible. https://sqlite.org/isolation.html
+    rows.close()
     if items:
         flush()
     return write_job(db,folder,"embeddings",groups) if groups else None

@@ -4,13 +4,41 @@ from types import SimpleNamespace
 from contextlib import contextmanager
 import base64
 import json
+import sqlite3
 
 import numpy as np
+import pytest
 
 from atlas.batch_inputs import DIM, open_inputs
 from atlas.batch_jobs import batch_dir, prepare_embedding_job, reserve, setup, totals
 from atlas.io import save_json
 from test_batch_jobs import fresh
+
+
+def test_durable_queue_retries_busy_and_propagates_database_corruption(tmp_path, monkeypatch):
+    from atlas import batch_run
+
+    fresh(tmp_path)
+    progress = lambda *a, **k: None
+    sleeps = []
+    monkeypatch.setattr(batch_run.time, 'sleep', sleeps.append)
+    def run_after(error_code):
+        attempts = []
+        def dispatch(*args):
+            if not attempts:
+                attempts.append(True)
+                error = sqlite3.OperationalError('injected SQLite result')
+                error.sqlite_errorcode = error_code
+                raise error
+            return 0, 0
+        monkeypatch.setattr(batch_run, 'queue_pass', dispatch)
+        batch_run.run_queue(tmp_path, 'embeddings', progress, client=object())
+
+    run_after(sqlite3.SQLITE_BUSY_SNAPSHOT)
+    assert len(sleeps) == 1
+    with pytest.raises(sqlite3.OperationalError):
+        run_after(sqlite3.SQLITE_CORRUPT)
+    assert len(sleeps) == 1
 
 
 def test_four_distinct_jobs_reach_provider_concurrently_and_are_reserved_once(tmp_path):
