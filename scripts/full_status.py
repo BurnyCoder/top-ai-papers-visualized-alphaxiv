@@ -84,6 +84,24 @@ def make_report(folder):
                   f"sustained 100 MB/s, reads alone would take {terabytes * 1e6 / 100 / 3600:.1f} hours. "
                   "The OS cache, workstation load and tile size affect actual timings. The full projections and "
                   f"release will have their own timings. [All tile measurements]({files}/graph-throughput-pilot.json)"])
+    pilot = folder / "graph-residency-pilot.json"
+    if pilot.exists():
+        measured = read_json(pilot)
+        accepted = measured["retries"][-1]["query_block"] if measured["retries"] else measured["query_block"]
+        full_scans = ceil(n / accepted)
+        new_tb = full_scans * n * measured["dimensions"] * 4 / 1e12
+        h = measured["historical_rows"]
+        scaled_hours = measured["graph_seconds"] * n * (n - 1) / (h * (h - 1)) / 3600
+        lines.extend(["", f"A subsequent test kept {accepted:,} queries on the GPU by loading at most "
+                      f"{measured['transfer_rows']:,} rows per transfer. The whole {measured['historical_rows']:,}-paper "
+                      f"historical graph took {measured['graph_seconds']:.1f} seconds. The independent CPU check found "
+                      f"{measured['mismatched_rows']} mismatched rows among {measured['checked_queries']} audited, checking "
+                      f"all {measured['neighbors_checked']} non-self ranks. At that verified block size the full edition "
+                      f"would require **{full_scans} logical scans** or **{new_tb:.1f} TB**. At the same hypothetical "
+                      f"100 MB/s, this is {new_tb * 1e6 / 100 / 3600:.1f} hours of storage reads. "
+                      f"If the full search sustained the historical run’s end-to-end comparison rate, its graph time "
+                      f"would be {scaled_hours:.1f} hours. The historical matrix fits in system memory. "
+                      f"[Historical run and audit]({files}/graph-residency-pilot.json)"])
     return "\n".join(lines) + "\n"
 
 
