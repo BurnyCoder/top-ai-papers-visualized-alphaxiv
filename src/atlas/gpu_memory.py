@@ -6,7 +6,8 @@ import os
 def graph_tiles(cp, dimensions):
     """Reserve room for score tiles, pinned transfers and temporary arrays during an exact candidate merge."""
     device_free = cp.cuda.runtime.memGetInfo()[0]
-    budget = device_free
+    query_bytes = int(.23 * device_free)
+    catalog_bytes = int(.16 * device_free)
     if os.name == "nt":
         # MEMORYSTATUSEX layout and process commit headroom. https://learn.microsoft.com/windows/win32/api/sysinfoapi/ns-sysinfoapi-memorystatusex
         class MemoryStatus(ctypes.Structure):
@@ -16,10 +17,13 @@ def graph_tiles(cp, dimensions):
         status=MemoryStatus()
         status.length=ctypes.sizeof(status)
         if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
-            budget=min(device_free, int(.45*min(status.free_physical,status.free_commit)))
-    def rows(fraction,maximum):
-        return max(256,min(maximum,int(budget*fraction/(12*dimensions))//256*256))
-    return rows(.23,49152),rows(.16,32768),1024
+            host_free = min(status.free_physical, status.free_commit)
+            # Queries are loaded in small transfers and stay on the device for a full catalog scan.
+            query_bytes = min(query_bytes, int(.50 * host_free))
+            catalog_bytes = min(catalog_bytes, int(.16 * .45 * host_free))
+    def rows(byte_budget, maximum):
+        return max(256, min(maximum, byte_budget // (12 * dimensions) // 256 * 256))
+    return rows(query_bytes, 49152), rows(catalog_bytes, 32768), 1024
 
 
 def allocation_failure(cp, error):

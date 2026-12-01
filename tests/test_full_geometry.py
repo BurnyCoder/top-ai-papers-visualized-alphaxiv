@@ -53,6 +53,24 @@ def test_graph_resume_and_hash(tmp_path):
     assert np.array_equal(ids[:,1:],expected(x,5))
 
 
+def test_query_transfers_bound_host_staging_and_preserve_both_precisions(monkeypatch):
+    from atlas import full_neighbors as search
+    cp = pytest.importorskip("cupy")
+    if not cp.cuda.runtime.getDeviceCount():
+        pytest.skip("No CUDA device")
+    x = population()
+    original = search.normalized
+    expected64 = original(x, cp)
+    lengths = []
+    def observe(block, xp):
+        lengths.append(len(block))
+        return original(block, xp)
+    monkeypatch.setattr(search, "normalized", observe)
+    q64, q32 = search.resident_queries(x, cp, 13)
+    assert lengths == [13, 13, 13, 13, 13, 10]
+    assert cp.array_equal(q64, expected64) and cp.array_equal(q32, expected64.astype(cp.float32))
+
+
 def test_gpu_memory_pressure_retries_the_uncommitted_rows_and_preserves_exact_neighbors(tmp_path,monkeypatch):
     from atlas import full_neighbors as search
     cp=pytest.importorskip("cupy")

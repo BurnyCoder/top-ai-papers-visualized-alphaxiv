@@ -122,11 +122,28 @@ def gpu_search(cp,kernel,q,q32,base,base32,offset,start,best_ids,best_scores):
         left = stop
 
 
+def resident_queries(vectors, cp, transfer_rows):
+    """Keep both query precisions on the GPU while bounding each transfer from host memory."""
+    if len(vectors) <= transfer_rows:
+        precise = normalized(vectors, cp)
+        return precise, precise.astype(cp.float32)
+    precise = cp.empty(vectors.shape, dtype=cp.float64)
+    screening = cp.empty(vectors.shape, dtype=cp.float32)
+    for lo in range(0, len(vectors), transfer_rows):
+        hi = min(lo + transfer_rows, len(vectors))
+        block = normalized(vectors[lo:hi], cp)
+        precise[lo:hi] = block
+        screening[lo:hi] = block
+    return precise, screening
+
+
 def search_block(vectors,start,end,count,cb,mb,cp,kernel):
     """Keep transient allocations within one query block so a failed block can be retried from its first row."""
     xp = cp if cp is not None else np
-    query = normalized(vectors[start:end],xp)
-    q32 = query.astype(cp.float32) if cp is not None else None
+    if cp is None:
+        query, q32 = normalized(vectors[start:end],np), None
+    else:
+        query, q32 = resident_queries(vectors[start:end], cp, mb)
     best_ids = np.full((end-start,count-1),np.iinfo(np.int32).max,dtype="i4")
     best = np.full(best_ids.shape,-np.inf,dtype="f8")
     for offset in range(0,len(vectors),cb):
