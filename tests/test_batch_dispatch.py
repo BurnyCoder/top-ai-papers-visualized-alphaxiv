@@ -1,6 +1,7 @@
 """Verify concurrent provider submissions without a paid request, including crash recovery and shared credit."""
 from threading import Barrier, Lock
 from types import SimpleNamespace
+from contextlib import contextmanager
 import base64
 import json
 
@@ -8,6 +9,7 @@ import numpy as np
 
 from atlas.batch_inputs import DIM, open_inputs
 from atlas.batch_jobs import batch_dir, prepare_embedding_job, reserve, setup, totals
+from atlas.io import save_json
 from test_batch_jobs import fresh
 
 
@@ -59,13 +61,16 @@ def test_new_work_is_submitted_before_a_completed_file_is_ingested_and_receipts_
         cid, tokens = db.execute("SELECT cid,inp FROM requests WHERE job=?", (first,)).fetchone()
         terminal = {"status":"completed","output_file_id":"provider-file","error_file_id":None}
         client = SimpleNamespace(files=SimpleNamespace(create=lambda **kw:SimpleNamespace(id="new-file")),
-                                 batches=SimpleNamespace(retrieve=lambda _:SimpleNamespace(status="completed", model_dump=lambda **kw:terminal),
+                                 batches=SimpleNamespace(retrieve=lambda _:SimpleNamespace(status="completed",
+                                                         request_counts=SimpleNamespace(completed=1,failed=0,total=1),model_dump=lambda **kw:terminal),
                                                          create=lambda **kw:SimpleNamespace(id="new-job")))
         telemetry = []
         delay, ready = queue_pass(db, tmp_path, "embeddings", lambda *a,**kw:telemetry.append(kw), client, 5)
         assert ready == 1 and delay > 0
         assert db.execute("SELECT state FROM jobs WHERE id=?", (first,)).fetchone() == ("ready",)
         assert telemetry[-1]["active_batches"] == 1 and telemetry[-1]["result_files_waiting"] == 1
+        assert telemetry[-1]["provider_requests_completed"] == telemetry[-1]["provider_requests_reported"] == 1
+        assert telemetry[-1]["provider_requests_failed"] == 0
         saved = totals(db)["held_nano_usd"]
     # Reopen the ledger with the terminal metadata and file already on disk, simulating a restart.
     blob = base64.b64encode(np.full(DIM, 1/DIM**0.5, dtype="<f4").tobytes()).decode()
@@ -79,3 +84,38 @@ def test_new_work_is_submitted_before_a_completed_file_is_ingested_and_receipts_
         assert balance["confirmed_nano_usd"] == tokens*65
         assert balance["held_nano_usd"] + balance["confirmed_nano_usd"] == saved
         assert db.execute("SELECT COUNT(*) FROM pieces WHERE vec IS NOT NULL").fetchone()[0] == 1
+
+
+def test_result_streams_overlap_and_each_saved_response_is_charged_once(tmp_path):
+    from atlas.batch_run import retrieve_ready
+    fresh(tmp_path)
+    blob = base64.b64encode(np.full(DIM, 1/DIM**0.5, dtype="<f4").tobytes()).decode()
+    files = {}
+    with open_inputs(tmp_path) as db:
+        setup(db)
+        for _ in range(4):
+            job = prepare_embedding_job(db, tmp_path, max_pieces=1)
+            reserve(db, job)
+            fid = f"result-{job}"
+            cid, tokens = db.execute("SELECT cid,inp FROM requests WHERE job=?", (job,)).fetchone()
+            body = dict(model="text-embedding-3-large", usage=dict(prompt_tokens=tokens,total_tokens=tokens),
+                        data=[dict(index=0, embedding=blob)])
+            files[fid] = json.dumps(dict(custom_id=cid,response=dict(status_code=200,body=body))).encode() + b"\n"
+            save_json(batch_dir(tmp_path) / f"{job}-status.json", dict(status="completed",output_file_id=fid))
+            with db:
+                db.execute("UPDATE jobs SET state='ready' WHERE id=?", (job,))
+        expected = totals(db)["held_nano_usd"]
+    barrier = Barrier(len(files), timeout=5)
+    seen = []
+    @contextmanager
+    def content(fid):
+        seen.append(fid)
+        barrier.wait()
+        yield SimpleNamespace(iter_bytes=lambda _:iter([files[fid]]))
+    client = SimpleNamespace(files=SimpleNamespace(with_streaming_response=SimpleNamespace(content=content)))
+    retrieve_ready(tmp_path, "embeddings", client)
+    retrieve_ready(tmp_path, "embeddings", client)
+    with open_inputs(tmp_path) as db:
+        assert sorted(seen) == sorted(files)
+        assert totals(db)["confirmed_nano_usd"] == expected and totals(db)["held_nano_usd"] == 0
+        assert db.execute("SELECT COUNT(*) FROM pieces WHERE vec IS NOT NULL").fetchone() == (4,)
