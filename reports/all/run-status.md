@@ -1,10 +1,10 @@
 # Full-catalog status
 
-Recorded 2026-11-30T23:44:06+00:00.
+Recorded 2026-12-01T00:04:27+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **Price frozen embedding inputs** at 2026-11-30T23:44:01+00:00. It has processed 205,000 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The current worker reports **Price frozen embedding inputs** at 2026-12-01T00:04:13+00:00. It has processed 870,000 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
 ## Previously published experiments
 
@@ -26,3 +26,5 @@ The planning sample estimates 805,009,919 new embedding tokens, USD 52.33 for em
 The dispatcher can submit 4 files concurrently. At a constant capacity of 20,000,000 pending tokens, the input would fill about 41 queues. If each queue cleared in 15 or 60 minutes, embeddings would take about 10.25 or 41 hours respectively. The worker tests larger capacities, within the project’s shared quota. [OpenAI Batch limits](https://developers.openai.com/api/docs/guides/batch#rate-limits)
 
 On NVIDIA GeForce RTX 5070 Laptop GPU, the measured median tile throughput implies 8.5 hours of score comparisons and selection. The fastest and slowest steady tiles imply 6.7–25.9 hours. At the observed query-block size, 370 logical matrix scans read 15.9 TB. If every byte came from storage at a sustained 100 MB/s, reads alone would take 44.2 hours. The OS cache, workstation load and tile size affect actual timings. The full projections and release will have their own timings. [All tile measurements](../../results/2026-11-30-all/graph-throughput-pilot.json)
+
+A subsequent test kept 45,824 queries on the GPU by loading at most 1,024 rows per transfer. The whole 100,942-paper historical graph took 49.5 seconds. The independent CPU check found 0 mismatched rows among 128 audited, checking all 29 non-self ranks. At that verified block size the full edition would require **77 logical scans** or **3.3 TB**. At the same hypothetical 100 MB/s, this is 9.2 hours of storage reads. If the full search sustained the historical run’s end-to-end comparison rate, its graph time would be 16.6 hours. The historical matrix fits in system memory. [Historical run and audit](../../results/2026-11-30-all/graph-residency-pilot.json)

@@ -1,0 +1,22 @@
+{
+  "started_at": "2026-12-01T00:01:59+00:00",
+  "source": "2026-11-26-over-10",
+  "historical_rows": 100942,
+  "dimensions": 3072,
+  "vectors_sha256": "714a20cfa667810d0dbd4b0ea073e31825be9c506ce986d90ba56f6ea55f5f5b",
+  "query_block": 45824,
+  "catalog_block": 17920,
+  "transfer_rows": 1024,
+  "completed_rows": [
+    45824,
+    91648,
+    100942
+  ],
+  "retries": [],
+  "graph_seconds": 49.4899904000049,
+  "audit_seconds": 68.82260980000137,
+  "checked_queries": 128,
+  "neighbors_checked": 29,
+  "mismatched_rows": 0,
+  "ended_at": "2026-12-01T00:03:58+00:00"
+}

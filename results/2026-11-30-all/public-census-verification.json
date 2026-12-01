@@ -1,0 +1,29 @@
+{
+  "snapshot": "2026-11-30-all",
+  "revision": "8ba9e6ec463433fbf610b7854f56c02f401511a5",
+  "verified_at": "2026-11-30T23:57:56+00:00",
+  "papers": 3502876,
+  "canonical_rows_sha256": "1d5a9217ae5530c921573b641e5da85604e38e4899ae409016d823d87a2c7831",
+  "objects": {
+    "group-identity-evidence.json": {
+      "sha256": "dff5251fc90a3dca893ebb85b5ef779274c35b3099e79113c734714496b8004e",
+      "bytes": 1185
+    },
+    "manifest.json": {
+      "sha256": "de41f4aa7238d0c1184c7af14c6cb12f51b28c128550493cb8177698cbf06900",
+      "bytes": 3250
+    },
+    "numeric/raw-ranks.jsonl.gz": {
+      "sha256": "cdf207722a4d94b3194ca2482d2b67e578f20847eb35848df1d266c5fe3d0983",
+      "bytes": 199733960
+    },
+    "papers.jsonl.gz": {
+      "sha256": "9cf8cfef257fe542d020b656b382ab41147df8e968ffcbd433a812adcb3af1d1",
+      "bytes": 1920782525
+    },
+    "raw-group-discrepancy.json": {
+      "sha256": "2fd9ed047f1c87131911ce2355419aae09c537c01825cd0d8d6bd4acde4b220f",
+      "bytes": 2717
+    }
+  }
+}
