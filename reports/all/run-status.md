@@ -1,12 +1,12 @@
 # Full-catalog status
 
-Recorded 2026-12-01T00:39:13+00:00.
+Recorded 2026-12-01T00:41:19+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **Prepare embedding request files** at 2026-12-01T00:39:01+00:00. It has processed 1,625,000 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The current worker reports **Prepare embedding request files** at 2026-12-01T00:41:07+00:00. It has processed 1,670,000 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
-OpenAI accepted the first 24 embedding batches, covering 19,999,967 tokens. The ledger reserved USD 1.30 for those jobs. [Submission receipt](../../results/2026-11-30-all/initial-batch-queue.json) By 2026-12-01T00:38:36+00:00, 21 batches had completed and OpenAI reported 1,495 successful requests and 0 failed requests. [Provider observation](../../results/2026-11-30-all/initial-provider-observation.json) Median creation-to-completion time among the finished jobs was 96 seconds.
+OpenAI accepted the first 24 embedding batches, covering 19,999,967 tokens. The ledger reserved USD 1.30 for those jobs. [Submission receipt](../../results/2026-11-30-all/initial-batch-queue.json) By 2026-12-01T00:40:56+00:00, 24 batches had completed and OpenAI reported 1,510 successful requests and 0 failed requests. [Provider observation](../../results/2026-11-30-all/initial-provider-observation.json) Median creation-to-completion time among the finished jobs was 103 seconds.
 
 ## Previously published experiments
 
@@ -24,6 +24,8 @@ All editions use the same hosted embedding and naming models. Each population ge
 ## Time and credit estimates
 
 The frozen corpus has 825,922,305 uncached embedding tokens, priced at USD 53.68. This reuses 100,861 distinct cached inputs. [Exact input price](../../results/2026-11-30-all/independent-price-audit.json) Topic names are projected at USD 2.32, giving USD 56.00 against the USD 65 cap. [Funding check](../../results/2026-11-30-all/funding-check.json)
+
+The first parallel group processed 19,999,967 tokens in 326 seconds from first job creation to last completion. Sustaining that rate would put OpenAI processing at about 3.7 hours for all uncached inputs. Request preparation, output downloads, disk writes and vector verification add time. [First group timing](../../results/2026-11-30-all/initial-provider-observation.json)
 
 The dispatcher can submit 4 files concurrently. At a constant capacity of 20,000,000 pending tokens, the input would fill about 42 queues. If each queue cleared in 15 or 60 minutes, embeddings would take about 10.5 or 42 hours respectively. The worker tests larger capacities, within the project’s shared quota. [OpenAI Batch limits](https://developers.openai.com/api/docs/guides/batch#rate-limits)
 

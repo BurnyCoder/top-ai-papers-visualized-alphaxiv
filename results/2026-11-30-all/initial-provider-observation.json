@@ -1,12 +1,12 @@
 {
-  "provider_observed_at": "2026-12-01T00:38:36+00:00",
+  "provider_observed_at": "2026-12-01T00:40:56+00:00",
   "provider_jobs_by_state": {
-    "completed": 21,
-    "in_progress": 3
+    "completed": 24
   },
-  "provider_requests_completed": 1495,
+  "provider_requests_completed": 1510,
   "provider_requests_failed": 0,
   "provider_requests_reported": 1510,
-  "fully_successful_batch_tokens": 17359777,
-  "median_completed_batch_seconds": 96
+  "fully_successful_batch_tokens": 19999967,
+  "successful_wave_seconds": 326,
+  "median_completed_batch_seconds": 103.0
 }
