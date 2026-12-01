@@ -35,6 +35,7 @@ def setup(db):
         CREATE TABLE IF NOT EXISTS label_claim(label INTEGER PRIMARY KEY, job INTEGER);
         CREATE TABLE IF NOT EXISTS label_rejections(label INTEGER PRIMARY KEY,attempts INTEGER);
         CREATE TABLE IF NOT EXISTS queue_capacity(phase TEXT PRIMARY KEY,target INTEGER NOT NULL,ceiling INTEGER);
+        CREATE TABLE IF NOT EXISTS provider_progress(job INTEGER PRIMARY KEY,completed INTEGER,failed INTEGER,total INTEGER);
     """)
     if not db.execute("SELECT 1 FROM spending").fetchone():
         db.execute("INSERT INTO spending VALUES(?)",(CAP_NANO,))

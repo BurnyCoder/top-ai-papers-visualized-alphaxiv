@@ -5,7 +5,7 @@ import hashlib
 import json
 import os
 import time
-from concurrent.futures import ThreadPoolExecutor, wait as wait_futures
+from concurrent.futures import ThreadPoolExecutor, as_completed, wait as wait_futures
 from decimal import Decimal
 
 import httpx
@@ -91,13 +91,21 @@ def fetch_output(client,file_id,dest):
     os.replace(tmp,dest)
 
 
-def ingest(db,folder,job,phase,batch,client):
-    """Account for delivered results in both files, including partial output on an expired job."""
+def download_results(folder, job, batch, client):
+    """Persist each provider file before handing its path to the single receipt writer."""
+    paths = []
     for kind,file_id in (("output",batch.get("output_file_id")),("errors",batch.get("error_file_id"))):
         if file_id is None:
             continue
         dest = batch_dir(folder)/f"{job}-{kind}.jsonl"
         fetch_output(client,file_id,dest)
+        paths.append(dest)
+    return paths
+
+
+def ingest(db, job, phase, batch, paths):
+    """Account for downloaded results in both files, including partial output on an expired job."""
+    for dest in paths:
         with dest.open("rb") as source:
             for line in source:
                 r = json.loads(line)
@@ -138,12 +146,17 @@ def money_report(db,folder):
 
 
 def retrieve_ready(folder,phase,client):
-    """A single results writer settles receipts while the scheduler refills the provider queue."""
-    with open_inputs(folder) as db:
+    """Stream independent completed files in parallel and settle their receipts with one database writer."""
+    with open_inputs(folder) as db, ThreadPoolExecutor(max_workers=WORKERS) as downloads:
         jobs=list(db.execute("SELECT id FROM jobs WHERE phase=? AND state='ready' ORDER BY id LIMIT ?",(phase,WORKERS)))
+        pending = {}
         for job, in jobs:
             batch=read_json(batch_dir(folder)/f"{job}-status.json")
-            ingest(db,folder,job,phase,batch,client)
+            future = downloads.submit(download_results, folder, job, batch, client)
+            pending[future] = (job, batch)
+        for future in as_completed(pending):
+            job, batch = pending[future]
+            ingest(db, job, phase, batch, future.result())
 
 
 def queue_pass(db,folder,phase,progress,client,total):
@@ -153,16 +166,23 @@ def queue_pass(db,folder,phase,progress,client,total):
     active=list(db.execute("SELECT id,remote,input_tokens FROM jobs WHERE phase=? AND state='active' ORDER BY id",(phase,)))
     validated = 0
     for job,tokens,batch in poll_jobs(client,active):
-        if batch.status in TERMINAL:
-            save_json(batch_dir(folder)/f"{job}-status.json",batch.model_dump(mode="json"))
-            state="validation" if batch.status=="failed" else "ready"
-            with db:db.execute("UPDATE jobs SET state=?,updated=? WHERE id=?",(state,now(),job))
-        elif batch.status in ("in_progress","finalizing"):
-            validated += tokens
+        # Store the final request counts with the terminal transition so a restart cannot lose that observation.
+        with db:
+            requests = getattr(batch, "request_counts", None)
+            if requests is not None:
+                db.execute("INSERT OR REPLACE INTO provider_progress VALUES(?,?,?,?)",
+                           (job, requests.completed, requests.failed, requests.total))
+            if batch.status in TERMINAL:
+                save_json(batch_dir(folder)/f"{job}-status.json",batch.model_dump(mode="json"))
+                state="validation" if batch.status=="failed" else "ready"
+                db.execute("UPDATE jobs SET state=?,updated=? WHERE id=?",(state,now(),job))
+            elif batch.status in ("in_progress","finalizing"):
+                validated += tokens
     refusals=[]
     for job, in db.execute("SELECT id FROM jobs WHERE phase=? AND state='validation'",(phase,)).fetchall():
         batch=read_json(batch_dir(folder)/f"{job}-status.json")
-        if ingest(db,folder,job,phase,batch,client)=="queue_full":
+        paths = download_results(folder, job, batch, client)
+        if ingest(db,job,phase,batch,paths)=="queue_full":
             refusals.extend(batch["errors"]["data"])
     limit=queue_capacity(db,phase,validated,refusals)
     pending=[r[0] for r in db.execute("""SELECT id FROM jobs WHERE phase=? AND state IN
@@ -182,9 +202,12 @@ def queue_pass(db,folder,phase,progress,client,total):
     active_count,active_tokens=db.execute("""SELECT COUNT(*),COALESCE(SUM(input_tokens),0) FROM jobs
                                              WHERE phase=? AND state='active'""",(phase,)).fetchone()
     ready=db.execute("SELECT COUNT(*) FROM jobs WHERE phase=? AND state='ready'",(phase,)).fetchone()[0]
+    completed, failed, reported = db.execute("""SELECT COALESCE(SUM(p.completed),0), COALESCE(SUM(p.failed),0),
+        COALESCE(SUM(p.total),0) FROM provider_progress p JOIN jobs j ON j.id=p.job WHERE j.phase=?""", (phase,)).fetchone()
     progress("OpenAI Batch "+phase,total-remain,total,confirmed_usd=events["confirmed_usd"],
              held_usd=events["held_usd"],api_limit_usd=CAP_USD,active_batches=active_count,
-             queued_input_tokens=active_tokens,queue_target_tokens=limit,result_files_waiting=ready)
+             queued_input_tokens=active_tokens,queue_target_tokens=limit,result_files_waiting=ready,
+             provider_requests_completed=completed,provider_requests_failed=failed,provider_requests_reported=reported)
     if not remain and not (queued or ready):return 0,ready
     return (1 if len(wave)==WORKERS and limit-queued>=MAX_PIECE else 30),ready
 
