@@ -20,6 +20,8 @@ The scheduler uploads and submits four independent Batch jobs concurrently. It s
 
 The dashboard reports active jobs, this study’s queued input tokens, its current queue target, and files awaiting retrieval. The provider counters show completed, failed and total requests from physical jobs that have reported counts. One embedding request can carry several papers. The main progress bar measures embedding pieces saved locally, and the credit ledger distinguishes confirmed usage from reservations. [Live dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
+For a large snapshot, `uv run python scripts/verify_embedding_price.py <snapshot>` prices the entire frozen corpus on four local threads while request preparation continues. Once its exact price and funding check are published, a run with a partially prepared input index may use `uv run python scripts/run_full_study.py <snapshot> --publish --start-priced-queue`. The first OpenAI batches then run while the rest of the local request files are prepared. The completed index checks the independent receipt before submitting further jobs. All submissions use the same persistent claims and USD 65 credit ledger. [Run matrix](../reports/all/planned-runs.md)
+
 Install `uv sync --extra cuda` on a supported NVIDIA workstation to accelerate exhaustive cosine comparisons. Use the same refresh command with `--through main`, `--through label` or `--through evaluate` for the two independent projections, evidence-grounded names and the ten-seed statistical analysis. The exact graph checkpoints completed blocks on disk. [Numerical protocol](../reports/all/numerical-protocol.md)
 
 ## Full run and offline rebuild

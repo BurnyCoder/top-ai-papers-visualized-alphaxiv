@@ -159,7 +159,7 @@ def retrieve_ready(folder,phase,client):
             ingest(db, job, phase, batch, future.result())
 
 
-def queue_pass(db,folder,phase,progress,client,total):
+def queue_pass(db,folder,phase,progress,client,total,*,max_queue_tokens=None):
     """Poll, submit independent jobs concurrently, and leave terminal files durably queued for retrieval."""
     prepare=prepare_embedding_job if phase=="embeddings" else prepare_label_job
     table,field=("pieces","vec") if phase=="embeddings" else ("label_tasks","result")
@@ -185,6 +185,8 @@ def queue_pass(db,folder,phase,progress,client,total):
         if ingest(db,job,phase,batch,paths)=="queue_full":
             refusals.extend(batch["errors"]["data"])
     limit=queue_capacity(db,phase,validated,refusals)
+    if max_queue_tokens is not None:
+        limit = min(limit, max_queue_tokens)
     pending=[r[0] for r in db.execute("""SELECT id FROM jobs WHERE phase=? AND state IN
              ('prepared','held','submitting') ORDER BY id LIMIT ?""",(phase,WORKERS))]
     submit_wave(folder,pending,client)
