@@ -43,6 +43,9 @@ def test_priced_prefix_jobs_survive_completion_of_the_disk_index(tmp_path, monke
     with open_inputs(tmp_path) as db:
         remaining = prepare_embedding_job(db, tmp_path)
         assert db.execute("SELECT COUNT(*) FROM piece_claim WHERE job=?", (remaining,)).fetchone() == (2,)
+    save_json(tmp_path/"independent-price-audit.json", dict(audit,embedding_pieces=1))
+    with pytest.raises(ValueError,match="prepared embedding prefix"):
+        start_priced_queue(tmp_path, quiet, client=client)
     save_json(tmp_path/"independent-price-audit.json", dict(audit,embedding_usd="0"))
     with pytest.raises(ValueError,match="price audit"):
         start_priced_queue(tmp_path, quiet, client=client)

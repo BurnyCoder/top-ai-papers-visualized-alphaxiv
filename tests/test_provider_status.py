@@ -16,3 +16,9 @@ def test_only_fully_successful_jobs_count_all_submitted_tokens():
     assert result["provider_requests_completed"] == 7 and result["provider_requests_reported"] == 11
     assert result["provider_requests_failed"] == 1 and result["fully_successful_batch_tokens"] == 200
     assert result["median_completed_batch_seconds"] == 50
+    assert result["successful_wave_seconds"] is None
+    # Jobs can overlap. End-to-end provider time is last completion minus first creation.
+    last = batch("completed", 3, 0, 3, 180)
+    last.created_at = 110
+    wave = summarize([observed[0], (2, 500, last)])
+    assert wave["successful_wave_seconds"] == 80

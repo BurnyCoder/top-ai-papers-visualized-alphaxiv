@@ -19,6 +19,7 @@ def summarize(observations):
     states = Counter(batch.status for _, _, batch in observations)
     completed = failed = total = successful_tokens = 0
     durations = []
+    successful_windows = []
     for _, tokens, batch in observations:
         counts = batch.request_counts
         if counts is not None:
@@ -27,11 +28,16 @@ def summarize(observations):
             total += counts.total
             if batch.status == "completed" and counts.completed == counts.total and not counts.failed:
                 successful_tokens += tokens
+                if batch.created_at is not None and batch.completed_at is not None:
+                    successful_windows.append((batch.created_at, batch.completed_at))
         if batch.completed_at is not None and batch.created_at is not None:
             durations.append(batch.completed_at - batch.created_at)
+    wave_seconds = None
+    if successful_windows and len(successful_windows) == len(observations):
+        wave_seconds = max(end for _, end in successful_windows) - min(start for start, _ in successful_windows)
     return dict(provider_observed_at=now(), provider_jobs_by_state=dict(sorted(states.items())),
                 provider_requests_completed=completed, provider_requests_failed=failed, provider_requests_reported=total,
-                fully_successful_batch_tokens=successful_tokens,
+                fully_successful_batch_tokens=successful_tokens, successful_wave_seconds=wave_seconds,
                 median_completed_batch_seconds=median(durations) if durations else None)
 
 
