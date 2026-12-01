@@ -7,7 +7,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from atlas.io import HUB, PACKAGE, ROOT, read_json
+from atlas.io import HUB, PACKAGE, ROOT, RESULTS, read_json
 
 
 FIELDS = {"stage","snapshot","done","total","updated_at","raw_rows","elapsed_seconds",
@@ -37,6 +37,18 @@ def mirror(snapshot,interval):
             raise RuntimeError("Another snapshot owns the local dashboard")
         safe = {k:v for k,v in state.items() if k in FIELDS}
         safe.setdefault("api_limit_usd",65)
+        if state["stage"]=="Price frozen embedding inputs":
+            folder=RESULTS/snapshot
+            price=folder/"independent-price-audit.json"
+            if price.is_file():
+                safe["stage"]="Prepare embedding request files"
+                safe["exact_embedding_usd"]=float(read_json(price)["embedding_usd"])
+            initial=folder/"initial-batch-queue.json"
+            if initial.is_file():
+                from atlas.provider_status import observe_initial
+                first=read_json(initial)
+                safe.update(initial_submitted_batches=first["accepted_jobs"],initial_submitted_tokens=first["submitted_input_tokens"],
+                            initial_reserved_usd=first["held_usd"],**observe_initial(folder))
         if safe!=previous:
             with tempfile.TemporaryDirectory() as tmp:
                 local = Path(tmp)/"progress.json"
