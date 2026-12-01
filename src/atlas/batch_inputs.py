@@ -116,6 +116,13 @@ def prepare_inputs(folder, progress, *, cache_path=None, snapshots=None):
                       remaining_after_embeddings_usd=format(Decimal(CAP_USD)-amount,"f"),
                       pricing="https://developers.openai.com/api/docs/models/text-embedding-3-large",
                       batch="https://developers.openai.com/api/docs/guides/batch")
+        audit_path = folder / "independent-price-audit.json"
+        if audit_path.is_file():
+            audit = read_json(audit_path)
+            fields = ("content_sha256","model","paper_groups","distinct_inputs","cached_inputs",
+                      "uncached_inputs","embedding_pieces","uncached_tokens","embedding_usd")
+            if any(result[key] != audit.get(key) for key in fields):
+                raise ValueError("The durable embedding input price differs from the independent full-corpus audit")
         save_json(folder / "cost-preflight.json", result)
         progress("Price frozen embedding inputs", count, count, embedding_usd=float(amount), api_limit_usd=CAP_USD)
         return result

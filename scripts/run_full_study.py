@@ -162,6 +162,8 @@ def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("snapshot")
     cli.add_argument("--publish",action="store_true",required=True,help="Publish this run's measured checkpoints")
+    cli.add_argument("--start-priced-queue",action="store_true",
+                     help="Start embedding a prepared prefix after publishing the independent full-corpus price")
     args=cli.parse_args()
     if Path(args.snapshot).name!=args.snapshot or args.snapshot in (".",".."):cli.error("Invalid snapshot ID")
     folder=RESULTS/args.snapshot
@@ -184,7 +186,10 @@ def main():
                     atlas=[sys.executable,"-m","atlas.cli"]
                     if phase=="release":command([*atlas,"build","--snapshot",folder.name])
                     else:command([*atlas,"refresh","--all-papers","--snapshot",folder.name,"--through",THROUGH[phase]])
-                    if phase=="census":command([*atlas,"preflight","--snapshot",folder.name])
+                    if phase=="census":
+                        if args.start_priced_queue:
+                            command([sys.executable,"scripts/start_priced_embedding_queue.py",folder.name])
+                        command([*atlas,"preflight","--snapshot",folder.name])
                     hub=publish_hub(folder,phase)
                     report=checkpoint(folder,phase,hub)
                     save_json(uploaded,dict(revision=hub,report=report.relative_to(ROOT).as_posix()))

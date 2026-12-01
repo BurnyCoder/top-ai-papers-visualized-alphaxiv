@@ -90,3 +90,24 @@ def test_price_resume_uses_the_committed_prefix_and_preserves_every_group(tmp_pa
     enc = tiktoken.get_encoding("cl100k_base")
     assert result["uncached_tokens"] == sum(len(enc.encode_ordinary(paper_text(p))) for p in papers[:23])
     assert result["paper_groups"] == len(papers) and result["distinct_inputs"] == 23
+
+
+def test_parallel_token_audit_matches_all_durable_counts(tmp_path):
+    from runpy import run_path
+    verify = run_path("scripts/verify_embedding_price.py")["audit"]
+    papers = [dict(id=str(n), title=f"Paper {n % 1031}", abstract="") for n in range(1200)]
+    papers[-1]["abstract"] = " tokens" * 8193
+    snapshot(tmp_path, papers)
+    cache = tmp_path / "cache.sqlite3"
+    text = paper_text(papers[7])
+    with sqlite3.connect(cache) as db:
+        db.execute("CREATE TABLE embeddings(key TEXT PRIMARY KEY,vec BLOB,tokens INTEGER)")
+        db.execute("INSERT INTO embeddings VALUES(?,?,?)",
+                   (digest(EMBEDDER+"\0"+text), np.full(DIM, 1/DIM**0.5, dtype="<f4").tobytes(),
+                    len(tiktoken.get_encoding("cl100k_base").encode_ordinary(text))))
+    independent = verify(tmp_path, cache=cache, snapshots=tmp_path)
+    assert not (tmp_path / "work" / "batch.sqlite3").exists()
+    production = prepare_inputs(tmp_path, lambda *args,**kwargs:None, cache_path=cache, snapshots=tmp_path)
+    for field in ("paper_groups","distinct_inputs","cached_inputs","uncached_inputs","embedding_pieces",
+                  "uncached_tokens","embedding_usd","content_sha256","model"):
+        assert independent[field] == production[field]

@@ -1,10 +1,10 @@
 # Full-catalog status
 
-Recorded 2026-12-01T00:04:27+00:00.
+Recorded 2026-12-01T00:19:22+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **Price frozen embedding inputs** at 2026-12-01T00:04:13+00:00. It has processed 870,000 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The current worker reports **Price frozen embedding inputs** at 2026-12-01T00:18:30+00:00. It has processed 1,345,000 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
 ## Previously published experiments
 
@@ -21,9 +21,9 @@ All editions use the same hosted embedding and naming models. Each population ge
 
 ## Time and credit estimates
 
-The planning sample estimates 805,009,919 new embedding tokens, USD 52.33 for embeddings and USD 2.32 for topic names. [Sampling assumptions](../../results/2026-11-30-all/planning-cost.json)
+The frozen corpus has 825,922,305 uncached embedding tokens, priced at USD 53.68. This reuses 100,861 distinct cached inputs. [Exact input price](../../results/2026-11-30-all/independent-price-audit.json) Topic names are projected at USD 2.32, giving USD 56.00 against the USD 65 cap. [Funding check](../../results/2026-11-30-all/funding-check.json)
 
-The dispatcher can submit 4 files concurrently. At a constant capacity of 20,000,000 pending tokens, the input would fill about 41 queues. If each queue cleared in 15 or 60 minutes, embeddings would take about 10.25 or 41 hours respectively. The worker tests larger capacities, within the project’s shared quota. [OpenAI Batch limits](https://developers.openai.com/api/docs/guides/batch#rate-limits)
+The dispatcher can submit 4 files concurrently. At a constant capacity of 20,000,000 pending tokens, the input would fill about 42 queues. If each queue cleared in 15 or 60 minutes, embeddings would take about 10.5 or 42 hours respectively. The worker tests larger capacities, within the project’s shared quota. [OpenAI Batch limits](https://developers.openai.com/api/docs/guides/batch#rate-limits)
 
 On NVIDIA GeForce RTX 5070 Laptop GPU, the measured median tile throughput implies 8.5 hours of score comparisons and selection. The fastest and slowest steady tiles imply 6.7–25.9 hours. At the observed query-block size, 370 logical matrix scans read 15.9 TB. If every byte came from storage at a sustained 100 MB/s, reads alone would take 44.2 hours. The OS cache, workstation load and tile size affect actual timings. The full projections and release will have their own timings. [All tile measurements](../../results/2026-11-30-all/graph-throughput-pilot.json)
 
