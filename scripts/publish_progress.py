@@ -7,6 +7,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from filelock import FileLock, Timeout
+
 from atlas.io import HUB, PACKAGE, ROOT, RESULTS, read_json
 
 
@@ -15,7 +17,7 @@ FIELDS = {"stage","snapshot","done","total","updated_at","raw_rows","elapsed_sec
           "held_usd","model_spend_usd","seed","recall_at_10","device","unassigned","pca_recall","shuffled_recall",
           "active_batches","queued_input_tokens","queue_target_tokens","result_files_waiting",
           "provider_requests_completed","provider_requests_failed","provider_requests_reported",
-          "public_vector_rows","public_vector_bytes"}
+          "public_vector_rows","public_vector_bytes","query_block","catalog_block"}
 
 
 def page():
@@ -50,6 +52,7 @@ def mirror(snapshot,interval):
                 first=read_json(initial)
                 safe.update(initial_submitted_batches=first["accepted_jobs"],initial_submitted_tokens=first["submitted_input_tokens"],
                             initial_reserved_usd=first["held_usd"],**observe_initial(folder))
+        first_poll = previous is None
         if safe!=previous:
             with tempfile.TemporaryDirectory() as tmp:
                 local = Path(tmp)/"progress.json"
@@ -58,7 +61,8 @@ def mirror(snapshot,interval):
                         "studies/all/progress.json","--type","dataset","--commit-message",
                         "Update the full-catalog run dashboard"],check=False)
             if not result.returncode:previous = safe
-        if state["stage"] in ("Full edition published","Stopped") and safe==previous:return
+        # A previous interruption may have left a terminal status while this invocation is starting.
+        if safe==previous and (state["stage"]=="Full edition published" or (state["stage"]=="Stopped" and not first_poll)):return
         time.sleep(interval)
 
 
@@ -69,4 +73,11 @@ if __name__=="__main__":
     parser.add_argument("--shell-only",action="store_true")
     args=parser.parse_args()
     page()
-    if not args.shell_only:mirror(args.snapshot,max(60,args.interval))
+    if not args.shell_only:
+        # A manual launch and a Windows sign-in can both request the same public mirror.
+        lock = RESULTS / args.snapshot / "work" / "progress-mirror.lock"
+        try:
+            with FileLock(lock, timeout=0):
+                mirror(args.snapshot,max(60,args.interval))
+        except Timeout:
+            pass

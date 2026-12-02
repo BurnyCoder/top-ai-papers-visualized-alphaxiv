@@ -6,6 +6,14 @@ Install the project dependencies with `uv sync`. Put `ALPHAXIV_API_KEY` in the i
 uv run atlas refresh --all-papers --through collect --snapshot 2026-11-30-all
 ```
 
+### Recover the published study on Windows
+
+From the checkout, `uv run python scripts/resume_windows.py 2026-11-30-all` resumes the study and its public dashboard. The driver reads the publication receipts and continues at the first unfinished phase. During neighbor search it checks the saved embedding checksum and resumes at the last flushed query row. The launcher's dated logs are under `logs/`.
+
+To register one recovery for the next Windows sign-in, run the same command with `--next-sign-in`. Sign in with the same account and have the snapshot's work volume available. Windows consumes the entry on that sign-in. A completed study exits immediately. [Windows RunOnce](https://learn.microsoft.com/windows/win32/setupapi/run-and-runonce-registry-keys)
+
+To update the runtime estimate from observed full-catalog work, run `uv run python scripts/full_status.py <snapshot-id> --record-graph-log <worker-log>` once at least two query checkpoints appear in that log. The report keeps intervals from different invocations separate so time spent with the machine off does not enter the estimate.
+
 The collector uses the public Recent feed and includes every like count. It authenticates metadata requests, commits each page to SQLite, and counts both passes independently. Set an optional `--estimate-rows N` to speed the initial search for the final occupied page. The collector verifies the boundary against the service. It requires two distinct group sets to agree and records duplicated versions, external posts, repeated identical ranks and chronological inversions. Unresolved runs write a coverage report and the two difference lists under the snapshot. Accepted runs write the sorted, compressed census and its SHA-256.
 
 If alphaXiv merges a group during traversal, the collector can verify that each exact disputed source version resolves to the same surviving group already present in both passes. Raw group counts, stored rank witnesses and the public API identity records accompany the reconciled result. An unresolved identity keeps the census open. [Group identity amendment](../reports/all/group-identity-amendment.md)

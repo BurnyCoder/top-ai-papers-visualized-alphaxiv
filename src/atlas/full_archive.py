@@ -17,7 +17,8 @@ from .io import census_path, file_hash, read_json, save_json
 METADATA=("manifest.json","papers.jsonl.gz","cost-preflight.json","funding-check.json","embedding-info.json",
           "labels.json","evaluation.json","batch-spend.json","neighbor-audit.json","display-seed.json","release-audit.json")
 EVIDENCE_FILES=("raw-group-discrepancy.json","group-identity-evidence.json","independent-price-audit.json",
-                "initial-batch-queue.json","initial-provider-observation.json","embedding-processing.json")
+                "initial-batch-queue.json","initial-provider-observation.json","embedding-processing.json",
+                "graph-timings.json")
 
 
 def metadata_path(folder,name):
