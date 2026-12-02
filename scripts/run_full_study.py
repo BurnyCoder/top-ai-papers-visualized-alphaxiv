@@ -10,10 +10,11 @@ import tempfile
 import httpx
 from filelock import FileLock
 
-from atlas.full_archive import IDENTITY_FILES, METADATA
-from atlas.hub_embeddings import API,REPO,verify_shards
+from atlas.full_archive import EVIDENCE_FILES, METADATA
+from atlas.hub_embeddings import API,REPO
 from atlas.io import CACHE,HUB,PAGES,RESULTS,ROOT,Progress,now,read_json,save_json
 from embedding_downloads import DOWNLOADS,write_downloads
+from embedding_transfer import upload_embeddings
 from stage_full_hub import stage
 from verify_full_hub import verify
 
@@ -53,8 +54,8 @@ def root_card(folder,target):
     (target/"README.md").write_text(header+"---"+front+"---"+body,encoding="utf-8",newline="\n")
 
 
-def publish_hub(folder,phase):
-    target=stage(folder,phase)
+def publish_hub(folder,phase,resume_staged=None):
+    target=(folder/"work"/"hub"/"snapshots"/folder.name if resume_staged is not None else stage(folder,phase))
     if phase=="release":
         root=target.parent.parent
         root_card(folder,root)
@@ -67,22 +68,24 @@ def publish_hub(folder,phase):
             command(["hf","repos","tag","create",REPO,tag,"--type","dataset","--revision",revision])
         if get_revision(tag)!=revision:raise ValueError("Published version tag points to a different commit")
         save_json(folder/"public-hub-verification.json",{**evidence,"tag":tag,"verified_at":now()})
+    elif phase=="embeddings":
+        revision,checked=upload_embeddings(folder,target,resume_staged or 0)
+        receipt=folder/"public-embedding-verification.json"
+        save_json(receipt,dict(verified_at=now(),**checked))
+        command(["hf","upload",REPO,str(receipt),f"studies/all/verifications/{folder.name}-embeddings.json",
+                 "--type","dataset","--commit-message","Verify every published vector shard and its paper rows"])
+        command(["hf","upload",REPO,str(write_downloads()),"EMBEDDINGS.md","--type","dataset",
+                 "--commit-message","Add the verified full-catalog embeddings to the download index"])
     else:
-        command(["hf","upload",REPO,str(target),f"snapshots/{folder.name}","--type","dataset",
-                 "--commit-message",f"Publish full-feed {phase} checkpoint"])
+        upload=["hf","upload",REPO,str(target),f"snapshots/{folder.name}","--type","dataset",
+                "--commit-message",f"Publish full-feed {phase} checkpoint"]
+        if (folder/"public-embedding-verification.json").is_file():
+            upload.extend(["--exclude","embeddings/*"])
+        command(upload)
         revision=get_revision("main")
         remote=httpx.get(f"{HUB}/resolve/{revision}/snapshots/{folder.name}/manifest.json",follow_redirects=True,timeout=90)
         remote.raise_for_status()
         if remote.json()!=read_json(folder/"manifest.json"):raise ValueError("Published census manifest differs")
-        if phase=="embeddings":
-            with httpx.Client(follow_redirects=True,timeout=120) as client:
-                checked=verify_shards(client,target,folder.name,revision)
-            receipt=folder/"public-embedding-verification.json"
-            save_json(receipt,dict(verified_at=now(),**checked))
-            command(["hf","upload",REPO,str(receipt),f"studies/all/verifications/{folder.name}-embeddings.json",
-                     "--type","dataset","--commit-message","Verify every published vector shard and its paper rows"])
-            command(["hf","upload",REPO,str(write_downloads()),"EMBEDDINGS.md","--type","dataset",
-                     "--commit-message","Add the verified full-catalog embeddings to the download index"])
     return revision
 
 
@@ -117,7 +120,7 @@ def checkpoint(folder,phase,revision):
 
 def publish_git(folder,phase,report):
     """An isolated temporary Git index publishes only measured files, preserving the working branch and staging area."""
-    paths=[report,*[folder/n for n in (*METADATA,*IDENTITY_FILES,"public-embedding-verification.json","public-hub-verification.json","public-browser-verification.json")
+    paths=[report,*[folder/n for n in (*METADATA,*EVIDENCE_FILES,"public-embedding-verification.json","public-hub-verification.json","public-browser-verification.json")
            if n!="papers.jsonl.gz" and (folder/n).exists() and (folder/n).stat().st_size<40_000_000]]
     if phase=="embeddings":paths.append(DOWNLOADS)
     if phase=="release":
@@ -164,6 +167,8 @@ def main():
     cli.add_argument("--publish",action="store_true",required=True,help="Publish this run's measured checkpoints")
     cli.add_argument("--start-priced-queue",action="store_true",
                      help="Start embedding a prepared prefix after publishing the independent full-corpus price")
+    cli.add_argument("--resume-staged-embeddings",nargs="?",const=0,type=int,metavar="WINDOWS_UPLOAD_PID",
+                     help="Resume a prepared vector publication, optionally following a running Windows upload")
     args=cli.parse_args()
     if Path(args.snapshot).name!=args.snapshot or args.snapshot in (".",".."):cli.error("Invalid snapshot ID")
     folder=RESULTS/args.snapshot
@@ -184,13 +189,14 @@ def main():
                     hub,report=details["revision"],ROOT/details["report"]
                 else:
                     atlas=[sys.executable,"-m","atlas.cli"]
+                    staged=args.resume_staged_embeddings if phase=="embeddings" else None
                     if phase=="release":command([*atlas,"build","--snapshot",folder.name])
-                    else:command([*atlas,"refresh","--all-papers","--snapshot",folder.name,"--through",THROUGH[phase]])
+                    elif staged is None:command([*atlas,"refresh","--all-papers","--snapshot",folder.name,"--through",THROUGH[phase]])
                     if phase=="census":
                         if args.start_priced_queue:
                             command([sys.executable,"scripts/start_priced_embedding_queue.py",folder.name])
                         command([*atlas,"preflight","--snapshot",folder.name])
-                    hub=publish_hub(folder,phase)
+                    hub=publish_hub(folder,phase,staged)
                     report=checkpoint(folder,phase,hub)
                     save_json(uploaded,dict(revision=hub,report=report.relative_to(ROOT).as_posix()))
                 commit=publish_git(folder,phase,report)

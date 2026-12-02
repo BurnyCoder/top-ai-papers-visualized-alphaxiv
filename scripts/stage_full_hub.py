@@ -2,7 +2,7 @@
 import argparse
 
 from atlas.batch_run import artifacts
-from atlas.full_archive import IDENTITY_FILES, METADATA, metadata_path, numerical_files, place, public_traces, split_vectors, stage_release
+from atlas.full_archive import EVIDENCE_FILES, METADATA, metadata_path, numerical_files, place, public_traces, split_vectors, stage_release
 from atlas.io import GITHUB,PAGES,RESULTS,ROOT,read_json
 
 
@@ -21,7 +21,7 @@ def stage(folder,stage):
               "contains the original model-precision matrix in contiguous row ranges. Consult each linked paper for its license.\n")
         (target/"README.md").write_text(card,encoding="utf-8",newline="\n")
         return stage_release(folder,target,report)
-    for name in (*METADATA,*IDENTITY_FILES):
+    for name in (*METADATA,*EVIDENCE_FILES):
         source=metadata_path(folder,name)
         if source.is_file():place(source,target/name)
     for name in numerical_files():

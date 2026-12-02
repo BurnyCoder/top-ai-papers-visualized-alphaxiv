@@ -14,7 +14,8 @@ FIELDS = {"stage","snapshot","done","total","updated_at","raw_rows","elapsed_sec
           "estimated_stage_seconds_left","papers","clusters","api_limit_usd","confirmed_usd",
           "held_usd","model_spend_usd","seed","recall_at_10","device","unassigned","pca_recall","shuffled_recall",
           "active_batches","queued_input_tokens","queue_target_tokens","result_files_waiting",
-          "provider_requests_completed","provider_requests_failed","provider_requests_reported"}
+          "provider_requests_completed","provider_requests_failed","provider_requests_reported",
+          "public_vector_rows","public_vector_bytes"}
 
 
 def page():
