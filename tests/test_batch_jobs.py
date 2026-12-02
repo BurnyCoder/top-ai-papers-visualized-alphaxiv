@@ -15,7 +15,7 @@ from test_full_batch import snapshot
 
 def fresh(folder):
     snapshot(folder, [dict(id=str(i), title=f"Paper {i}", abstract="An abstract") for i in range(5)])
-    prepare_inputs(folder, lambda *a,**k:None, cache_path=folder/"missing.sqlite")
+    prepare_inputs(folder, lambda *a,**k:None, cache_path=folder/"missing.sqlite", snapshots=folder)
 
 
 def test_result_commit_while_packing_a_token_limited_job(tmp_path, monkeypatch):

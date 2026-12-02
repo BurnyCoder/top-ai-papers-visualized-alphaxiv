@@ -28,12 +28,12 @@ def test_exact_price_deduplicates_and_checks_real_cache(tmp_path):
         cache.execute("CREATE TABLE embeddings(key TEXT PRIMARY KEY,vec BLOB,tokens INTEGER)")
         cache.execute("INSERT INTO embeddings VALUES(?,?,?)", (digest(EMBEDDER+"\0cached"),
                       np.full(DIM, 1 / DIM**.5, dtype="<f4").tobytes(), len(encoding.encode_ordinary("cached"))))
-    cost = prepare_inputs(tmp_path, lambda *a,**k:None, cache_path=path)
+    cost = prepare_inputs(tmp_path, lambda *a,**k:None, cache_path=path, snapshots=tmp_path)
     tokens = sum(len(encoding.encode_ordinary(paper_text(p))) for p in [papers[1], papers[3]])
     assert cost["paper_groups"] == 4 and cost["distinct_inputs"] == 3 and cost["cached_inputs"] == 1
     assert cost["uncached_tokens"] == tokens
     assert Decimal(cost["embedding_usd"]) == Decimal(tokens)*Decimal(".065")/1_000_000
-    assert prepare_inputs(tmp_path, lambda *a,**k:None, cache_path=path) == cost
+    assert prepare_inputs(tmp_path, lambda *a,**k:None, cache_path=path, snapshots=tmp_path) == cost
     with open_inputs(tmp_path) as db:
         assert db.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 4
         assert db.execute("SELECT COUNT(*) FROM pieces").fetchone()[0] == 2
@@ -42,7 +42,7 @@ def test_exact_price_deduplicates_and_checks_real_cache(tmp_path):
 def test_large_input_split_and_corrupt_snapshot_is_rejected(tmp_path):
     title = "Long paper"
     snapshot(tmp_path, [dict(id="a", title=title, abstract=" word"*8500)])
-    cost = prepare_inputs(tmp_path, lambda *a,**k:None, cache_path=tmp_path/"empty")
+    cost = prepare_inputs(tmp_path, lambda *a,**k:None, cache_path=tmp_path/"empty", snapshots=tmp_path)
     assert cost["embedding_pieces"] == 2
     with open_inputs(tmp_path) as db:
         assert db.execute("SELECT MAX(n) FROM pieces").fetchone()[0] == 8000
@@ -51,7 +51,7 @@ def test_large_input_split_and_corrupt_snapshot_is_rejected(tmp_path):
     manifest["content_sha256"] = "wrong"
     save_json(doc, manifest)
     with pytest.raises(ValueError, match="census|different"):
-        prepare_inputs(tmp_path, lambda *a,**k:None, cache_path=tmp_path/"empty")
+        prepare_inputs(tmp_path, lambda *a,**k:None, cache_path=tmp_path/"empty", snapshots=tmp_path)
 
 
 def test_refresh_reuses_completed_full_edition_by_input_hash(tmp_path):
@@ -82,11 +82,11 @@ def test_price_resume_uses_the_committed_prefix_and_preserves_every_group(tmp_pa
         if done == 5000:
             raise InterruptedError("Interrupted after a durable block")
     with pytest.raises(InterruptedError):
-        prepare_inputs(tmp_path, stop_after_commit, cache_path=tmp_path / "empty")
+        prepare_inputs(tmp_path, stop_after_commit, cache_path=tmp_path / "empty", snapshots=tmp_path)
     with open_inputs(tmp_path) as db:
         assert db.execute("SELECT COUNT(*) FROM documents").fetchone() == (5000,)
         assert db.execute("PRAGMA synchronous").fetchone()[0] >= 2
-    result = prepare_inputs(tmp_path, lambda *args, **kwargs: None, cache_path=tmp_path / "empty")
+    result = prepare_inputs(tmp_path, lambda *args, **kwargs: None, cache_path=tmp_path / "empty", snapshots=tmp_path)
     enc = tiktoken.get_encoding("cl100k_base")
     assert result["uncached_tokens"] == sum(len(enc.encode_ordinary(paper_text(p))) for p in papers[:23])
     assert result["paper_groups"] == len(papers) and result["distinct_inputs"] == 23
