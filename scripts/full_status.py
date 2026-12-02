@@ -1,10 +1,28 @@
 """Reproduce the dated progress comparison from the census, earlier evaluations and workstation timings."""
 import argparse
+from contextlib import closing
 from math import ceil
+import sqlite3
 from statistics import mean
 
 from atlas.batch_dispatch import INITIAL_EMBEDDING_QUEUE, WORKERS
-from atlas.io import HUB, PAGES, RESULTS, ROOT, now, read_json
+from atlas.io import HUB, PAGES, RESULTS, ROOT, now, read_json, save_json
+
+
+def record_processing(folder):
+    """Freeze aggregate provider counts from the durable ledger after the complete matrix is available."""
+    meta = read_json(folder / "embedding-info.json")
+    uri = (folder / "work" / "batch.sqlite3").resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        counts = db.execute("""SELECT COUNT(*), SUM(p.completed), SUM(p.failed), SUM(p.total)
+            FROM provider_progress p JOIN jobs j ON j.id=p.job WHERE j.phase='embeddings'""").fetchone()
+        last, total_jobs = db.execute("SELECT MAX(updated),COUNT(remote) FROM jobs WHERE phase='embeddings'").fetchone()
+        pending = db.execute("SELECT 1 FROM pieces WHERE vec IS NULL LIMIT 1").fetchone()
+    if pending or counts[0] != total_jobs:
+        raise ValueError("The ledger still has unfinished embeddings or unobserved batches")
+    save_json(folder / "embedding-processing.json", dict(snapshot=folder.name,ledger_updated_at=last,
+              rows=meta["rows"],dimensions=meta["dimensions"],provider_batches=counts[0],
+              successful_requests=counts[1],failed_requests=counts[2],reported_requests=counts[3]))
 
 
 def earlier_editions():
@@ -40,7 +58,30 @@ def make_report(folder):
     if progress.get("snapshot") == folder.name and progress.get("total"):
         lines[-1] += f" It has processed {progress['done']:,} of {progress['total']:,} units in that stage."
     lines[-1] += f" [Live progress]({PAGES}all/progress.html)"
+    meta = folder / "embedding-info.json"
+    if meta.is_file():
+        vectors = read_json(meta)
+        settled = read_json(folder / "batch-spend.json")
+        lines.extend(["", f"The local {vectors['model']} matrix contains {vectors['rows']:,} papers with "
+                      f"{vectors['dimensions']:,} values per row. Embedding receipts total "
+                      f"USD {settled['by_phase']['embeddings']:.2f}. "
+                      f"[Matrix receipt]({files}/{meta.name}) · [Spend]({files}/batch-spend.json)"])
+        processing = folder / "embedding-processing.json"
+        if processing.is_file():
+            end = read_json(processing)
+            lines[-1] += (f" Across {end['provider_batches']:,} batches, OpenAI reported "
+                          f"{end['successful_requests']:,} successful requests and {end['failed_requests']:,} failed. "
+                          f"[Final provider counts]({files}/{processing.name})")
     receipt = folder / "initial-batch-queue.json"
+    upload_sample = folder / "embedding-transfer-sample.json"
+    if upload_sample.is_file():
+        sample = read_json(upload_sample)
+        rate = sample["size_bytes"] / sample["elapsed_seconds"]
+        remaining = (sample["total_shard_bytes"] - sample["size_bytes"]) / rate / 3600
+        lines.extend(["", f"The first public shard measured {sample['size_bytes'] / 1e6:.1f} MB and took "
+                      f"{sample['elapsed_seconds']:.1f} seconds to upload. At that end-to-end rate the remaining "
+                      f"vector files would take {remaining:.1f} hours from the time of this sample. Parallel "
+                      f"uploads and available bandwidth can change that estimate. [Timed transfer]({files}/{upload_sample.name})"])
     measured = folder / "initial-provider-observation.json"
     launch = read_json(receipt) if receipt.is_file() else {}
     observed = read_json(measured) if measured.is_file() else {}
@@ -146,6 +187,9 @@ def make_report(folder):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("snapshot")
+    cli.add_argument("--record-completed-embeddings", action="store_true")
     options = cli.parse_args()
+    if options.record_completed_embeddings:
+        record_processing(RESULTS / options.snapshot)
     destination = ROOT / "reports" / "all" / "run-status.md"
     destination.write_text(make_report(RESULTS / options.snapshot), encoding="utf-8", newline="\n")
