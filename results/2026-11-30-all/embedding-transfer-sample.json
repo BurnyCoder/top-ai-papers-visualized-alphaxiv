@@ -1,0 +1,12 @@
+{
+  "started_at": "2026-12-02T05:20:46+00:00",
+  "verified_at": "2026-12-02T05:24:23+00:00",
+  "revision": "dbbc46a8c3a27350691a630abcc9f999303369b0",
+  "shard": "part-0053.npy",
+  "size_bytes": 362102912,
+  "elapsed_seconds": 216.76,
+  "start": 3473408,
+  "end": 3502876,
+  "sha256": "5c4a13cc3e66c733fffaaf8725c48012ebe2c05b8077a6fa214f30d9efb0edb4",
+  "total_shard_bytes": 43043347200
+}

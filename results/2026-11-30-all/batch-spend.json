@@ -1,11 +1,11 @@
 {
-  "updated_at": "2026-12-01T00:34:12+00:00",
+  "updated_at": "2026-12-01T08:50:29+00:00",
   "currency": "USD",
   "cap_usd": 65,
-  "confirmed_usd": 0.0,
-  "held_usd": 1.299997855,
+  "confirmed_usd": 53.684949825,
+  "held_usd": 0.0,
   "by_phase": {
-    "embeddings": 0.0
+    "embeddings": 53.684949825
   },
   "delivery": "OpenAI Batch",
   "prices": "https://developers.openai.com/api/docs/pricing"

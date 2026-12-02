@@ -1,0 +1,11 @@
+{
+  "model": "text-embedding-3-large",
+  "dimensions": 3072,
+  "rows": 3502876,
+  "content_sha256": "1d5a9217ae5530c921573b641e5da85604e38e4899ae409016d823d87a2c7831",
+  "ordered_input_sha256": "fdb4d929b75f6aa88bb26072743afb0acb0d45c5474a606f6570bb8135407029",
+  "vectors_sha256": "f0f9e47ca0ce4cfc7d0a9b04d12d13b7aad2b2abc232b2437963e2fc481cec99",
+  "cache_hits_at_start": 100861,
+  "keys_sha256": "524659947bf5af6f73b40720adc6223ca59fb2d1d62233c9850b3d1f4f30ea99",
+  "delivery": "OpenAI Batch"
+}

@@ -38,6 +38,18 @@ def check_object(path, item, sha256=None):
     return "git"
 
 
+def transfer_counts(parts, files):
+    """Count paper rows and bytes only after the Hub exposes the expected SHA-256 for a shard."""
+    count = rows = size = 0
+    for part in parts:
+        item = files.get("embeddings/" + part["name"], {})
+        if (item.get("lfs") or {}).get("oid") == part["sha256"]:
+            count += 1
+            rows += part["end"] - part["start"]
+            size += item["size"]
+    return count, rows, size
+
+
 def vector_record(name, revision, prefix, meta, votes, array, papers, shards):
     base = f"{HUB}/resolve/{quote(revision, safe='')}/{prefix}/"
     return dict(snapshot=name, revision=revision, threshold_exclusive=votes, model=meta["model"],

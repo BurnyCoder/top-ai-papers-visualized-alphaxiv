@@ -16,7 +16,8 @@ from .io import census_path, file_hash, read_json, save_json
 
 METADATA=("manifest.json","papers.jsonl.gz","cost-preflight.json","funding-check.json","embedding-info.json",
           "labels.json","evaluation.json","batch-spend.json","neighbor-audit.json","display-seed.json","release-audit.json")
-IDENTITY_FILES=("raw-group-discrepancy.json","group-identity-evidence.json")
+EVIDENCE_FILES=("raw-group-discrepancy.json","group-identity-evidence.json","independent-price-audit.json",
+                "initial-batch-queue.json","initial-provider-observation.json","embedding-processing.json")
 
 
 def metadata_path(folder,name):
@@ -134,7 +135,7 @@ def stage_release(folder,target,report):
     """Allowlist every source path. The private Batch database and provider envelopes never enter this tree."""
     root=artifacts(folder)
     for name in METADATA:place(metadata_path(folder,name),target/name)
-    for name in IDENTITY_FILES:
+    for name in EVIDENCE_FILES:
         if (folder/name).is_file():place(folder/name,target/name)
     for name in numerical_files():place(root/name,target/"numeric"/name)
     split_vectors(root/"embeddings.npy",target/"embeddings",read_json(folder/"embedding-info.json")["vectors_sha256"])
@@ -164,7 +165,7 @@ def restore_source(source,folder,*,with_vectors=True):
     listing=read_json(source/"checksums.json")
     if listing["snapshot"]!=folder.name:raise ValueError("Snapshot name does not match the release")
     root=artifacts(folder)
-    optional=[n for n in IDENTITY_FILES if n in listing["files"]]
+    optional=[n for n in EVIDENCE_FILES if n in listing["files"]]
     for name in [*METADATA,*optional,*("numeric/"+n for n in numerical_files())]:
         src=source/name
         if file_hash(src)!=listing["files"][name]["sha256"]:raise ValueError(f"Frozen checksum differs for {name}")
