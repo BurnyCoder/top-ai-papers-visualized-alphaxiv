@@ -3,6 +3,7 @@
   "rows": 3502876,
   "runs": {
     "2026-11-30-all-20261202T084440086187Z.log": {
+      "log_bytes_observed": 661,
       "log_sha256": "ff65d6c92238ed29e4f2a0259d27f5393314fb44b72b6a41f2bad64f5df41504",
       "checkpoints": [
         {
@@ -32,6 +33,22 @@
       ],
       "rows_per_second": 14.826254826254827,
       "remaining_seconds_at_last_checkpoint": 230356.48854166665
+    },
+    "2026-11-30-all-20261202T191328690175Z.log": {
+      "log_bytes_observed": 362,
+      "log_sha256": "c85095e7b99de2cb474c036ac4bb8cab5b7cbf5b72ff1629b90be6d3196005be",
+      "checkpoints": [
+        {
+          "at": "2026-12-02T19:24:34+00:00",
+          "done": 87552
+        },
+        {
+          "at": "2026-12-02T19:38:29+00:00",
+          "done": 133376
+        }
+      ],
+      "rows_per_second": 54.879041916167665,
+      "remaining_seconds_at_last_checkpoint": 61398.66663756983
     }
   }
 }

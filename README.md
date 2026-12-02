@@ -2,7 +2,7 @@
 
 <!-- results-all:start -->
 
-The full-catalog edition has frozen the paper list across all like counts, including original alphaXiv submissions. Follow the live dashboard for the current stage, or open the dated status report to compare the completed maps, examine the two-crawl census, and see what determines the time and cost of the full map. [Live dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html) · [Measured status](reports/all/run-status.md) · [Preregistration](reports/all/preregistration.md) · [Run matrix](reports/all/planned-runs.md) · [Reproduce the census](docs/full-catalog.md)
+Every paper in the frozen full-catalog edition now has a public embedding, including papers with zero likes and original alphaXiv submissions. The GPU is finding each paper’s closest neighbors across the full corpus. The dashboard counts completed paper queries. The dated report gives measured search rates and results from the earlier maps. [Verified embeddings](results/2026-11-30-all/public-embedding-verification.json) · [Live dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html) · [Measured status](reports/all/run-status.md) · [Preregistration](reports/all/preregistration.md) · [Run matrix](reports/all/planned-runs.md) · [Reproduction guide](docs/full-catalog.md)
 
 <!-- results-all:end -->
 
