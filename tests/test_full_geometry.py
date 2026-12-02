@@ -49,7 +49,11 @@ def test_graph_resume_and_hash(tmp_path):
         build_graph(x,tmp_path,"first",cut,count=5,device="cpu",query_block=16,catalog_block=19)
     with pytest.raises(ValueError,match="fingerprint"):
         build_graph(x,tmp_path,"wrong",lambda *a,**k:None,count=5)
-    ids,_ = build_graph(x,tmp_path,"first",lambda *a,**k:None,count=5,device="cpu",query_block=16,catalog_block=19)
+    resumed = []
+    def observe(stage,done,total,**extra):
+        resumed.append((stage,done,total))
+    ids,_ = build_graph(x,tmp_path,"first",observe,count=5,device="cpu",query_block=16,catalog_block=19)
+    assert resumed[:2] == [("Exact original-space cosine neighbors", row, len(x)) for row in (16,32)]
     assert np.array_equal(ids[:,1:],expected(x,5))
 
 

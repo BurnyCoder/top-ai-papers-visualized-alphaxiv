@@ -270,8 +270,10 @@ def materialize(folder,progress):
     dest = artifacts(folder)/"embeddings.npy"
     info = folder/"embedding-info.json"
     if dest.exists() and info.exists():
+        progress("Verify saved embedding matrix",0,1)
         if file_hash(dest)!=read_json(info)["vectors_sha256"]:
             raise ValueError("Frozen embedding checksum differs")
+        progress("Verify saved embedding matrix",1,1)
         return dest
     cost = read_json(folder/"cost-preflight.json")
     partial = dest.with_suffix(".partial.npy")

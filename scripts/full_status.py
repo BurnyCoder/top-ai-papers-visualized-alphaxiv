@@ -1,7 +1,11 @@
 """Reproduce the dated progress comparison from the census, earlier evaluations and workstation timings."""
 import argparse
 from contextlib import closing
+from datetime import datetime
+from hashlib import sha256
 from math import ceil
+from pathlib import Path
+import re
 import sqlite3
 from statistics import mean
 
@@ -35,6 +39,34 @@ def earlier_editions():
         threshold = path.parent.name.partition("-over-")[2] or "100"
         editions.append((threshold, read_json(path)))
     return sorted(editions, key=lambda edition: edition[1]["n"])
+
+
+def record_graph_log(folder, source):
+    """Measure throughput between completed checkpoints inside one uninterrupted GPU invocation."""
+    meta = read_json(folder / "embedding-info.json")
+    raw = source.read_bytes()
+    pattern = r"^(\S+) INFO Exact original-space cosine neighbors (\d+)/(\d+) \{[^}\n]*'device': 'cuda'[,}]"
+    points = []
+    for timestamp, row, total in re.findall(pattern, raw.decode("utf-8"), flags=re.MULTILINE):
+        when, done = datetime.fromisoformat(timestamp), int(row)
+        if int(total) != meta["rows"] or not 0 <= done <= meta["rows"] or when.utcoffset() is None:
+            raise ValueError("Graph log does not match the frozen corpus or UTC timing")
+        if points and (when <= points[-1][0] or done <= points[-1][1]):
+            raise ValueError("Each graph checkpoint in a worker log must advance in time and rows")
+        points.append((when, done))
+    if len(points) < 2:
+        raise ValueError("Need two completed or resumed row checkpoints in the same worker log")
+    (start, first), (end, last) = points[0], points[-1]
+    rate = (last - first) / (end - start).total_seconds()
+    dest = folder / "graph-timings.json"
+    result = (read_json(dest) if dest.is_file() else
+              dict(vectors_sha256=meta["vectors_sha256"], rows=meta["rows"], runs={}))
+    if (result["vectors_sha256"], result["rows"]) != (meta["vectors_sha256"], meta["rows"]):
+        raise ValueError("Earlier graph observations use a different matrix")
+    result["runs"][source.name] = dict(log_sha256=sha256(raw).hexdigest(),
+        checkpoints=[dict(at=t.isoformat(), done=n) for t,n in points], rows_per_second=rate,
+        remaining_seconds_at_last_checkpoint=(meta["rows"]-last)/rate)
+    save_json(dest, result)
 
 
 def make_report(folder):
@@ -74,7 +106,13 @@ def make_report(folder):
                           f"[Final provider counts]({files}/{processing.name})")
     receipt = folder / "initial-batch-queue.json"
     upload_sample = folder / "embedding-transfer-sample.json"
-    if upload_sample.is_file():
+    public = folder / "public-embedding-verification.json"
+    if public.is_file():
+        published = read_json(public)
+        lines.extend(["", f"All {published['shards']} embedding files were verified on Hugging Face at "
+                      f"{published['verified_at']}. They cover {published['rows']:,} paper rows. "
+                      f"[Download index]({published['vectors']}) · [Verification receipt]({files}/{public.name})"])
+    elif upload_sample.is_file():
         sample = read_json(upload_sample)
         rate = sample["size_bytes"] / sample["elapsed_seconds"]
         remaining = (sample["total_shard_bytes"] - sample["size_bytes"]) / rate / 3600
@@ -152,6 +190,17 @@ def make_report(folder):
                   f"If each queue cleared in 15 or 60 minutes, embeddings would take about {queues / 4:g} or "
                   f"{queues:g} hours respectively. The worker tests larger capacities, within the project’s shared quota. "
                   "[OpenAI Batch limits](https://developers.openai.com/api/docs/guides/batch#rate-limits)"])
+    graph_times = folder / "graph-timings.json"
+    if graph_times.is_file():
+        runs = read_json(graph_times)["runs"].values()
+        latest = max(runs, key=lambda run: run["checkpoints"][-1]["at"])
+        first, last = latest["checkpoints"][0], latest["checkpoints"][-1]
+        lines.extend(["", f"The full-catalog GPU search advanced from {first['done']:,} to {last['done']:,} "
+                      f"completed queries between {first['at']} and {last['at']}. Throughput was "
+                      f"{latest['rows_per_second']:.2f} queries per second. At that rate the remaining graph "
+                      f"work at the last checkpoint would take {latest['remaining_seconds_at_last_checkpoint']/3600:.1f} "
+                      f"hours of uninterrupted execution. Projection, clustering and publication follow. "
+                      f"[Measured checkpoint intervals]({files}/{graph_times.name})"])
     rates = timing["steady_comparisons_per_second"]
     hours = {name: n * (n - 1) / rate / 3600 for name, rate in rates.items()}
     scans = ceil(n / timing["query_block"])
@@ -188,8 +237,11 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("snapshot")
     cli.add_argument("--record-completed-embeddings", action="store_true")
+    cli.add_argument("--record-graph-log", type=Path, help="Record completed row intervals from one full-size GPU run")
     options = cli.parse_args()
     if options.record_completed_embeddings:
         record_processing(RESULTS / options.snapshot)
+    if options.record_graph_log:
+        record_graph_log(RESULTS / options.snapshot, options.record_graph_log)
     destination = ROOT / "reports" / "all" / "run-status.md"
     destination.write_text(make_report(RESULTS / options.snapshot), encoding="utf-8", newline="\n")

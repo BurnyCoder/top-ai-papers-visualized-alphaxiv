@@ -197,6 +197,10 @@ def build_graph(vectors,work,fingerprint,progress,*,count=30,device="auto",query
                   zip((query_block,catalog_block,micro_block),previous,defaults,strict=True))
         kernel = cp.RawKernel(CUDA_DOT,"precise",options=("--std=c++11",))
     save_json(state_path,state)
+    if state["done"]:
+        # Start the resumed ETA clock at the last durable row before scanning the catalog again.
+        progress("Exact original-space cosine neighbors",state["done"],n,device="cuda" if cp is not None else "cpu",
+                 query_block=qb,catalog_block=cb)
     while state["done"]<n:
         start=state["done"]
         end = min(n,start+qb)
@@ -216,7 +220,7 @@ def build_graph(vectors,work,fingerprint,progress,*,count=30,device="auto",query
             dist.flush()
             state.update(done=end,device="cuda" if cp is not None else "cpu")
             save_json(state_path,state)
-            progress("Exact original-space cosine neighbors",end,n,device=state["device"])
+            progress("Exact original-space cosine neighbors",end,n,device=state["device"],query_block=qb,catalog_block=cb)
             continue
         # The exception and its traceback have left scope, so their live arrays can be released before retrying.
         gc.collect()
