@@ -63,7 +63,7 @@ def record_graph_log(folder, source):
               dict(vectors_sha256=meta["vectors_sha256"], rows=meta["rows"], runs={}))
     if (result["vectors_sha256"], result["rows"]) != (meta["vectors_sha256"], meta["rows"]):
         raise ValueError("Earlier graph observations use a different matrix")
-    result["runs"][source.name] = dict(log_sha256=sha256(raw).hexdigest(),
+    result["runs"][source.name] = dict(log_bytes_observed=len(raw), log_sha256=sha256(raw).hexdigest(),
         checkpoints=[dict(at=t.isoformat(), done=n) for t,n in points], rows_per_second=rate,
         remaining_seconds_at_last_checkpoint=(meta["rows"]-last)/rate)
     save_json(dest, result)
@@ -120,6 +120,15 @@ def make_report(folder):
                       f"{sample['elapsed_seconds']:.1f} seconds to upload. At that end-to-end rate the remaining "
                       f"vector files would take {remaining:.1f} hours from the time of this sample. Parallel "
                       f"uploads and available bandwidth can change that estimate. [Timed transfer]({files}/{upload_sample.name})"])
+    recovered = folder / "graph-restart-verification.json"
+    if recovered.is_file():
+        check = read_json(recovered)
+        if check["prefix_unchanged"]:
+            lines.extend(["", f"The neighbor IDs and distances for the first {check['restored_rows']:,} papers "
+                          f"retained their checksums after the restarted GPU committed another "
+                          f"{check['new_rows_checked']:,} papers. The new rows passed checks for valid, distinct "
+                          f"IDs and sorted finite distances. The independent ranking audit follows graph completion. "
+                          f"[Checkpoint verification]({files}/{recovered.name})"])
     measured = folder / "initial-provider-observation.json"
     launch = read_json(receipt) if receipt.is_file() else {}
     observed = read_json(measured) if measured.is_file() else {}
