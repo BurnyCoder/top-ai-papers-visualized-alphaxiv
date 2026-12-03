@@ -18,7 +18,8 @@ METADATA=("manifest.json","papers.jsonl.gz","cost-preflight.json","funding-check
           "labels.json","evaluation.json","batch-spend.json","neighbor-audit.json","display-seed.json","release-audit.json")
 EVIDENCE_FILES=("raw-group-discrepancy.json","group-identity-evidence.json","independent-price-audit.json",
                 "initial-batch-queue.json","initial-provider-observation.json","embedding-processing.json",
-                "graph-timings.json","graph-restart-verification.json","parallel-audit-pilot.json","parallel-audit-run.json")
+                "graph-timings.json","graph-restart-verification.json","parallel-audit-pilot.json","parallel-audit-run.json",
+                "pca-clustering-timing.json","historical-display-timings.json","public-pca-verification.json")
 
 
 def metadata_path(folder,name):

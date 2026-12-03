@@ -1,7 +1,7 @@
 """Reproduce the dated progress comparison from the census, earlier evaluations and workstation timings."""
 import argparse
 from contextlib import closing
-from datetime import datetime
+from datetime import datetime, timezone
 from hashlib import sha256
 from math import ceil
 from pathlib import Path
@@ -10,7 +10,8 @@ import sqlite3
 from statistics import mean
 
 from atlas.batch_dispatch import INITIAL_EMBEDDING_QUEUE, WORKERS
-from atlas.io import HUB, PAGES, RESULTS, ROOT, now, read_json, save_json
+from atlas.geometry import SEEDS
+from atlas.io import HUB, PAGES, RESULTS, ROOT, file_hash, now, read_json, save_json
 
 
 def record_processing(folder):
@@ -39,6 +40,33 @@ def earlier_editions():
         threshold = path.parent.name.partition("-over-")[2] or "100"
         editions.append((threshold, read_json(path)))
     return sorted(editions, key=lambda edition: edition[1]["n"])
+
+
+def record_display_timings(folder):
+    """Pair each earlier display fit's stage log with its own first-seed checkpoint time."""
+    records = []
+    marker = re.compile(r"^(\S+) INFO Primary UMAP and HDBSCAN 1/2 \{'seed': 42\}")
+    for _, evaluation in earlier_editions():
+        name = evaluation["snapshot"]
+        artifact = RESULTS/name/"work"/"seed-42.npz"
+        if not artifact.is_file():
+            continue
+        end = datetime.fromtimestamp(artifact.stat().st_mtime, timezone.utc)
+        starts = []
+        for log in (ROOT/"logs").glob(f"{name}-[0-9]*Z.log"):
+            with log.open(encoding="utf-8") as source:
+                for line in source:
+                    match = marker.match(line)
+                    if match and (start := datetime.fromisoformat(match[1])) < end:
+                        starts.append((start, log))
+        if starts:
+            start, log = max(starts)
+            records.append(dict(snapshot=name, rows=evaluation["n"], started_at=start.isoformat(),
+                                checkpoint_written_at=end.isoformat(), seconds=(end-start).total_seconds(),
+                                log=log.name, log_sha256=file_hash(log), checkpoint_sha256=file_hash(artifact)))
+    if not records:
+        raise ValueError("No matching display-fit start and completed seed checkpoint")
+    save_json(folder/"historical-display-timings.json", dict(recorded_at=now(), fits=records))
 
 
 def record_graph_log(folder, source):
@@ -210,6 +238,36 @@ def make_report(folder):
                   "and low-like papers and uses OpenAI Batch. "
                   f"[Registered runs](planned-runs.md) · [Available embeddings]({HUB}/blob/main/EMBEDDINGS.md)",
                   "", "## Time and credit estimates", ""])
+    pca_timing = folder/"pca-clustering-timing.json"
+    if pca_timing.is_file() and "power_hours" in (profile := read_json(pca_timing)):
+        samples = ", ".join(f"{r['rows']:,} rows in {r['seconds']:.1f} s" for r in profile["fits"])
+        lines.extend(["", f"The ten-PC clustering timing measured {samples}. Scaling the last sample's "
+                      f"per-row time to {n:,} rows gives {profile['linear_hours']:.1f} hours. Fitting the last "
+                      f"two timings gives an exponent of {profile['fitted_exponent']:.2f} and an estimate of "
+                      f"{profile['power_hours']:.1f} hours. The full tree uses a different leaf size. "
+                      f"[PCA clustering timings]({files}/{pca_timing.name})"])
+        history = folder/"historical-display-timings.json"
+        if history.is_file():
+            fits = read_json(history)["fits"]
+            hours = [row["seconds"]*n/row["rows"]/3600 for row in fits]
+            seeds = len(SEEDS)
+            low,high = min(hours),max(hours)
+            lines.extend(["", f"Earlier display fits with timestamped checkpoints took "
+                          + ", ".join(f"{r['seconds']/60:.1f} minutes for {r['rows']:,} papers" for r in fits)
+                          + f". At the corresponding rates, one full-size pair of UMAP projections with clustering "
+                          f"would take {low:.1f}–{high:.1f} hours. Adding the fitted PCA clustering estimate gives "
+                          f"{profile['power_hours']+low:.1f}–{profile['power_hours']+high:.1f} hours through the first "
+                          f"fit and {profile['power_hours']+seeds*low:.1f}–{profile['power_hours']+seeds*high:.1f} "
+                          f"hours through {seeds} sequential fits. These pre-seed timing scenarios assume the smaller "
+                          "editions' per-paper rates carry over despite the larger graph, available RAM and change "
+                          "of HDBSCAN implementation. Scoring, topic naming, uploads and release checks add time. "
+                          f"[Historical timing evidence]({files}/{history.name})"])
+    pca_public = folder/"public-pca-verification.json"
+    if pca_public.is_file():
+        receipt_pca = read_json(pca_public)
+        lines.extend(["", f"The published PCA file contains {receipt_pca['dimensions']} coordinates for each of "
+                      f"{receipt_pca['rows']:,} papers. The Hub content hash matches the local array. "
+                      f"[Download PCA]({receipt_pca['pca']}) · [Paper IDs in row order]({receipt_pca['paper_ids']})"])
     price = folder / "cost-preflight.json"
     if not price.exists():
         price = folder / "independent-price-audit.json"
@@ -298,10 +356,13 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("snapshot")
     cli.add_argument("--record-completed-embeddings", action="store_true")
+    cli.add_argument("--record-display-timings", action="store_true")
     cli.add_argument("--record-graph-log", type=Path, help="Record completed row intervals from one full-size GPU run")
     options = cli.parse_args()
     if options.record_completed_embeddings:
         record_processing(RESULTS / options.snapshot)
+    if options.record_display_timings:
+        record_display_timings(RESULTS / options.snapshot)
     if options.record_graph_log:
         record_graph_log(RESULTS / options.snapshot, options.record_graph_log)
     destination = ROOT / "reports" / "all" / "run-status.md"
