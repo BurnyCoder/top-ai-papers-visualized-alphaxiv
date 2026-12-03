@@ -69,7 +69,9 @@ def membership(x):
     fit = HDBSCAN(min_cluster_size=20,min_samples=4,metric="euclidean",algorithm="boruvka_kdtree",
                   approx_min_span_tree=False,cluster_selection_method="eom",core_dist_n_jobs=1,
                   leaf_size=max(40,(len(x)+15999)//16000))
-    fit.fit(np.asarray(x,dtype="f8",order="C"))
+    # Boruvka binds tree.data to a writable Cython memoryview. Copy read-only checkpoints in memory.
+    # https://numpy.org/doc/stable/reference/generated/numpy.require.html
+    fit.fit(np.require(x, dtype=np.float64, requirements=("C", "W", "E")))
     return fit.labels_.astype("i4"),fit.probabilities_
 
 
@@ -106,8 +108,10 @@ def main_arrays(folder,progress):
         audit_graph(folder,vectors,knn,info["vectors_sha256"],progress)
         pca = stream_pca(vectors,root,progress)
         if not (root/"pca-labels.npy").exists():
+            progress("Cluster ten-dimensional PCA baseline",0,1,papers=len(pca))
             labels,_ = membership(pca)
             store_array(root/"pca-labels.npy",labels)
+            progress("Cluster ten-dimensional PCA baseline",1,1,papers=len(pca))
         seed = seed_arrays(root,vectors,knn,dist,42,progress)
     return vectors,knn,dist,pca,seed
 

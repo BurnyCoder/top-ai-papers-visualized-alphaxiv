@@ -119,6 +119,22 @@ def test_cluster_minimum_samples_convention():
     assert adjusted_rand_score(reference,labels)==1
 
 
+def test_cluster_saved_read_only_coordinates_match_writable_input(tmp_path):
+    from atlas.full_geometry import membership
+    from atlas.io import file_hash
+    rng = np.random.default_rng(42)
+    points = np.vstack([rng.normal(loc=c, scale=.1, size=(65,10)) for c in (-3,0,3)])
+    reference_labels, reference_probabilities = membership(points)
+    path = tmp_path/"pca.npy"
+    np.save(path, points)
+    digest = file_hash(path)
+    frozen = np.load(path, mmap_mode="r")
+    labels, probabilities = membership(frozen)
+    assert np.array_equal(labels, reference_labels)
+    assert np.array_equal(probabilities, reference_probabilities)
+    assert not frozen.flags.writeable and file_hash(path) == digest
+
+
 def test_representatives_use_original_vectors_and_stable_ids():
     from atlas.full_labels import representatives
     rng=np.random.default_rng(15)
