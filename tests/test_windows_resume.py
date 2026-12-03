@@ -51,7 +51,10 @@ def test_logon_recovers_only_a_previously_started_cpu_audit(tmp_path, monkeypatc
         assert len(calls) == 1 and calls[0][-2:] == ["scripts/prepare_neighbor_audit.py", "overlap"]
         (folder/"neighbor-audit.json").write_text("{}")
         resume(tmp_path, "overlap")
-    assert len(calls) == 1
+        assert len(calls) == 2  # A restart may fall between the comparison and its timing receipt.
+        (folder/"parallel-audit-run.json").write_text("{}")
+        resume(tmp_path, "overlap")
+    assert len(calls) == 2
 
 
 def test_dashboard_follows_new_worker_past_previous_stopped_status(monkeypatch):

@@ -69,6 +69,26 @@ def record_graph_log(folder, source):
     save_json(dest, result)
 
 
+def describe_gpu_overlap(points, reference):
+    """Compare equal-size GPU checkpoints immediately before and during the observed CPU scan."""
+    intervals = [(datetime.fromisoformat(a["at"]), datetime.fromisoformat(b["at"]), b["done"]-a["done"])
+                 for a,b in zip(points, points[1:])]
+    start = datetime.fromisoformat(reference["started_at"])
+    ready = datetime.fromisoformat(reference["reference_ready_at"])
+    before = [interval for interval in intervals if interval[1] <= start]
+    if not before:
+        return ""
+    a,b,rows = before[-1]
+    minutes = [(end-begin).total_seconds()/60 for begin,end,width in intervals
+               if width == rows and begin < ready and end > start]
+    if not minutes:
+        return ""
+    observed = ", ".join(f"{value:.1f}" for value in minutes)
+    return (f"The last {rows:,}-row GPU interval before the CPU scan took {(b-a).total_seconds()/60:.1f} minutes. "
+            f"Overlapping intervals of the same size took {observed} minutes. Both jobs read the same embedding file. "
+            "Measuring total time saved would require a comparable full run with the jobs scheduled consecutively. ")
+
+
 def make_report(folder):
     """Keep local timing projections and observed research results in their respective units."""
     manifest = read_json(folder / "manifest.json")
@@ -127,7 +147,7 @@ def make_report(folder):
             lines.extend(["", f"The neighbor IDs and distances for the first {check['restored_rows']:,} papers "
                           f"retained their checksums after the restarted GPU committed another "
                           f"{check['new_rows_checked']:,} papers. The new rows passed checks for valid, distinct "
-                          f"IDs and sorted finite distances. The independent ranking audit follows graph completion. "
+                          f"IDs and sorted finite distances. "
                           f"[Checkpoint verification]({files}/{recovered.name})"])
     audit_pilot = folder / "parallel-audit-pilot.json"
     if audit_pilot.is_file():
@@ -138,8 +158,24 @@ def make_report(folder):
                       f"on average to compute the audit reference and four took {parallel:.2f} seconds "
                       f"({pilot['speedup']:.2f}× speedup). {matches} of {len(pilot['runs'])} runs returned the "
                       f"same {pilot['neighbors_checked']} ranked IDs for all {pilot['queries']} sampled papers. "
-                      f"The full-catalog reference can run while the GPU finishes its graph. "
                       f"[Paired timing measurements]({files}/{audit_pilot.name})"])
+    audit_run = folder / "parallel-audit-run.json"
+    if audit_run.is_file():
+        run = read_json(audit_run)
+        audit = read_json(folder / "neighbor-audit.json")
+        if (run["vectors_sha256"] != audit["vectors_sha256"] or run["queries"] != len(audit["query_rows"])
+                or run["total"] != n or audit["candidates_per_query"] != n - 1
+                or run["mismatched_rows"] != audit["mismatched_rows"]):
+            raise ValueError("The audit receipts disagree about their corpus, sample or verdict")
+        lines.extend(["", f"The independent CPU check compared {audit['neighbors_checked']} ranked neighbors "
+                      f"for each of {run['queries']} sampled papers against the completed GPU graph. "
+                      f"Each query had {audit['candidates_per_query']:,} other papers as candidates. "
+                      f"The number of sampled rows with any difference was **{audit['mismatched_rows']}**. "
+                      f"The reference used {run['workers']} workers and took "
+                      f"{run['reference_seconds_this_invocation']/60:.1f} minutes in its final invocation. "
+                      f"During that interval, committed GPU rows increased from {run['graph_rows_at_start']:,} "
+                      f"to {run['graph_rows_at_reference_ready']:,}. "
+                      f"[Sample and comparison]({files}/neighbor-audit.json) · [Overlap timing]({files}/{audit_run.name})"])
     measured = folder / "initial-provider-observation.json"
     launch = read_json(receipt) if receipt.is_file() else {}
     observed = read_json(measured) if measured.is_file() else {}
@@ -216,11 +252,16 @@ def make_report(folder):
         latest = max(runs, key=lambda run: run["checkpoints"][-1]["at"])
         first, last = latest["checkpoints"][0], latest["checkpoints"][-1]
         lines.extend(["", f"The full-catalog GPU search advanced from {first['done']:,} to {last['done']:,} "
-                      f"completed queries between {first['at']} and {last['at']}. Throughput was "
-                      f"{latest['rows_per_second']:.2f} queries per second. At that rate the remaining graph "
-                      f"work at the last checkpoint would take {latest['remaining_seconds_at_last_checkpoint']/3600:.1f} "
-                      f"hours of uninterrupted execution. Projection, clustering and publication follow. "
-                      f"[Measured checkpoint intervals]({files}/{graph_times.name})"])
+                      f"completed queries between {first['at']} and {last['at']}, averaging "
+                      f"{latest['rows_per_second']:.2f} queries per second. "])
+        if last["done"] == n:
+            lines[-1] += "This checkpoint contains every graph row. "
+        else:
+            lines[-1] += (f"At that rate the remaining graph work would take "
+                          f"{latest['remaining_seconds_at_last_checkpoint']/3600:.1f} hours of uninterrupted execution. ")
+        if audit_run.is_file():
+            lines[-1] += describe_gpu_overlap(latest["checkpoints"], read_json(audit_run))
+        lines[-1] += f"[Measured checkpoint intervals]({files}/{graph_times.name})"
     rates = timing["steady_comparisons_per_second"]
     hours = {name: n * (n - 1) / rate / 3600 for name, rate in rates.items()}
     scans = ceil(n / timing["query_block"])

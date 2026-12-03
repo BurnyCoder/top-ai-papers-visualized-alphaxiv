@@ -6,6 +6,35 @@ import pytest
 from atlas.io import read_json, save_json
 
 
+def test_gpu_overlap_compares_equal_row_counts_and_excludes_endpoint_contacts():
+    describe = run_path("scripts/full_status.py")["describe_gpu_overlap"]
+    def at(minute):
+        return f"2026-01-01T10:{minute:02d}:00+00:00"
+    points = [dict(at=at(m),done=n) for m,n in [(0,0),(2,100),(5,200),(9,300),(11,325)]]
+    assert "took 3.0, 4.0 minutes" in describe(points, dict(started_at=at(2),reference_ready_at=at(10)))
+    assert describe(points, dict(started_at=at(0),reference_ready_at=at(2))) == ""
+
+
+def test_report_joins_the_measured_reference_to_its_matching_graph(tmp_path, monkeypatch):
+    report = run_path("scripts/full_status.py")["make_report"]
+    monkeypatch.setitem(report.__globals__, "RESULTS", tmp_path)
+    folder = tmp_path/"fixture"
+    save_json(tmp_path/"progress.json", {})
+    save_json(folder/"manifest.json", dict(count=100, zero_likes=20, title_only=1, resolved_group_aliases=0))
+    save_json(folder/"planning-cost.json", dict(projected_uncached_tokens=10, projected_batch_usd={"embeddings":1,"labels":1}))
+    save_json(folder/"graph-throughput-pilot.json", dict(steady_comparisons_per_second={"median":3,"high":4,"low":2},
+                                                        dimensions=4, query_block=10, device="fixture"))
+    run = dict(vectors_sha256="matrix", queries=2, total=100, mismatched_rows=0, workers=4,
+               reference_seconds_this_invocation=120, graph_rows_at_start=10, graph_rows_at_reference_ready=20)
+    audit = dict(vectors_sha256="matrix", query_rows=[4,8], candidates_per_query=99, neighbors_checked=5, mismatched_rows=0)
+    save_json(folder/"parallel-audit-run.json", run)
+    save_json(folder/"neighbor-audit.json", audit)
+    assert "5 ranked neighbors for each of 2 sampled papers" in report(folder)
+    save_json(folder/"neighbor-audit.json", {**audit, "mismatched_rows":1})
+    with pytest.raises(ValueError, match="receipts disagree"):
+        report(folder)
+
+
 def test_timing_keeps_separate_runs_and_requires_advancing_rows(tmp_path):
     record = run_path("scripts/full_status.py")["record_graph_log"]
     save_json(tmp_path / "embedding-info.json", {"vectors_sha256": "matrix", "rows": 100})

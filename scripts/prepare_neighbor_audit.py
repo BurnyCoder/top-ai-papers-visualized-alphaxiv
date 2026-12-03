@@ -50,6 +50,7 @@ def overlap(folder, workers):
     meta = read_json(folder/"embedding-info.json")
     state = read_json(graph)
     vectors = np.load(work/"artifacts"/"embeddings.npy", mmap_mode="r", allow_pickle=False)
+    shape = vectors.shape
     fp = meta["vectors_sha256"]
     if (fp, *vectors.shape) != (state["fingerprint"], state["n"], state["d"]) or vectors.shape != (meta["rows"],meta["dimensions"]):
         raise ValueError("GPU graph and independent CPU audit refer to different embeddings")
@@ -61,16 +62,27 @@ def overlap(folder, workers):
         save_json(path, status)
         print(status["updated_at"], stage, done, "/", total, flush=True)
     with FileLock(str(work/"parallel-audit-worker.lock"), timeout=0), threadpool_limits(limits=1):
+        previous = read_json(path) if path.is_file() else {}
+        if previous and (previous["snapshot"], previous["vectors_sha256"]) != (folder.name, fp):
+            raise ValueError("Existing overlap timing belongs to a different snapshot or matrix")
         t0 = time.perf_counter()
         sample, expected = prepare_reference(folder, vectors, fp, state["k"]-1, report, workers=workers)
-        status.update(reference_ready_at=now(), reference_seconds_this_invocation=time.perf_counter()-t0,
-                      graph_rows_at_reference_ready=read_json(graph)["done"], queries=len(sample),
-                      ranked_ids_sha256=sha256(expected).hexdigest())
-        report("CPU reference ready; waiting for the committed graph", len(vectors), len(vectors))
+        digest = sha256(expected).hexdigest()
+        if previous.get("reference_ready_at") and "done" not in status:
+            # Loading an already finished reference emits no progress. Preserve its measured run.
+            if previous["ranked_ids_sha256"] != digest:
+                raise ValueError("Cached reference rankings differ from the recorded timing run")
+            status.update(previous)
+        else:
+            status.update(reference_ready_at=now(), reference_seconds_this_invocation=time.perf_counter()-t0,
+                          graph_rows_at_reference_ready=read_json(graph)["done"], queries=len(sample),
+                          ranked_ids_sha256=digest)
+        del vectors  # Only the small ID table is needed while the GPU finishes.
+        report("CPU reference ready; waiting for the committed graph", shape[0], shape[0])
         while True:
-            receipt = compare_finished_graph(folder, fp, vectors.shape, sample, expected)
+            receipt = compare_finished_graph(folder, fp, shape, sample, expected)
             if receipt is not None:
-                report("Independent graph audit passed", len(vectors), len(vectors), mismatched_rows=receipt["mismatched_rows"])
+                report("Independent graph audit passed", shape[0], shape[0], mismatched_rows=receipt["mismatched_rows"])
                 save_json(folder/"parallel-audit-run.json", status)
                 return
             time.sleep(2)
