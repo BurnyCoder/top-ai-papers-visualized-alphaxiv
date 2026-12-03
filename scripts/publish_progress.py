@@ -10,6 +10,7 @@ from pathlib import Path
 from filelock import FileLock, Timeout
 
 from atlas.io import HUB, PACKAGE, ROOT, RESULTS, read_json
+from atlas.seed_schedule import DEFERRED_STAGE,sensitivity_deferred
 
 
 FIELDS = {"stage","snapshot","done","total","updated_at","raw_rows","elapsed_seconds",
@@ -39,6 +40,9 @@ def mirror(snapshot,interval):
         if state.get("snapshot")!=snapshot:
             raise RuntimeError("Another snapshot owns the local dashboard")
         safe = {k:v for k,v in state.items() if k in FIELDS}
+        held=sensitivity_deferred(RESULTS/snapshot)
+        if held:
+            safe["sensitivity_seeds"]="43–51 deferred"
         safe.setdefault("api_limit_usd",65)
         if state["stage"] in ("Exact original-space cosine neighbors", "Audit original neighbors against every paper",
                               "Compute independent CPU neighbor reference"):
@@ -71,7 +75,8 @@ def mirror(snapshot,interval):
                         "Update the full-catalog run dashboard"],check=False)
             if not result.returncode:previous = safe
         # A previous interruption may have left a terminal status while this invocation is starting.
-        if safe==previous and (state["stage"]=="Full edition published" or (state["stage"]=="Stopped" and not first_poll)):return
+        if safe==previous and (state["stage"]=="Full edition published" or (held and state["stage"]==DEFERRED_STAGE) or
+                               (state["stage"]=="Stopped" and not first_poll)):return
         time.sleep(interval)
 
 

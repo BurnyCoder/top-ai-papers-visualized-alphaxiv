@@ -18,6 +18,7 @@ def fixture_url(tmp_path_factory):
     folder=tmp_path_factory.mktemp("full-browser")
     release,_=fixture(folder)
     install_site(release,folder.name,base="web/")
+    install_site(release/"first",folder.name,base="../web/",report="display-map.md")
     handler=functools.partial(SimpleHTTPRequestHandler,directory=release)
     server=ThreadingHTTPServer(("127.0.0.1",0),handler)
     thread=Thread(target=server.serve_forever,daemon=True)
@@ -42,6 +43,7 @@ def test_browse_full_population_and_change_projection(fixture_url,mobile):
         count=page.locator("#count")
         expect(count).to_have_text("48 visible",timeout=20000)
         expect(page.locator("#projection")).to_be_enabled()
+        expect(page.locator("#report")).to_have_attribute("href","paper.pdf")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert page.locator("#canvas").bounding_box()["height"]>=300
         if mobile:
@@ -104,5 +106,9 @@ def test_browse_full_population_and_change_projection(fixture_url,mobile):
         # A 1,600-like point has a radius of sqrt(160), so a click ten CSS pixels out is still inside.
         canvas.click(position={"x":box["width"]/2+10,"y":box["height"]/2})
         expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
+        if not mobile:
+            page.goto(fixture_url+"first/")
+            expect(page.locator("#count")).to_have_text("48 visible")
+            expect(page.get_by_role("link",name="Seed 42 results")).to_have_attribute("href","display-map.md")
         assert not failures,failures
         browser.close()

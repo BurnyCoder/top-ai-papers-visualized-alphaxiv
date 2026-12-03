@@ -19,7 +19,15 @@ METADATA=("manifest.json","papers.jsonl.gz","cost-preflight.json","funding-check
 EVIDENCE_FILES=("raw-group-discrepancy.json","group-identity-evidence.json","independent-price-audit.json",
                 "initial-batch-queue.json","initial-provider-observation.json","embedding-processing.json",
                 "graph-timings.json","graph-restart-verification.json","parallel-audit-pilot.json","parallel-audit-run.json",
-                "pca-clustering-timing.json","historical-display-timings.json","public-pca-verification.json")
+                "pca-clustering-timing.json","historical-display-timings.json","public-pca-verification.json",
+                "seed-schedule.json","display-map-audit.json","public-display-map-verification.json",
+                "public-display-browser-verification.json","display-checksums.json")
+
+# Offline first-map builds consume measured seed-42 results, the census and the control coordinates.
+DISPLAY_INPUTS=("manifest.json","papers.jsonl.gz","display-seed.json","seed-schedule.json","display-map-audit.json",
+                "labels.json","cost-preflight.json","batch-spend.json","neighbor-audit.json","embedding-info.json",
+                "numeric/pca.npy","numeric/pca-labels.npy","numeric/graph/knn-indices.npy",
+                "numeric/seed-42/xy.npy","numeric/seed-42/labels.npy","numeric/seed-42/strength.npy")
 
 
 def metadata_path(folder,name):
@@ -141,7 +149,7 @@ def stage_release(folder,target,report):
         if (folder/name).is_file():place(folder/name,target/name)
     for name in numerical_files():place(root/name,target/"numeric"/name)
     split_vectors(root/"embeddings.npy",target/"embeddings",read_json(folder/"embedding-info.json")["vectors_sha256"])
-    for name in ("web","tables"):
+    for name in ("web","tables","seed-42-report"):
         for src in (root/"release"/name).rglob("*"):
             if src.is_file():place(src,target/src.relative_to(root/"release"))
     for name in ("paper.pdf","summary.md"):place(report/name,target/"reports"/name)
@@ -162,13 +170,14 @@ def stage_release(folder,target,report):
     return target
 
 
-def restore_source(source,folder,*,with_vectors=True):
+def restore_source(source,folder,*,with_vectors=True,display_only=False):
     """Check each required artifact against the tagged manifest before using it in an offline atlas build."""
-    listing=read_json(source/"checksums.json")
+    listing=read_json(source/("display-checksums.json" if display_only else "checksums.json"))
     if listing["snapshot"]!=folder.name:raise ValueError("Snapshot name does not match the release")
     root=artifacts(folder)
     optional=[n for n in EVIDENCE_FILES if n in listing["files"]]
-    for name in [*METADATA,*optional,*("numeric/"+n for n in numerical_files())]:
+    required=DISPLAY_INPUTS if display_only else [*METADATA,*optional,*("numeric/"+n for n in numerical_files())]
+    for name in required:
         src=source/name
         if file_hash(src)!=listing["files"][name]["sha256"]:raise ValueError(f"Frozen checksum differs for {name}")
         dest=root/name.removeprefix("numeric/") if name.startswith("numeric/") else metadata_path(folder,name)

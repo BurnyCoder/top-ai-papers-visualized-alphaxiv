@@ -15,6 +15,7 @@ from .full_neighbors import build_graph
 from .geometry import SEEDS, cluster_metrics, projection
 from .io import census_stream, now, read_json, save_json
 from .neighbor_audit import audit_graph
+from .seed_schedule import sensitivity_deferred
 
 
 def store_array(path,array):
@@ -139,6 +140,8 @@ def recall(xy,reference,*,block=16384):
 
 
 def evaluate_full(folder,progress,*,display_only=False):
+    if not display_only and sensitivity_deferred(folder):
+        raise ValueError("The sensitivity seeds are deferred for this snapshot")
     root = artifacts(folder)
     vectors,knn,dist,pca,base = main_arrays(folder,progress)
     reference = knn[:,1:11]
@@ -162,6 +165,8 @@ def evaluate_full(folder,progress,*,display_only=False):
     seeds=(42,) if display_only else SEEDS
     with threadpool_limits(limits=4):
         for seed in seeds:
+            if seed != 42 and sensitivity_deferred(folder):
+                raise ValueError("The sensitivity seeds are deferred for this snapshot")
             path = root/f"metrics-{seed}.json"
             if path.exists() and read_json(path).get("reference_sha256")==fingerprint:
                 row = read_json(path)

@@ -13,6 +13,7 @@ from filelock import FileLock
 from atlas.full_archive import EVIDENCE_FILES, METADATA
 from atlas.hub_embeddings import API,REPO
 from atlas.io import CACHE,HUB,PAGES,RESULTS,ROOT,Progress,now,read_json,save_json
+from atlas.seed_schedule import DEFERRED_STAGE, sensitivity_deferred
 from embedding_downloads import DOWNLOADS,write_downloads
 from embedding_transfer import upload_embeddings
 from stage_full_hub import stage
@@ -112,6 +113,15 @@ def checkpoint(folder,phase,revision):
         vector=read_json(folder/"public-embedding-verification.json")
         lines.append(f"[Download the {vector['shards']} verified vector shards]({vector['vectors']}) · "
                      f"[Paper IDs in matrix order]({vector['paper_ids']})")
+    if phase in ("display-map","display-verification"):
+        metrics=read_json(folder/"display-seed.json")["metrics"]
+        lines.append(f"The display fit has {metrics['clusters']:,} named clusters. "
+                     f"{metrics['unassigned_fraction']:.2%} of papers are unassigned. "
+                     "Seeds 43–51 are deferred. The registered cross-seed interval and cluster stability are pending.")
+        lines.append(f"[Explore the map]({PAGES}all/) · "
+                     f"[Single-seed paper]({HUB}/resolve/{revision}/snapshots/{folder.name}/seed-42-report/paper.pdf) · "
+                     f"[Single-seed scores, subject agreement and PCA clustering ablation]"
+                     f"({HUB}/resolve/{revision}/snapshots/{folder.name}/display-seed.json)")
     lines.append(f"[Dated evidence]({HUB}/tree/{revision}/snapshots/{folder.name}) · [Preregistration](../../all/preregistration.md)")
     path=run/f"{phase}.md"
     path.write_text("\n\n".join(lines)+"\n",encoding="utf-8",newline="\n")
@@ -123,6 +133,7 @@ def publish_git(folder,phase,report):
     paths=[report,*[folder/n for n in (*METADATA,*EVIDENCE_FILES,"public-embedding-verification.json","public-hub-verification.json","public-browser-verification.json")
            if n!="papers.jsonl.gz" and (folder/n).exists() and (folder/n).stat().st_size<40_000_000]]
     if phase=="embeddings":paths.append(DOWNLOADS)
+    if phase=="display-map":paths.append(ROOT/"docs"/"all")
     if phase=="release":
         paths.extend([ROOT/"docs"/"all",ROOT/"reports"/"all"])
         paths.extend(ROOT/"docs"/d/"atlas.js" for d in ("","over-10","over-20","over-50"))
@@ -134,7 +145,7 @@ def publish_git(folder,phase,report):
         base=git("rev-parse","origin/main",capture=True)
         git("read-tree",base)
         git("add","--",*(str(p.relative_to(ROOT)) for p in paths))
-        if phase=="release":
+        if phase in ("release","display-map"):
             previous=git("show",base+":README.md",capture=True)
             start,end="<!-- results-all:start -->","<!-- results-all:end -->"
             added=(ROOT/"README.md").read_text(encoding="utf-8").split(start,1)[1].split(end,1)[0]
@@ -161,10 +172,55 @@ def publish_git(folder,phase,report):
         return command(["gh","pr","view",pr,"--json","mergeCommit","--jq",".mergeCommit.oid"],capture=True)
 
 
+def publish_display_map(folder):
+    """Release the first map independently of the remaining seeds, with resumable Hub and Pages checks."""
+    from atlas.batch_run import artifacts
+    from atlas.full_build import build_display_map,update_readme
+    from atlas.full_site import install_site
+    from check_full_pages import check
+    from publish_display_data import publish_data
+
+    work=folder/"work"
+    progress=Progress(folder.name)
+    receipt=work/"published-display-map.json"
+    if not receipt.is_file():
+        release=artifacts(folder)/"release"
+        if not (folder/"display-map-audit.json").is_file() or not (release/"seed-42-report"/"paper.pdf").is_file():
+            build_display_map(folder,progress)
+        hub=folder/"public-display-map-verification.json"
+        if not hub.is_file():
+            progress("Publish and verify display map files",0,1)
+            save_json(hub,publish_data(folder,release,command,get_revision))
+        verification=read_json(hub)
+        revision=verification["revision"]
+        site=work/"display-pages.json"
+        if not site.is_file():
+            report=f"{HUB}/resolve/{revision}/snapshots/{folder.name}/seed-42-report/paper.pdf"
+            install_site(ROOT/"docs"/"all",folder.name,revision=revision,report=report)
+            update_readme(ROOT,f"Explore all {verification['papers']:,} papers in the dated full-catalog atlas. "
+                          "Point area shows positive like counts and hollow markers show zero likes. "
+                          "Seed 42 supplies the layout and topic assignments. The sensitivity runs are deferred. "
+                          f"[Open the map]({PAGES}all/) · [Seed 42 results]({report}) · "
+                          f"[Download the data]({HUB}/tree/{revision}/snapshots/{folder.name})")
+            commit=publish_git(folder,"display-map",checkpoint(folder,"display-map",revision))
+            save_json(site,dict(github=commit,hub=revision))
+        browser=folder/"public-display-browser-verification.json"
+        if not browser.is_file():
+            progress("Verify the deployed display map",0,1)
+            check(folder,PAGES+"all/",revision=revision,display_only=True)
+        for evidence in (hub,browser):
+            command(["hf","upload",REPO,str(evidence),f"studies/all/verifications/{folder.name}-{evidence.name}",
+                     "--type","dataset","--commit-message","Record full-catalog display map verification"])
+        commit=publish_git(folder,"display-verification",checkpoint(folder,"display-verification",revision))
+        save_json(receipt,dict(hub=revision,github=commit,completed_at=now()))
+    progress(DEFERRED_STAGE,1,1,seed=42)
+
+
 def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("snapshot")
     cli.add_argument("--publish",action="store_true",required=True,help="Publish this run's measured checkpoints")
+    cli.add_argument("--after-current",action="store_true",help="Take over after the running study driver releases its lock")
     cli.add_argument("--start-priced-queue",action="store_true",
                      help="Start embedding a prepared prefix after publishing the independent full-corpus price")
     cli.add_argument("--resume-staged-embeddings",nargs="?",const=0,type=int,metavar="WINDOWS_UPLOAD_PID",
@@ -175,11 +231,16 @@ def main():
     work=folder/"work";work.mkdir(parents=True,exist_ok=True)
     os.environ.setdefault("HF_XET_CACHE",str(work/"hf-xet-cache"))
     CACHE.mkdir(exist_ok=True)
-    with FileLock(str(work/"study-driver.lock"),timeout=0):
+    guard=FileLock(str(work/"study-driver.lock"))
+    if args.after_current:print(now(),"Waiting for the running study driver to finish its current work",flush=True)
+    with guard.acquire(timeout=-1 if args.after_current else 0,poll_interval=15):
         # The standalone collector may already be running, holding the ordinary pipeline lock.
         with FileLock(str(CACHE/"pipeline.lock")):pass
         try:
             for phase in PHASES:
+                if phase=="evaluation" and sensitivity_deferred(folder) and not (folder/"evaluation.json").is_file():
+                    publish_display_map(folder)
+                    return
                 receipt=work/f"published-{phase}.json"
                 if receipt.exists():continue
                 print(now(),phase,flush=True)
@@ -191,7 +252,15 @@ def main():
                     atlas=[sys.executable,"-m","atlas.cli"]
                     staged=args.resume_staged_embeddings if phase=="embeddings" else None
                     if phase=="release":command([*atlas,"build","--snapshot",folder.name])
-                    elif staged is None:command([*atlas,"refresh","--all-papers","--snapshot",folder.name,"--through",THROUGH[phase]])
+                    elif staged is None:
+                        try:command([*atlas,"refresh","--all-papers","--snapshot",folder.name,"--through",THROUGH[phase]])
+                        except subprocess.CalledProcessError:
+                            if phase!="evaluation" or not sensitivity_deferred(folder):raise
+                        if phase=="evaluation" and not (folder/"evaluation.json").is_file():
+                            if sensitivity_deferred(folder):
+                                publish_display_map(folder)
+                                return
+                            raise ValueError("The evaluation worker exited before writing the ten-seed results")
                     if phase=="census":
                         if args.start_priced_queue:
                             command([sys.executable,"scripts/start_priced_embedding_queue.py",folder.name])

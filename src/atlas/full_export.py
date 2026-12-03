@@ -44,10 +44,17 @@ def arrays(folder):
                 strength=load("seed-42/strength.npy"),knn=load("graph/knn-indices.npy"))
 
 
-def write_public_data(folder,progress):
+def write_public_data(folder,progress,*,display_only=False):
     manifest = read_json(folder/"manifest.json")
     names = read_json(folder/"labels.json")
-    ev = read_json(folder/"evaluation.json")
+    if display_only:
+        ev = read_json(folder/"display-seed.json")
+        primary = ev["metrics"]
+        if ev["snapshot"] != folder.name or primary["seed"] != 42:
+            raise ValueError("The display metrics belong to a different snapshot or seed")
+    else:
+        ev = read_json(folder/"evaluation.json")
+        primary = ev["seeds"][0]
     A = arrays(folder)
     n = manifest["count"]
     if manifest["coverage"]!="verified" or any(len(a)!=n for a in A.values()) or ev["n"]!=n:
@@ -150,7 +157,6 @@ def write_public_data(folder,progress):
     for name,a in (("umap",A["xy"]),("pca",A["pca"][:,:2])):
         bounds[name] = [float(a[:,0].min()),float(a[:,0].max()),float(a[:,1].min()),float(a[:,1].max())]
     bounds["shuffle"] = bounds["umap"]
-    primary = ev["seeds"][0]
     config = dict(snapshot=folder.name,count=n,date=manifest["ended_at"][:10],point_chunk=POINTS,light_chunk=LIGHT,
                   detail_chunk=DETAIL,topics=topics,topic_parts=topic_parts,subject_sets=list(sets),years=sorted(years),
                   bounds=bounds,search=search,likes=[int(likes.min()),int(likes.max())],

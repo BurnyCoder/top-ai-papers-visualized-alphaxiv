@@ -48,13 +48,26 @@ def study_figures(folder,evaluation,threshold=None):
         plt.close(fig)
     rows=evaluation["seeds"]; seeds=[r["seed"] for r in rows]
     fig,axs=plt.subplots(1,2,figsize=(10,3.45),layout="constrained")
-    for key,name,c in [("umap_recall","UMAP","#006e59"),("pca_recall","PCA","#aa532e"),("shuffled_recall","Shuffled","#6d7280")]:
-        axs[0].plot(seeds,[r[key] for r in rows],marker="o",ms=3,label=name,color=c)
-    for key,name,c in [("ari_all","ARI incl. unassigned","#5653a4"),("jointly_assigned_fraction","Jointly assigned fraction","#087966")]:
-        axs[1].plot(seeds,[r[key] for r in rows],marker="o",ms=3,label=name,color=c)
+    methods=[("umap_recall","UMAP","#006e59"),("pca_recall","PCA","#aa532e"),("shuffled_recall","Shuffled","#6d7280")]
+    if len(rows)==1:
+        row=rows[0]
+        for key,name,color in methods:axs[0].bar(name,row[key],color=color)
+        for key,name,color in (("tag_agreement","Observed tags","#006e59"),("shuffled_tag_agreement","Permuted tags","#6d7280")):
+            fraction=row[key]["fraction"]
+            axs[1].bar(name,np.nan if fraction is None else fraction,color=color)
+            if fraction is None:axs[1].text(name,.03,"n/a",ha="center")
+        axs[1].set_title("Tagged within-cluster pairs")
+        axs[1].set_ylabel("Fraction sharing a subject")
+        axs[1].set_ylim(0,1)
+    else:
+        for key,name,c in methods:
+            axs[0].plot(seeds,[r[key] for r in rows],marker="o",ms=3,label=name,color=c)
+        for key,name,c in [("ari_all","ARI incl. unassigned","#5653a4"),("jointly_assigned_fraction","Jointly assigned fraction","#087966")]:
+            axs[1].plot(seeds,[r[key] for r in rows],marker="o",ms=3,label=name,color=c)
+        axs[1].set_title("Cluster stability against seed 42");axs[1].set_ylim(-.03,1.05)
+        for ax in axs:ax.legend(fontsize=8,frameon=False);ax.set_xlabel("UMAP seed")
     axs[0].set_title("Original neighbors retained");axs[0].set_ylabel("Mean recall at 10");axs[0].set_ylim(bottom=0)
-    axs[1].set_title("Cluster stability against seed 42");axs[1].set_ylim(-.03,1.05)
-    for ax in axs: ax.legend(fontsize=8,frameon=False);ax.set_xlabel("UMAP seed");ax.grid(axis="y",alpha=.18)
+    for ax in axs:ax.grid(axis="y",alpha=.18)
     save(fig,"metrics.png")
     fig,ax=plt.subplots(figsize=(10,2.25));ax.axis("off");ax.set_xlim(0,1);ax.set_ylim(0,1)
     population="all paper groups" if threshold is None else f"likes > {threshold}"

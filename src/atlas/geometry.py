@@ -17,8 +17,7 @@ from sklearn.metrics import adjusted_rand_score
 from threadpoolctl import threadpool_limits
 
 from .io import LOG, load_arrays, read_json, save_arrays, save_json
-
-SEEDS = tuple(range(42,52))
+from .seed_schedule import SEEDS
 
 
 def lowest(values,k):

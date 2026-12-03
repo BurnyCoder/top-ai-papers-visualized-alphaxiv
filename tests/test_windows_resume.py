@@ -57,9 +57,10 @@ def test_logon_recovers_only_a_previously_started_cpu_audit(tmp_path, monkeypatc
     assert len(calls) == 2
 
 
-def test_dashboard_follows_new_worker_past_previous_stopped_status(monkeypatch):
+@pytest.mark.parametrize("old_stage",["Stopped","Display map published with sensitivity seeds deferred"])
+def test_dashboard_follows_new_worker_past_old_terminal_status(monkeypatch,old_stage):
     mirror = run_path("scripts/publish_progress.py")["mirror"]
-    stages = iter(["Stopped", "Exact original-space cosine neighbors", "Full edition published"])
+    stages = iter([old_stage, "Exact original-space cosine neighbors", "Full edition published"])
     sent = []
     def send(command, **kwargs):
         import json
@@ -71,4 +72,4 @@ def test_dashboard_follows_new_worker_past_previous_stopped_status(monkeypatch):
     monkeypatch.setattr(mirror.__globals__["time"], "sleep", lambda _: None)
     monkeypatch.setattr(subprocess, "run", send)
     mirror("fixture", 300)
-    assert sent == ["Stopped", "Exact original-space cosine neighbors", "Full edition published"]
+    assert sent == [old_stage, "Exact original-space cosine neighbors", "Full edition published"]

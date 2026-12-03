@@ -2,6 +2,8 @@
 
 The all-papers extension collects the chronological feed across every like count and calculates the exact embedding cost before serving a new map. [Full-catalog protocol](all/preregistration.md) · [Full-catalog run matrix](all/planned-runs.md)
 
+The full-catalog release now publishes the seed-42 map, its controls, topic names and a single-seed paper first. Seeds 43–51 and their aggregate results await explicit resumption. [Scheduling amendment](all/planned-runs.md) · [Snapshot schedule](../results/2026-11-30-all/seed-schedule.json)
+
 1. Publish the evidence review, protocol and run matrix before inference.
 2. Build and push the collector, hosted embedding and naming stages, numerical analysis, tests and static explorer.
 3. Collect the all-time paper feed twice, check membership and freeze a dated snapshot.
