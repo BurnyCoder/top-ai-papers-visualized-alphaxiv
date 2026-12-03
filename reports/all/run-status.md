@@ -1,10 +1,10 @@
 # Full-catalog status
 
-Recorded 2026-12-02T19:40:25+00:00.
+Recorded 2026-12-03T11:33:18+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **Exact original-space cosine neighbors** at 2026-12-02T19:38:29+00:00. It has processed 133,376 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The current worker reports **Exact original-space cosine neighbors** at 2026-12-03T11:26:46+00:00. It has processed 3,249,408 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
 The local text-embedding-3-large matrix contains 3,502,876 papers with 3,072 values per row. Embedding receipts total USD 53.68. [Matrix receipt](../../results/2026-11-30-all/embedding-info.json) · [Spend](../../results/2026-11-30-all/batch-spend.json) Across 889 batches, OpenAI reported 57,638 successful requests and 0 failed. [Final provider counts](../../results/2026-11-30-all/embedding-processing.json)
 
@@ -35,7 +35,7 @@ The first parallel group processed 19,999,967 tokens in 326 seconds from first j
 
 The dispatcher can submit 4 files concurrently. At a constant capacity of 20,000,000 pending tokens, the input would fill about 42 queues. If each queue cleared in 15 or 60 minutes, embeddings would take about 10.5 or 42 hours respectively. The worker tests larger capacities, within the project’s shared quota. [OpenAI Batch limits](https://developers.openai.com/api/docs/guides/batch#rate-limits)
 
-The full-catalog GPU search advanced from 87,552 to 133,376 completed queries between 2026-12-02T19:24:34+00:00 and 2026-12-02T19:38:29+00:00. Throughput was 54.88 queries per second. At that rate the remaining graph work at the last checkpoint would take 17.1 hours of uninterrupted execution. Projection, clustering and publication follow. [Measured checkpoint intervals](../../results/2026-11-30-all/graph-timings.json)
+The full-catalog GPU search advanced from 87,552 to 3,249,408 completed queries between 2026-12-02T19:24:34+00:00 and 2026-12-03T11:26:46+00:00. Throughput was 54.77 queries per second. At that rate the remaining graph work at the last checkpoint would take 1.3 hours of uninterrupted execution. Projection, clustering and publication follow. [Measured checkpoint intervals](../../results/2026-11-30-all/graph-timings.json)
 
 On NVIDIA GeForce RTX 5070 Laptop GPU, the measured median tile throughput implies 8.5 hours of score comparisons and selection. The fastest and slowest steady tiles imply 6.7–25.9 hours. At the observed query-block size, 370 logical matrix scans read 15.9 TB. If every byte came from storage at a sustained 100 MB/s, reads alone would take 44.2 hours. The OS cache, workstation load and tile size affect actual timings. The full projections and release will have their own timings. [All tile measurements](../../results/2026-11-30-all/graph-throughput-pilot.json)
 
