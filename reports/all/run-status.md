@@ -1,18 +1,20 @@
 # Full-catalog status
 
-Recorded 2026-12-03T11:51:08+00:00.
+Recorded 2026-12-03T13:19:05+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **Exact original-space cosine neighbors** at 2026-12-03T11:41:21+00:00. It has processed 3,295,232 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The current worker reports **Verify saved embedding matrix** at 2026-12-03T13:17:23+00:00. It has processed 0 of 1 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
 The local text-embedding-3-large matrix contains 3,502,876 papers with 3,072 values per row. Embedding receipts total USD 53.68. [Matrix receipt](../../results/2026-11-30-all/embedding-info.json) · [Spend](../../results/2026-11-30-all/batch-spend.json) Across 889 batches, OpenAI reported 57,638 successful requests and 0 failed. [Final provider counts](../../results/2026-11-30-all/embedding-processing.json)
 
 All 54 embedding files were verified on Hugging Face at 2026-12-02T08:44:19+00:00. They cover 3,502,876 paper rows. [Download index](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/1a804aafc01e4b5a1ecc8db32d8e080e177960d2/snapshots/2026-11-30-all/embeddings/index.json) · [Verification receipt](../../results/2026-11-30-all/public-embedding-verification.json)
 
-The neighbor IDs and distances for the first 87,552 papers retained their checksums after the restarted GPU committed another 45,824 papers. The new rows passed checks for valid, distinct IDs and sorted finite distances. The independent ranking audit follows graph completion. [Checkpoint verification](../../results/2026-11-30-all/graph-restart-verification.json)
+The neighbor IDs and distances for the first 87,552 papers retained their checksums after the restarted GPU committed another 45,824 papers. The new rows passed checks for valid, distinct IDs and sorted finite distances. [Checkpoint verification](../../results/2026-11-30-all/graph-restart-verification.json)
 
-On 8,192 historical papers, one CPU worker took 3.05 seconds on average to compute the audit reference and four took 1.12 seconds (2.72× speedup). 4 of 4 runs returned the same 29 ranked IDs for all 128 sampled papers. The full-catalog reference can run while the GPU finishes its graph. [Paired timing measurements](../../results/2026-11-30-all/parallel-audit-pilot.json)
+On 8,192 historical papers, one CPU worker took 3.05 seconds on average to compute the audit reference and four took 1.12 seconds (2.72× speedup). 4 of 4 runs returned the same 29 ranked IDs for all 128 sampled papers. [Paired timing measurements](../../results/2026-11-30-all/parallel-audit-pilot.json)
+
+The independent CPU check compared 29 ranked neighbors for each of 128 sampled papers against the completed GPU graph. Each query had 3,502,875 other papers as candidates. The number of sampled rows with any difference was **0**. The reference used 4 workers and took 31.9 minutes in its final invocation. During that interval, committed GPU rows increased from 3,295,232 to 3,341,056. [Sample and comparison](../../results/2026-11-30-all/neighbor-audit.json) · [Overlap timing](../../results/2026-11-30-all/parallel-audit-run.json)
 
 OpenAI accepted the first 24 embedding batches, covering 19,999,967 tokens. The ledger reserved USD 1.30 for those jobs. [Submission receipt](../../results/2026-11-30-all/initial-batch-queue.json) By 2026-12-01T00:40:56+00:00, 24 batches had completed and OpenAI reported 1,510 successful requests and 0 failed requests. [Provider observation](../../results/2026-11-30-all/initial-provider-observation.json) Median creation-to-completion time among the finished jobs was 103 seconds.
 
@@ -37,7 +39,7 @@ The first parallel group processed 19,999,967 tokens in 326 seconds from first j
 
 The dispatcher can submit 4 files concurrently. At a constant capacity of 20,000,000 pending tokens, the input would fill about 42 queues. If each queue cleared in 15 or 60 minutes, embeddings would take about 10.5 or 42 hours respectively. The worker tests larger capacities, within the project’s shared quota. [OpenAI Batch limits](https://developers.openai.com/api/docs/guides/batch#rate-limits)
 
-The full-catalog GPU search advanced from 87,552 to 3,249,408 completed queries between 2026-12-02T19:24:34+00:00 and 2026-12-03T11:26:46+00:00. Throughput was 54.77 queries per second. At that rate the remaining graph work at the last checkpoint would take 1.3 hours of uninterrupted execution. Projection, clustering and publication follow. [Measured checkpoint intervals](../../results/2026-11-30-all/graph-timings.json)
+The full-catalog GPU search advanced from 87,552 to 3,502,876 completed queries between 2026-12-02T19:24:34+00:00 and 2026-12-03T13:15:31+00:00, averaging 53.15 queries per second. This checkpoint contains every graph row. The last 45,824-row GPU interval before the CPU scan took 14.6 minutes. Overlapping intervals of the same size took 26.2, 25.7 minutes. Both jobs read the same embedding file. Measuring total time saved would require a comparable full run with the jobs scheduled consecutively. [Measured checkpoint intervals](../../results/2026-11-30-all/graph-timings.json)
 
 On NVIDIA GeForce RTX 5070 Laptop GPU, the measured median tile throughput implies 8.5 hours of score comparisons and selection. The fastest and slowest steady tiles imply 6.7–25.9 hours. At the observed query-block size, 370 logical matrix scans read 15.9 TB. If every byte came from storage at a sustained 100 MB/s, reads alone would take 44.2 hours. The OS cache, workstation load and tile size affect actual timings. The full projections and release will have their own timings. [All tile measurements](../../results/2026-11-30-all/graph-throughput-pilot.json)
 

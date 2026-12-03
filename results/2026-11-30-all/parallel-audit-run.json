@@ -1,0 +1,17 @@
+{
+  "snapshot": "2026-11-30-all",
+  "vectors_sha256": "f0f9e47ca0ce4cfc7d0a9b04d12d13b7aad2b2abc232b2437963e2fc481cec99",
+  "workers": 4,
+  "started_at": "2026-12-03T11:51:28+00:00",
+  "graph_rows_at_start": 3295232,
+  "stage": "Independent graph audit passed",
+  "done": 3502876,
+  "total": 3502876,
+  "updated_at": "2026-12-03T13:15:32+00:00",
+  "queries": 128,
+  "reference_ready_at": "2026-12-03T12:23:20+00:00",
+  "reference_seconds_this_invocation": 1911.4059802999982,
+  "graph_rows_at_reference_ready": 3341056,
+  "ranked_ids_sha256": "ff0154f6544112cbb9c7fa0933818dcaac74d096172655dc140fbb5798c76230",
+  "mismatched_rows": 0
+}
