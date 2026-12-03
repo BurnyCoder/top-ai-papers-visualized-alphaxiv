@@ -59,7 +59,15 @@ def save_json(path, value, *, compact=False):
 
 
 def read_json(path):
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    """A reader woken by a Windows rename can briefly encounter a sharing violation."""
+    path = Path(path)
+    for attempt in range(7):
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except PermissionError:
+            if attempt == 6:
+                raise
+            time.sleep(0.01 * attempt)
 
 
 def save_arrays(path, **arrays):

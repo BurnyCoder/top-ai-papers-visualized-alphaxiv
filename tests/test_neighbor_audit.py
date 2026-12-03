@@ -25,6 +25,28 @@ def quiet(*args, **kwargs):
     pass
 
 
+def test_reader_retries_a_transient_checkpoint_share_lock(tmp_path, monkeypatch):
+    from pathlib import Path
+    import atlas.io
+    state = tmp_path/"graph-progress.json"
+    save_json(state, dict(done=17))
+    read = Path.read_text
+    attempts = []
+    def locked(path, **kwargs):
+        attempts.append(path)
+        if len(attempts) < 3:
+            raise PermissionError("checkpoint is being renamed")
+        return read(path, **kwargs)
+    monkeypatch.setattr(Path, "read_text", locked)
+    monkeypatch.setattr(atlas.io.time, "sleep", lambda _: None)
+    assert read_json(state) == {"done":17} and attempts == [state]*3
+    def denied(path, **kwargs):
+        raise PermissionError("persistent access failure")
+    monkeypatch.setattr(Path, "read_text", denied)
+    with pytest.raises(PermissionError, match="persistent"):
+        read_json(state)
+
+
 def test_parallel_reference_matches_serial_and_resumes(tmp_path):
     x, knn = fixture()
     one, baseline = prepare_reference(tmp_path/"one", x, "frozen", 7, quiet, workers=1, block=11)
