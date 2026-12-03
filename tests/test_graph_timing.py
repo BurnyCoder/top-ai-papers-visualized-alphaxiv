@@ -81,3 +81,19 @@ def test_timing_keeps_separate_runs_and_requires_advancing_rows(tmp_path):
     with pytest.raises(ValueError):
         record(tmp_path, invalid)
     assert "invalid.log" not in read_json(tmp_path / "graph-timings.json")["runs"]
+
+
+def test_pca_restart_requires_a_new_fit_after_the_kernel_boot(tmp_path):
+    recorder=run_path("scripts/full_status.py")["record_pca_restart"]
+    folder=tmp_path/"fixture"
+    previous,current=tmp_path/"fixture-old.log",tmp_path/"fixture-new.log"
+    prefix=" INFO Cluster ten-dimensional PCA baseline "
+    previous.write_text("2026-12-03T10:00:00Z"+prefix+"0/1\n")
+    current.write_text("2026-12-03T12:06:00Z INFO Verify saved embedding matrix 1/1\n"
+                       "2026-12-03T12:07:00Z"+prefix+"0/1\n")
+    args=(folder,"2026-12-03T12:00:00Z","2026-12-03T12:01:00Z",previous,current)
+    recorder(*args)
+    event=read_json(folder/"pca-restarts.json")["events"][current.name]
+    assert event["prior_elapsed_to_shutdown_seconds"]==7200
+    with previous.open("a") as out:out.write("2026-12-03T11:00:00Z"+prefix+"1/1\n")
+    with pytest.raises(ValueError,match="interrupted"):recorder(*args)
