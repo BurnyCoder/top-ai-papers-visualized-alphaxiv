@@ -129,6 +129,17 @@ def make_report(folder):
                           f"{check['new_rows_checked']:,} papers. The new rows passed checks for valid, distinct "
                           f"IDs and sorted finite distances. The independent ranking audit follows graph completion. "
                           f"[Checkpoint verification]({files}/{recovered.name})"])
+    audit_pilot = folder / "parallel-audit-pilot.json"
+    if audit_pilot.is_file():
+        pilot = read_json(audit_pilot)
+        serial, parallel = (mean(r["seconds"] for r in pilot["runs"] if r["workers"] == w) for w in (1,4))
+        matches = sum(r["identical_ids"] for r in pilot["runs"])
+        lines.extend(["", f"On {pilot['rows']:,} historical papers, one CPU worker took {serial:.2f} seconds "
+                      f"on average to compute the audit reference and four took {parallel:.2f} seconds "
+                      f"({pilot['speedup']:.2f}× speedup). {matches} of {len(pilot['runs'])} runs returned the "
+                      f"same {pilot['neighbors_checked']} ranked IDs for all {pilot['queries']} sampled papers. "
+                      f"The full-catalog reference can run while the GPU finishes its graph. "
+                      f"[Paired timing measurements]({files}/{audit_pilot.name})"])
     measured = folder / "initial-provider-observation.json"
     launch = read_json(receipt) if receipt.is_file() else {}
     observed = read_json(measured) if measured.is_file() else {}

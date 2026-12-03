@@ -1,16 +1,18 @@
 # Full-catalog status
 
-Recorded 2026-12-03T11:33:18+00:00.
+Recorded 2026-12-03T11:51:08+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **Exact original-space cosine neighbors** at 2026-12-03T11:26:46+00:00. It has processed 3,249,408 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The current worker reports **Exact original-space cosine neighbors** at 2026-12-03T11:41:21+00:00. It has processed 3,295,232 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
 The local text-embedding-3-large matrix contains 3,502,876 papers with 3,072 values per row. Embedding receipts total USD 53.68. [Matrix receipt](../../results/2026-11-30-all/embedding-info.json) · [Spend](../../results/2026-11-30-all/batch-spend.json) Across 889 batches, OpenAI reported 57,638 successful requests and 0 failed. [Final provider counts](../../results/2026-11-30-all/embedding-processing.json)
 
 All 54 embedding files were verified on Hugging Face at 2026-12-02T08:44:19+00:00. They cover 3,502,876 paper rows. [Download index](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/1a804aafc01e4b5a1ecc8db32d8e080e177960d2/snapshots/2026-11-30-all/embeddings/index.json) · [Verification receipt](../../results/2026-11-30-all/public-embedding-verification.json)
 
 The neighbor IDs and distances for the first 87,552 papers retained their checksums after the restarted GPU committed another 45,824 papers. The new rows passed checks for valid, distinct IDs and sorted finite distances. The independent ranking audit follows graph completion. [Checkpoint verification](../../results/2026-11-30-all/graph-restart-verification.json)
+
+On 8,192 historical papers, one CPU worker took 3.05 seconds on average to compute the audit reference and four took 1.12 seconds (2.72× speedup). 4 of 4 runs returned the same 29 ranked IDs for all 128 sampled papers. The full-catalog reference can run while the GPU finishes its graph. [Paired timing measurements](../../results/2026-11-30-all/parallel-audit-pilot.json)
 
 OpenAI accepted the first 24 embedding batches, covering 19,999,967 tokens. The ledger reserved USD 1.30 for those jobs. [Submission receipt](../../results/2026-11-30-all/initial-batch-queue.json) By 2026-12-01T00:40:56+00:00, 24 batches had completed and OpenAI reported 1,510 successful requests and 0 failed requests. [Provider observation](../../results/2026-11-30-all/initial-provider-observation.json) Median creation-to-completion time among the finished jobs was 103 seconds.
 
