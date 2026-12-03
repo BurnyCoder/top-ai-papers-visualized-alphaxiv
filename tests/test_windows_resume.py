@@ -37,6 +37,23 @@ def test_logon_does_not_create_a_replacement_snapshot(tmp_path):
     assert not (tmp_path / "results").exists()
 
 
+def test_logon_recovers_only_a_previously_started_cpu_audit(tmp_path, monkeypatch):
+    resume = run_path("scripts/resume_windows.py")["resume"]
+    folder = tmp_path/"results"/"overlap"
+    work = folder/"work"
+    work.mkdir(parents=True)
+    (folder/"manifest.json").write_text("{}")
+    (work/"parallel-audit-status.json").write_text("{}")
+    calls = []
+    monkeypatch.setattr(subprocess, "Popen", lambda command, **options: calls.append(command))
+    with FileLock(work/"study-driver.lock"), FileLock(work/"progress-mirror.lock"):
+        resume(tmp_path, "overlap")
+        assert len(calls) == 1 and calls[0][-2:] == ["scripts/prepare_neighbor_audit.py", "overlap"]
+        (folder/"neighbor-audit.json").write_text("{}")
+        resume(tmp_path, "overlap")
+    assert len(calls) == 1
+
+
 def test_dashboard_follows_new_worker_past_previous_stopped_status(monkeypatch):
     mirror = run_path("scripts/publish_progress.py")["mirror"]
     stages = iter(["Stopped", "Exact original-space cosine neighbors", "Full edition published"])

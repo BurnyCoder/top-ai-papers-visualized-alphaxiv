@@ -88,6 +88,8 @@ def compare(folder, knn, fingerprint, sample, expected):
 
 def audit_graph(folder, vectors, knn, fingerprint, progress, *, workers=WORKERS):
     """The normal pipeline reads the same reference that can be prepared during GPU construction."""
+    if knn.ndim != 2 or len(knn) != len(vectors) or not 1 < knn.shape[1] <= len(vectors):
+        raise ValueError("Audit graph dimensions differ from the frozen embedding matrix")
     sample = sample_rows(len(vectors))
     output = folder/"neighbor-audit.json"
     if output.is_file():
@@ -108,6 +110,8 @@ def compare_finished_graph(folder, fingerprint, shape, sample, expected):
     n,d = shape
     if (state["fingerprint"],state["n"],state["d"],state["k"]) != (fingerprint,n,d,expected.shape[1]+1):
         raise ValueError("Graph checkpoint belongs to a different frozen reference")
+    if not 0 <= state["done"] <= n:
+        raise ValueError("Invalid committed graph boundary")
     if state["done"] < n:
         return None
     knn = np.load(graph/"knn-indices.npy", mmap_mode="r", allow_pickle=False)

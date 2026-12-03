@@ -61,3 +61,30 @@ def test_sidecar_waits_for_durable_graph_and_detects_changed_rank(tmp_path):
     with pytest.raises(ValueError, match="different neighbor"):
         audit_graph(tmp_path, x, knn, "frozen", quiet)
     assert read_json(tmp_path/"neighbor-audit.json")["mismatched_rows"] == 1
+
+
+def test_dashboard_shows_independent_cpu_and_gpu_counters(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    from pathlib import Path
+    from runpy import run_path
+    mirror = run_path("scripts/publish_progress.py")["mirror"]
+    results = tmp_path/"results"
+    local = results/"progress.json"
+    save_json(local, dict(stage="Exact original-space cosine neighbors", snapshot="fixture", done=18, total=100))
+    save_json(results/"fixture"/"work"/"parallel-audit-status.json",
+              dict(snapshot="fixture", stage="reference", done=42, total=100, queries=10, workers=4, updated_at="sample"))
+    sent = []
+    def publish(command, **kwargs):
+        sent.append(json.loads(Path(command[3]).read_text(encoding="utf-8")))
+        return subprocess.CompletedProcess(command, 0)
+    monkeypatch.setitem(mirror.__globals__, "ROOT", tmp_path)
+    monkeypatch.setitem(mirror.__globals__, "RESULTS", results)
+    monkeypatch.setattr(mirror.__globals__["shutil"], "which", lambda _: "hf")
+    monkeypatch.setattr(subprocess, "run", publish)
+    monkeypatch.setattr(mirror.__globals__["time"], "sleep",
+                        lambda _: save_json(local, dict(stage="Full edition published", snapshot="fixture")))
+    mirror("fixture", 300)
+    assert sent[0]["done"] == 18 and sent[0]["cpu_audit_candidates_per_query"] == 42
+    assert sent[0]["cpu_audit_workers"] == 4 and sent[0]["cpu_audit_queries"] == 10
+    assert "cpu_audit_stage" not in sent[-1]

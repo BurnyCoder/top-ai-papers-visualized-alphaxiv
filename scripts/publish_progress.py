@@ -40,6 +40,15 @@ def mirror(snapshot,interval):
             raise RuntimeError("Another snapshot owns the local dashboard")
         safe = {k:v for k,v in state.items() if k in FIELDS}
         safe.setdefault("api_limit_usd",65)
+        if state["stage"] in ("Exact original-space cosine neighbors", "Audit original neighbors against every paper",
+                              "Compute independent CPU neighbor reference"):
+            path = RESULTS/snapshot/"work"/"parallel-audit-status.json"
+            if path.is_file():
+                audit = read_json(path)
+                if audit.get("snapshot") == snapshot:
+                    safe.update(cpu_audit_stage=audit["stage"], cpu_audit_workers=audit["workers"],
+                                cpu_audit_queries=audit["queries"], cpu_audit_candidates_per_query=audit["done"],
+                                cpu_audit_total_candidates=audit["total"], cpu_audit_updated_at=audit["updated_at"])
         if state["stage"]=="Price frozen embedding inputs":
             folder=RESULTS/snapshot
             price=folder/"independent-price-audit.json"
