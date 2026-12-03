@@ -79,6 +79,8 @@ The spending forecast was measured before the census using randomly selected pai
 
 ## Scheduling the seed sensitivity runs
 
+The 2D PCA control can be measured as soon as the verified PCA coordinates and audited original-neighbor graph are available. Run `uv run python -m atlas.pca_baseline <id>` to score every paper and exhaustively check the sampled PCA rankings. The primary evaluation reuses the saved score after checking both input digests.
+
 For a frozen edition, `uv run atlas sensitivity defer --snapshot <id>` saves the scheduling decision across restarts. The study finishes the seed-42 geometry, evaluates its controls, names the clusters and publishes the searchable map and downloads. The pinned Hub directory `seed-42-report/` includes the dated paper, figures and a Markdown summary of the measured scores. The preregistered ten-seed interval and cluster stability stay pending. A deferred edition with verified Pages and Hub receipts needs no running worker.
 
 To rebuild the first map in a fresh checkout, use `uv run python scripts/restore_full.py <id> --display-revision <commit> --without-vectors`, then `uv run atlas build --snapshot <id>`. The map's verification receipt gives the immutable Hub commit. The restore checks every consumed input against its digest. Omit `--without-vectors` to restore the full embedding matrix too.

@@ -1,7 +1,7 @@
 """Reproduce the dated progress comparison from the census, earlier evaluations and workstation timings."""
 import argparse
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from math import ceil
 from pathlib import Path
@@ -139,6 +139,16 @@ def make_report(folder):
     if progress.get("snapshot") == folder.name and progress.get("total"):
         lines[-1] += f" It has processed {progress['done']:,} of {progress['total']:,} units in that stage."
     lines[-1] += f" [Live progress]({PAGES}all/progress.html)"
+    baseline=folder/"pca-baseline-recall.json"
+    if baseline.is_file():
+        score=read_json(baseline)
+        checked=score["audit"]
+        lines.extend(["", f"The 2D PCA plane retained **{score['mean_recall']:.4%}** of the original ten nearest "
+                      f"neighbors across all {score['papers']:,} papers ({score['matched_neighbors']:,} matches "
+                      f"among {score['possible_matches']:,} directed neighbor positions). The exhaustive check "
+                      f"found {checked['mismatched_rows']} differing rows among {len(checked['query_rows']):,} sampled "
+                      f"papers, each compared with {checked['candidates_per_query']:,} candidates. "
+                      f"[Full-catalog PCA score]({files}/{baseline.name})"])
     held = sensitivity_deferred(folder)
     if held:
         lines.extend(["", f"Seed {SEEDS[0]} supplies the first public map and its topic clusters. "
@@ -273,6 +283,14 @@ def make_report(folder):
                           "editions' per-paper rates carry over despite the larger graph, available RAM and change "
                           "of HDBSCAN implementation. Scoring, topic naming, uploads and release checks add time. "
                           f"[Historical timing evidence]({files}/{history.name})"])
+            if (stage=="Cluster ten-dimensional PCA baseline" and progress.get("snapshot")==folder.name
+                    and progress["done"]==0):
+                start=datetime.fromisoformat(progress["updated_at"])
+                end=[start+timedelta(hours=profile["power_hours"]+t) for t in (low,high)]
+                lines.extend(["", f"The current clustering attempt began at {start:%Y-%m-%d %H:%M} UTC. "
+                              f"From that start the scenarios above place completion of the seed-42 geometry between "
+                              f"{end[0]:%Y-%m-%d %H:%M} and {end[1]:%Y-%m-%d %H:%M} UTC. "
+                              "They exclude scoring the UMAP layouts, naming, export and publication."])
     pca_public = folder/"public-pca-verification.json"
     if pca_public.is_file():
         receipt_pca = read_json(pca_public)

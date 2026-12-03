@@ -14,6 +14,8 @@ Numeric estimates made before freezing the census are planning inputs. Record me
 
 On 3 December 2026, before any full-catalog UMAP scores were available, the owner deferred the nine repeat fits. Seed 42 still uses a separate 2D layout, 10D clustering space, ten-PC clustering ablation and held-out subject tags. The first map may publish with its PCA and shuffled control scores, named topics and downloads. The registered ten-seed mean, 95% interval and cross-seed stability await explicit resumption. No date has been assigned to the repeats. [Dated scheduling decision](../../results/2026-11-30-all/seed-schedule.json)
 
+After the next Windows restart, schedule the deterministic 2D PCA control alongside the clustering work. Count the intersection of each paper's ten PCA neighbors with its ten frozen embedding neighbors, using four CPU workers for exact Euclidean queries. Use the existing original-neighbor audit rows to check all ten PCA ranks against an exhaustive squared-distance scan, with stable group-ID ties. Record integer hits, denominator, input digests and audit results. Reuse this score in the registered comparison when both input digests match. [Preregistered metric](preregistration.md) · [SciPy exact queries and workers](https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.cKDTree.query.html)
+
 The owner approved the large encoder and Luna via OpenAI Batch, with an incremental USD 65 limit for this edition. The collection amendment specifies the dated head anchor and how to certify overlapping chronological pages. [Amendment](collection-amendment.md)
 
 The [numerical protocol](numerical-protocol.md) specifies out-of-core cosine retrieval, PCA and the minimum-samples convention for exact density clustering.

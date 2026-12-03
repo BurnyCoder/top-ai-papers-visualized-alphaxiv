@@ -1,17 +1,16 @@
 """Full-population projections, independent density clusters and the registered seed comparison."""
 import gc
-import hashlib
 import json
 import os
 
 import numpy as np
-from scipy.spatial import cKDTree
 from scipy.stats import t
 from threadpoolctl import threadpool_limits
 
 from .batch_run import artifacts
 from .collect import CATEGORIES
 from .full_neighbors import build_graph
+from .full_recall import recall, reference_digest
 from .geometry import SEEDS, cluster_metrics, projection
 from .io import census_stream, now, read_json, save_json
 from .neighbor_audit import audit_graph
@@ -117,38 +116,13 @@ def main_arrays(folder,progress):
     return vectors,knn,dist,pca,seed
 
 
-def recall(xy,reference,*,block=16384):
-    """Exact 2D tree queries; collect every equidistant candidate when a boundary is tied."""
-    p = np.asarray(xy,dtype="f8")
-    tree = cKDTree(p)
-    correct = 0
-    for i in range(0,len(p),block):
-        end = min(i+block,len(p))
-        distances,idx = tree.query(p[i:end],k=12,eps=0)
-        distances[idx==np.arange(i,end)[:,None]] = np.inf
-        order = np.lexsort((idx,distances),axis=1)
-        near = np.take_along_axis(idx,order[:,:10],axis=1)
-        ranked = np.take_along_axis(distances,order[:,9:11],axis=1)
-        for r in np.flatnonzero(ranked[:,0]==ranked[:,1]):
-            options = np.asarray(tree.query_ball_point(p[i+r],np.nextafter(ranked[r,0],np.inf)),dtype="i8")
-            options = options[options!=i+r]
-            delta = p[options]-p[i+r]
-            squared = np.einsum("ij,ij->i",delta,delta)
-            near[r] = options[np.lexsort((options,squared))[:10]]
-        correct += int(np.any(near[:,:,None]==reference[i:end,None,:10],axis=2).sum())
-    return correct/(len(p)*10)
-
-
 def evaluate_full(folder,progress,*,display_only=False):
     if not display_only and sensitivity_deferred(folder):
         raise ValueError("The sensitivity seeds are deferred for this snapshot")
     root = artifacts(folder)
     vectors,knn,dist,pca,base = main_arrays(folder,progress)
     reference = knn[:,1:11]
-    digest = hashlib.sha256()
-    for i in range(0,len(reference),65536):
-        digest.update(reference[i:i+65536].astype("<i4",copy=False).tobytes())
-    fingerprint = digest.hexdigest()
+    fingerprint = reference_digest(reference)
     display_path=folder/"display-seed.json"
     display=read_json(display_path) if display_path.exists() else {}
     if display.get("reference_sha256")!=fingerprint:display={}
@@ -160,7 +134,8 @@ def evaluate_full(folder,progress,*,display_only=False):
     bits = {tag:1<<i for i,tag in enumerate(sorted(CATEGORIES))}
     with census_stream(folder) as stream:
         masks = np.fromiter((sum(bits[tag] for tag in json.loads(s)["subjects"]) for s in stream),dtype=object,count=len(vectors))
-    pca_score = display["metrics"]["pca_recall"] if display else recall(pca[:,:2],reference)
+    from .pca_baseline import saved_score
+    pca_score = display["metrics"]["pca_recall"] if display else saved_score(folder,pca,reference,fingerprint)
     scores = []
     seeds=(42,) if display_only else SEEDS
     with threadpool_limits(limits=4):

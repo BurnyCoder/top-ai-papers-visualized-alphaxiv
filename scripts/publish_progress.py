@@ -40,6 +40,12 @@ def mirror(snapshot,interval):
         if state.get("snapshot")!=snapshot:
             raise RuntimeError("Another snapshot owns the local dashboard")
         safe = {k:v for k,v in state.items() if k in FIELDS}
+        if state["stage"] in ("Verify saved embedding matrix","Cluster ten-dimensional PCA baseline",
+                              "Cluster ten-dimensional UMAP","UMAP in 2 dimensions","UMAP in 10 dimensions"):
+            safe.setdefault("device","CPU")
+        baseline=RESULTS/snapshot/"pca-baseline-recall.json"
+        if baseline.is_file():
+            safe["pca_recall_at_10_percent"]=round(100*read_json(baseline)["mean_recall"],4)
         held=sensitivity_deferred(RESULTS/snapshot)
         if held:
             safe["sensitivity_seeds"]="43–51 deferred"
