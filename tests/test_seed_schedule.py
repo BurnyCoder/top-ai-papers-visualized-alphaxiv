@@ -1,5 +1,6 @@
 """Use the frozen snapshot and the production release entry points to check a sensitivity hold."""
 import hashlib
+import subprocess
 import sys
 from pathlib import Path
 
@@ -15,15 +16,20 @@ from test_full_release import fixture, report_inputs
 
 
 def test_repeated_defer_and_explicit_resume(tmp_path):
-    save_json(tmp_path/"manifest.json", {"population": "all paper groups"})
-    assert not sensitivity_deferred(tmp_path)
-    held = schedule_sensitivity(tmp_path, defer=True)
-    assert sensitivity_deferred(tmp_path) and held["sensitivity_seeds"] == list(SEEDS[1:])
-    assert schedule_sensitivity(tmp_path, defer=True) == held
+    folder=tmp_path/"results"/"fixture"
+    save_json(folder/"manifest.json", {"population": "all paper groups"})
+    assert not sensitivity_deferred(folder)
+    held = schedule_sensitivity(folder, defer=True)
+    assert sensitivity_deferred(folder) and held["sensitivity_seeds"] == list(SEEDS[1:])
+    assert schedule_sensitivity(folder, defer=True) == held
+    attempted=subprocess.run([sys.executable,"-m","atlas.cli","refresh","--snapshot","fixture","--through","evaluate"],
+                             cwd=tmp_path,capture_output=True,text=True)
+    assert attempted.returncode==75 and "deferred" in attempted.stderr
+    assert not (tmp_path/"logs").exists() and not (folder/"evaluation.json").exists()
     with pytest.raises(ValueError, match="deferred"):
-        evaluate_full(tmp_path, lambda *args: pytest.fail("Started numerical work during the hold"))
-    assert schedule_sensitivity(tmp_path, defer=False)["status"] == "enabled"
-    assert not sensitivity_deferred(tmp_path)
+        evaluate_full(folder, lambda *args: pytest.fail("Started numerical work during the hold"))
+    assert schedule_sensitivity(folder, defer=False)["status"] == "enabled"
+    assert not sensitivity_deferred(folder)
 
 
 def test_single_seed_build_validates_all_rows_and_preserves_pending_research(tmp_path):

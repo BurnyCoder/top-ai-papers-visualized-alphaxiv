@@ -71,6 +71,8 @@ def refresh_full(folder,through,estimate,progress):
     if through=="label":return
     from .seed_schedule import sensitivity_deferred
     if sensitivity_deferred(folder):
+        if through=="evaluate" and not (folder/"evaluation.json").is_file():
+            raise RuntimeError("The requested ten-seed evaluation is deferred")
         progress("Display seed complete with sensitivity seeds deferred",1,1,seed=42)
     else:
         evaluate_full(folder,progress)
@@ -120,8 +122,11 @@ def main():
         new_edition=not (folder/"manifest.json").exists() and not any((folder/"work").glob("feed-*"))
         full=full or args.all_papers or (new_edition and args.threshold is None and args.max_api_usd in (None,Decimal(CAP_USD)))
         if full:
+            from .seed_schedule import sensitivity_deferred
             if args.threshold is not None or args.max_api_usd not in (None,Decimal(CAP_USD)):
                 parser.error(f"The registered all-paper edition uses no threshold and a USD {CAP_USD} Batch ceiling")
+            if args.through=="evaluate" and sensitivity_deferred(folder) and not (folder/"evaluation.json").is_file():
+                parser.exit(75,"The nine sensitivity repeats are deferred. The seed-42 map can publish independently.\n")
         elif args.spool_pages:
             parser.error("--spool-pages applies to the full chronological feed")
     folder.mkdir(parents=True, exist_ok=True)

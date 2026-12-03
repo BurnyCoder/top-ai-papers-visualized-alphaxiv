@@ -28,7 +28,7 @@ def publish_data(folder,release,command,get_revision):
     inputs["embeddings/index.json"]=folder/"work"/"hub"/prefix/"embeddings"/"index.json"
     save_json(folder/"display-checksums.json",dict(snapshot=folder.name,files={
               name:{"sha256":file_hash(path),"bytes":path.stat().st_size} for name,path in inputs.items()}))
-    for name in ("display-map-audit.json","display-checksums.json"):
+    for name in ("seed-schedule.json","display-map-audit.json","display-checksums.json"):
         key=prefix+"/"+name
         place(folder/name,staging/key)
         expected[key]=folder/name

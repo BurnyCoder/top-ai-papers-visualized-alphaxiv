@@ -220,6 +220,7 @@ def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("snapshot")
     cli.add_argument("--publish",action="store_true",required=True,help="Publish this run's measured checkpoints")
+    cli.add_argument("--after-current",action="store_true",help="Take over after the running study driver releases its lock")
     cli.add_argument("--start-priced-queue",action="store_true",
                      help="Start embedding a prepared prefix after publishing the independent full-corpus price")
     cli.add_argument("--resume-staged-embeddings",nargs="?",const=0,type=int,metavar="WINDOWS_UPLOAD_PID",
@@ -230,7 +231,9 @@ def main():
     work=folder/"work";work.mkdir(parents=True,exist_ok=True)
     os.environ.setdefault("HF_XET_CACHE",str(work/"hf-xet-cache"))
     CACHE.mkdir(exist_ok=True)
-    with FileLock(str(work/"study-driver.lock"),timeout=0):
+    guard=FileLock(str(work/"study-driver.lock"))
+    if args.after_current:print(now(),"Waiting for the running study driver to finish its current work",flush=True)
+    with guard.acquire(timeout=-1 if args.after_current else 0,poll_interval=15):
         # The standalone collector may already be running, holding the ordinary pipeline lock.
         with FileLock(str(CACHE/"pipeline.lock")):pass
         try:
