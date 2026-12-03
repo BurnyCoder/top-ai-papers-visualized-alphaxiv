@@ -63,6 +63,33 @@ def test_sidecar_waits_for_durable_graph_and_detects_changed_rank(tmp_path):
     assert read_json(tmp_path/"neighbor-audit.json")["mismatched_rows"] == 1
 
 
+def test_restart_after_reference_keeps_its_observed_time(tmp_path, monkeypatch):
+    from runpy import run_path
+    overlap = run_path("scripts/prepare_neighbor_audit.py")["overlap"]
+    x, knn = fixture()
+    root = tmp_path/"work"/"artifacts"
+    graph = root/"graph"
+    graph.mkdir(parents=True)
+    np.save(root/"embeddings.npy", x)
+    np.save(graph/"knn-indices.npy", knn)
+    save_json(tmp_path/"embedding-info.json", dict(rows=len(x), dimensions=x.shape[1], vectors_sha256="frozen"))
+    state = dict(fingerprint="frozen", n=len(x), d=x.shape[1], k=knn.shape[1], done=len(x)-1)
+    save_json(graph/"graph-progress.json", state)
+    def interrupt(_):
+        raise InterruptedError("restart while waiting for the GPU")
+    monkeypatch.setattr(overlap.__globals__["time"], "sleep", interrupt)
+    with pytest.raises(InterruptedError):
+        overlap(tmp_path, 2)
+    before = read_json(tmp_path/"work"/"parallel-audit-status.json")
+    save_json(graph/"graph-progress.json", {**state, "done":len(x)})
+    overlap(tmp_path, 4)
+    after = read_json(tmp_path/"parallel-audit-run.json")
+    assert after["mismatched_rows"] == 0
+    for key in ("workers", "started_at", "reference_ready_at", "reference_seconds_this_invocation",
+                "graph_rows_at_start", "graph_rows_at_reference_ready"):
+        assert after[key] == before[key]
+
+
 def test_dashboard_shows_independent_cpu_and_gpu_counters(tmp_path, monkeypatch):
     import json
     import subprocess

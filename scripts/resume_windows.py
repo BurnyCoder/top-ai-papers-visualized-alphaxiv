@@ -37,7 +37,7 @@ def resume(root, snapshot):
         ("study-driver", ["scripts/run_full_study.py", snapshot, "--publish"]),
         ("progress-mirror", ["scripts/publish_progress.py", "--snapshot", snapshot, "--interval", "300"]),
     ]
-    if (work/"parallel-audit-status.json").is_file() and not (work.parent/"neighbor-audit.json").is_file():
+    if (work/"parallel-audit-status.json").is_file() and not (work.parent/"parallel-audit-run.json").is_file():
         jobs.append(("parallel-audit-worker", ["scripts/prepare_neighbor_audit.py", snapshot]))
     for role, arguments in jobs:
         # The child acquires this same kernel lock on entry, including when two launchers race.
