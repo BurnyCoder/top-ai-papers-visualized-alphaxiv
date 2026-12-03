@@ -6,6 +6,32 @@ import pytest
 from atlas.io import read_json, save_json
 
 
+def test_historical_seed_timing_requires_a_start_before_its_own_checkpoint(tmp_path, monkeypatch):
+    import os
+    from datetime import datetime, timezone
+    record = run_path("scripts/full_status.py")["record_display_timings"]
+    results = tmp_path/"results"
+    logs = tmp_path/"logs"
+    logs.mkdir()
+    monkeypatch.setitem(record.__globals__, "RESULTS", results)
+    monkeypatch.setitem(record.__globals__, "ROOT", tmp_path)
+    monkeypatch.setitem(record.__globals__, "earlier_editions",
+                        lambda: [("10", dict(snapshot="fixture-over-10", n=120))])
+    archive = results/"fixture-over-10"/"work"/"seed-42.npz"
+    archive.parent.mkdir(parents=True)
+    archive.write_bytes(b"fixture checkpoint")
+    end = datetime(2026,1,1,10,5,tzinfo=timezone.utc).timestamp()
+    os.utime(archive, (end,end))
+    line = " INFO Primary UMAP and HDBSCAN 1/2 {'seed': 42}\n"
+    (logs/"fixture-over-10-20260101Z.log").write_text(
+        "2026-01-01T10:00:00Z"+line+"2026-01-01T10:08:00Z"+line, encoding="utf-8")
+    (logs/"fixture-over-10-extra-20260101Z.log").write_text("2026-01-01T10:04:59Z"+line, encoding="utf-8")
+    output = results/"full"
+    record(output)
+    fits = read_json(output/"historical-display-timings.json")["fits"]
+    assert len(fits) == 1 and fits[0]["seconds"] == 300 and fits[0]["rows"] == 120
+
+
 def test_gpu_overlap_compares_equal_row_counts_and_excludes_endpoint_contacts():
     describe = run_path("scripts/full_status.py")["describe_gpu_overlap"]
     def at(minute):

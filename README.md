@@ -2,7 +2,7 @@
 
 <!-- results-all:start -->
 
-Every paper in the frozen full-catalog edition now has a public embedding, including papers with zero likes and original alphaXiv submissions. The GPU is finding each paper’s closest neighbors across the full corpus. The dashboard counts completed paper queries. The dated report gives measured search rates and results from the earlier maps. [Verified embeddings](results/2026-11-30-all/public-embedding-verification.json) · [Live dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html) · [Measured status](reports/all/run-status.md) · [Preregistration](reports/all/preregistration.md) · [Run matrix](reports/all/planned-runs.md) · [Reproduction guide](docs/full-catalog.md)
+Every paper in the frozen full-catalog edition has a public embedding, including papers with zero likes and original alphaXiv submissions. The full nearest-neighbor graph is complete. An independent CPU calculation matched every ranked neighbor for the registered sample. The ten-component PCA baseline is available in embedding-row order. The dashboard follows clustering and the remaining map fits. [Verified embeddings](results/2026-11-30-all/public-embedding-verification.json) · [Neighbor audit](results/2026-11-30-all/neighbor-audit.json) · [PCA download and row IDs](results/2026-11-30-all/public-pca-verification.json) · [Live dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html) · [Measured status and estimates](reports/all/run-status.md) · [Preregistration](reports/all/preregistration.md) · [Run matrix](reports/all/planned-runs.md) · [Reproduction guide](docs/full-catalog.md)
 
 <!-- results-all:end -->
 

@@ -1,0 +1,28 @@
+{
+  "snapshot": "2026-11-30-all",
+  "started_at": "2026-12-03T15:02:51+00:00",
+  "pca_sha256": "96c21aa7d07c3b3d02cec9021d690a339928d04f60accfd15df8f0a11e7bc2ac",
+  "full_rows": 3502876,
+  "dimensions": 10,
+  "sample_seed": 42,
+  "fits": [
+    {
+      "rows": 16384,
+      "seconds": 4.511427199991886,
+      "finished_at": "2026-12-03T15:02:56+00:00"
+    },
+    {
+      "rows": 32768,
+      "seconds": 14.745707000009133,
+      "finished_at": "2026-12-03T15:03:11+00:00"
+    },
+    {
+      "rows": 65536,
+      "seconds": 45.74837529999786,
+      "finished_at": "2026-12-03T15:03:57+00:00"
+    }
+  ],
+  "linear_hours": 0.6792317957448125,
+  "fitted_exponent": 1.6334255129372235,
+  "power_hours": 8.443885777927395
+}

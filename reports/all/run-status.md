@@ -1,10 +1,10 @@
 # Full-catalog status
 
-Recorded 2026-12-03T13:19:05+00:00.
+Recorded 2026-12-03T15:16:20+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **Verify saved embedding matrix** at 2026-12-03T13:17:23+00:00. It has processed 0 of 1 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The current worker reports **Cluster ten-dimensional PCA baseline** at 2026-12-03T15:14:58+00:00. It has processed 0 of 1 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
 The local text-embedding-3-large matrix contains 3,502,876 papers with 3,072 values per row. Embedding receipts total USD 53.68. [Matrix receipt](../../results/2026-11-30-all/embedding-info.json) · [Spend](../../results/2026-11-30-all/batch-spend.json) Across 889 batches, OpenAI reported 57,638 successful requests and 0 failed. [Final provider counts](../../results/2026-11-30-all/embedding-processing.json)
 
@@ -33,6 +33,12 @@ All editions use the same hosted embedding and naming models. Each population ge
 
 ## Time and credit estimates
 
+
+The ten-PC clustering timing measured 16,384 rows in 4.5 s, 32,768 rows in 14.7 s, 65,536 rows in 45.7 s. Scaling the last sample's per-row time to 3,502,876 rows gives 0.7 hours. Fitting the last two timings gives an exponent of 1.63 and an estimate of 8.4 hours. The full tree uses a different leaf size. [PCA clustering timings](../../results/2026-11-30-all/pca-clustering-timing.json)
+
+Earlier display fits with timestamped checkpoints took 0.5 minutes for 3,703 papers, 1.4 minutes for 10,140 papers, 2.9 minutes for 36,276 papers, 7.3 minutes for 100,942 papers. At the corresponding rates, one full-size pair of UMAP projections with clustering would take 4.2–8.2 hours. Adding the fitted PCA clustering estimate gives 12.7–16.6 hours through the first fit and 50.5–90.3 hours through 10 sequential fits. These pre-seed timing scenarios assume the smaller editions' per-paper rates carry over despite the larger graph, available RAM and change of HDBSCAN implementation. Scoring, topic naming, uploads and release checks add time. [Historical timing evidence](../../results/2026-11-30-all/historical-display-timings.json)
+
+The published PCA file contains 10 coordinates for each of 3,502,876 papers. The Hub content hash matches the local array. [Download PCA](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/9effe86d5ab9f1b4be8f74e1577b371385125217/snapshots/2026-11-30-all/numeric/pca.npy) · [Paper IDs in row order](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/1a804aafc01e4b5a1ecc8db32d8e080e177960d2/snapshots/2026-11-30-all/papers.jsonl.gz)
 The frozen corpus has 825,922,305 uncached embedding tokens, priced at USD 53.68. This reuses 100,861 distinct cached inputs. [Exact input price](../../results/2026-11-30-all/cost-preflight.json) Topic names are projected at USD 2.32, giving USD 56.00 against the USD 65 cap. [Funding check](../../results/2026-11-30-all/funding-check.json)
 
 The first parallel group processed 19,999,967 tokens in 326 seconds from first job creation to last completion. Sustaining that rate would put OpenAI processing at about 3.7 hours for all uncached inputs. Request preparation, output downloads, disk writes and vector verification add time. [First group timing](../../results/2026-11-30-all/initial-provider-observation.json)
