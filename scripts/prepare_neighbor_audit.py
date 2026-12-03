@@ -50,6 +50,7 @@ def overlap(folder, workers):
     meta = read_json(folder/"embedding-info.json")
     state = read_json(graph)
     vectors = np.load(work/"artifacts"/"embeddings.npy", mmap_mode="r", allow_pickle=False)
+    shape = vectors.shape
     fp = meta["vectors_sha256"]
     if (fp, *vectors.shape) != (state["fingerprint"], state["n"], state["d"]) or vectors.shape != (meta["rows"],meta["dimensions"]):
         raise ValueError("GPU graph and independent CPU audit refer to different embeddings")
@@ -76,11 +77,12 @@ def overlap(folder, workers):
             status.update(reference_ready_at=now(), reference_seconds_this_invocation=time.perf_counter()-t0,
                           graph_rows_at_reference_ready=read_json(graph)["done"], queries=len(sample),
                           ranked_ids_sha256=digest)
-        report("CPU reference ready; waiting for the committed graph", len(vectors), len(vectors))
+        del vectors  # Only the small ID table is needed while the GPU finishes.
+        report("CPU reference ready; waiting for the committed graph", shape[0], shape[0])
         while True:
-            receipt = compare_finished_graph(folder, fp, vectors.shape, sample, expected)
+            receipt = compare_finished_graph(folder, fp, shape, sample, expected)
             if receipt is not None:
-                report("Independent graph audit passed", len(vectors), len(vectors), mismatched_rows=receipt["mismatched_rows"])
+                report("Independent graph audit passed", shape[0], shape[0], mismatched_rows=receipt["mismatched_rows"])
                 save_json(folder/"parallel-audit-run.json", status)
                 return
             time.sleep(2)
