@@ -69,6 +69,26 @@ def record_graph_log(folder, source):
     save_json(dest, result)
 
 
+def describe_gpu_overlap(points, reference):
+    """Compare equal-size GPU checkpoints immediately before and during the observed CPU scan."""
+    intervals = [(datetime.fromisoformat(a["at"]), datetime.fromisoformat(b["at"]), b["done"]-a["done"])
+                 for a,b in zip(points, points[1:])]
+    start = datetime.fromisoformat(reference["started_at"])
+    ready = datetime.fromisoformat(reference["reference_ready_at"])
+    before = [interval for interval in intervals if interval[1] <= start]
+    if not before:
+        return ""
+    a,b,rows = before[-1]
+    minutes = [(end-begin).total_seconds()/60 for begin,end,width in intervals
+               if width == rows and begin < ready and end > start]
+    if not minutes:
+        return ""
+    observed = ", ".join(f"{value:.1f}" for value in minutes)
+    return (f"The last {rows:,}-row GPU interval before the CPU scan took {(b-a).total_seconds()/60:.1f} minutes. "
+            f"Overlapping intervals of the same size took {observed} minutes. Both jobs read the same embedding file. "
+            "Measuring total time saved would require a comparable full run with the jobs scheduled consecutively. ")
+
+
 def make_report(folder):
     """Keep local timing projections and observed research results in their respective units."""
     manifest = read_json(folder / "manifest.json")
@@ -239,6 +259,8 @@ def make_report(folder):
         else:
             lines[-1] += (f"At that rate the remaining graph work would take "
                           f"{latest['remaining_seconds_at_last_checkpoint']/3600:.1f} hours of uninterrupted execution. ")
+        if audit_run.is_file():
+            lines[-1] += describe_gpu_overlap(latest["checkpoints"], read_json(audit_run))
         lines[-1] += f"[Measured checkpoint intervals]({files}/{graph_times.name})"
     rates = timing["steady_comparisons_per_second"]
     hours = {name: n * (n - 1) / rate / 3600 for name, rate in rates.items()}

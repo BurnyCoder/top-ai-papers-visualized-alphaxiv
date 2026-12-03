@@ -6,6 +6,15 @@ import pytest
 from atlas.io import read_json, save_json
 
 
+def test_gpu_overlap_compares_equal_row_counts_and_excludes_endpoint_contacts():
+    describe = run_path("scripts/full_status.py")["describe_gpu_overlap"]
+    def at(minute):
+        return f"2026-01-01T10:{minute:02d}:00+00:00"
+    points = [dict(at=at(m),done=n) for m,n in [(0,0),(2,100),(5,200),(9,300),(11,325)]]
+    assert "took 3.0, 4.0 minutes" in describe(points, dict(started_at=at(2),reference_ready_at=at(10)))
+    assert describe(points, dict(started_at=at(0),reference_ready_at=at(2))) == ""
+
+
 def test_report_joins_the_measured_reference_to_its_matching_graph(tmp_path, monkeypatch):
     report = run_path("scripts/full_status.py")["make_report"]
     monkeypatch.setitem(report.__globals__, "RESULTS", tmp_path)
