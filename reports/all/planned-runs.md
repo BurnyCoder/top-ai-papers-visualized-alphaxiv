@@ -12,6 +12,8 @@
 
 Numeric estimates made before freezing the census are planning inputs. Record measured costs and coverage separately. [Preregistration](preregistration.md)
 
+On 3 December 2026, before any full-catalog UMAP scores were available, the owner deferred the nine repeat fits. Seed 42 still uses a separate 2D layout, 10D clustering space, ten-PC clustering ablation and held-out subject tags. The first map may publish with its PCA and shuffled control scores, named topics and downloads. The registered ten-seed mean, 95% interval and cross-seed stability await explicit resumption. No date has been assigned to the repeats. [Dated scheduling decision](../../results/2026-11-30-all/seed-schedule.json)
+
 The owner approved the large encoder and Luna via OpenAI Batch, with an incremental USD 65 limit for this edition. The collection amendment specifies the dated head anchor and how to certify overlapping chronological pages. [Amendment](collection-amendment.md)
 
 The [numerical protocol](numerical-protocol.md) specifies out-of-core cosine retrieval, PCA and the minimum-samples convention for exact density clustering.
