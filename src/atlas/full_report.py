@@ -26,28 +26,42 @@ def markdown_table(rows):
     return "\n".join([lines[0],"| "+" | ".join(["---"]*len(rows[0]))+" |",*lines[1:]])
 
 
-def render_report(folder,out,config):
+def render_report(folder,out,config,*,display_at=None,input_revision=None):
     m=read_json(folder/"manifest.json")
-    e=read_json(folder/"evaluation.json")
+    if display_at:
+        d=read_json(folder/"display-seed.json")
+        e=dict(seeds=[d["metrics"]],pca_ablation=d["pca_ablation"],tagged=d["tagged"],evaluated_at=display_at)
+    else:
+        e=read_json(folder/"evaluation.json")
     budget=read_json(folder/"batch-spend.json")
     cost=read_json(folder/"cost-preflight.json")
     audit=read_json(folder/"neighbor-audit.json")
     names=read_json(folder/"labels.json")
     rows=e["seeds"]
-    r,alt,primary=rows[0],e["pca_ablation"],e["primary"]
-    if [s["seed"] for s in rows]!=list(range(42,52)):raise ValueError("Registered seed rows are incomplete")
-    data=f"{HUB}/tree/atlas-{folder.name}/snapshots/{folder.name}"
+    r,alt=rows[0],e["pca_ablation"]
+    if [s["seed"] for s in rows]!=([42] if display_at else list(range(42,52))):
+        raise ValueError("Requested seed rows are incomplete")
+    version=input_revision or "atlas-"+folder.name
+    data=f"{HUB}/tree/{version}/snapshots/{folder.name}"
     protocol=f"{GITHUB}/blob/main/reports/all/preregistration.md"
     date=datetime.fromisoformat(e["evaluated_at"]).strftime("%d %B %Y")
     title="A semantic atlas of the full alphaXiv paper feed"
     pp=lambda x:f"{100*x:.2f}"
-    lo,hi=primary["ci95"]
     first=(f"The verified feed contained {m['count']:,} distinct paper groups, including {m['zero_likes']:,} "
            f"with zero public likes and {m['title_only']:,} represented by their titles alone.")
-    result=(f"Across {len(rows)} seeds, two-dimensional UMAP retained {pct(mean(s['umap_recall'] for s in rows))} "
-            f"of the original ten nearest neighbors. Centered PCA retained {pct(r['pca_recall'])}. The paired difference "
-            f"was {pp(primary['mean_difference'])} percentage points (95% seed interval {pp(lo)} to {pp(hi)}). "
-            f"The registered directional hypothesis was {primary['conclusion']}.")
+    pending="Seeds 43–51 are deferred. The registered cross-seed interval and cluster stability are pending."
+    if display_at:
+        title+=" · seed 42"
+        result=(f"At seed 42, two-dimensional UMAP retained {pct(r['umap_recall'])} of each paper’s ten original "
+                f"neighbors on average. Two-dimensional PCA retained {pct(r['pca_recall'])}. The observed UMAP "
+                f"minus PCA difference was {pp(r['difference'])} percentage points. {pending}")
+    else:
+        primary=e["primary"]
+        lo,hi=primary["ci95"]
+        result=(f"Across {len(rows)} seeds, two-dimensional UMAP retained {pct(mean(s['umap_recall'] for s in rows))} "
+                f"of the original ten nearest neighbors. Centered PCA retained {pct(r['pca_recall'])}. The paired difference "
+                f"was {pp(primary['mean_difference'])} percentage points (95% seed interval {pp(lo)} to {pp(hi)}). "
+                f"The registered directional hypothesis was {primary['conclusion']}.")
     limits=(f"The shuffled-position control retained {pct(mean(s['shuffled_recall'] for s in rows))}. At the display seed "
             f"{r['unassigned']:,} papers ({pct(r['unassigned_fraction'])}) received no cluster assignment. "
             f"{pct(1-r['umap_recall'])} of the original neighbors fell outside each paper’s ten nearest screen points on average.")
@@ -61,14 +75,17 @@ def render_report(folder,out,config):
                 *[[s["seed"],pct(s["umap_recall"]),pct(s["pca_recall"]),pct(s["shuffled_recall"]),
                    pct(s["unassigned_fraction"]),f"{s['ari_all']:.3f}",
                    "n/a" if s['ari_joint'] is None else f"{s['ari_joint']:.3f}"] for s in rows]]
+    if display_at:seed_table=[row[:5] for row in seed_table]
+    seed_heading="Observed seed" if display_at else "All registered seeds"
+    interval_note=pending if display_at else "The interval describes seed variation for this frozen corpus."
+    agreement_note="" if display_at else "ARI is adjusted Rand agreement with seed 42. Joint ARI includes papers assigned in both runs. "
     sources=f"[Frozen data]({data}) · [Preregistration]({protocol})"
     summary=(f"# Full alphaXiv paper atlas\n\nLibor “Burny” Burian · {date}\n\n{first}\n\n{result}\n\n"
              f"{limits}\n\n{spending} {sources}\n\n## Display seed\n\n{markdown_table(display)}\n\n"
-             f"## All registered seeds\n\n{markdown_table(seed_table)}\n\n"
-             f"ARI is adjusted Rand agreement with seed 42. Joint ARI includes papers assigned in both runs. "
+             f"## {seed_heading}\n\n{markdown_table(seed_table)}\n\n{agreement_note}"
              f"Shared tag is the fraction of tagged, within-cluster pairs with at least one common arXiv subject. "
              f"The shuffled-tag control at seed 42 gives {pct(r['shuffled_tag_agreement']['fraction'])}. "
-             f"The interval describes seed variation for this frozen corpus. {sources}\n")
+             f"{interval_note} {sources}\n")
     (out/"summary.md").write_text(summary,encoding="utf-8",newline="\n")
     story,p,image,table,link=paper_layout(out/"figures")
     def refs(*keys):return " · ".join(link(METHODS[key],key) for key in keys)
@@ -96,22 +113,25 @@ def render_report(folder,out,config):
     p("Projection fidelity","SectionTitle");p(result+" "+link(protocol,"Preregistered decision rule")+" · "+refs("Neighborhood fidelity"))
     table(display,[46,30,25,29,30]);image("comparisons.png",111)
     p("Figure 3. All four panels use all paper identities. The shuffled panel permutes locations while preserving their distribution. The fourth panel replaces the clustering representation with ten principal components.","CaptionText")
-    p("At each seed we measured the fraction of each paper’s ten original neighbors that also appeared among its ten neighbors in the displayed Euclidean plane. The population mean gives each paper equal weight. The interval is a two-sided Student interval over the paired seed differences.")
+    p("We measured the fraction of each paper’s ten original neighbors that also appeared among its ten neighbors in the displayed Euclidean plane. The population mean gives each paper equal weight. The registered analysis uses a two-sided Student interval over the paired seed differences.")
     story.append(PageBreak())
     p("Topics, stability and interpretation","SectionTitle")
     p(f"At seed 42 the density model returned {r['clusters']:,} groups. Available arXiv subject tags covered {e['tagged']:,} papers. Among tagged within-cluster pairs, {pct(r['tag_agreement']['fraction'])} shared at least one subject. Permuting the available tags among tagged papers yielded {pct(r['shuffled_tag_agreement']['fraction'])}. Larger groups contribute more pairs to this statistic.")
     image("metrics.png",66)
-    p("Figure 4. The left panel measures original neighbors recovered. The right compares each seed with seed 42. Its reference point is a self-comparison.","CaptionText")
+    right=("The right compares observed subject agreement with a permutation of the held-out tags." if display_at else
+           "The right compares each seed with seed 42. Its reference point is a self-comparison.")
+    p("Figure 4. The left panel measures original neighbors recovered. "+right,"CaptionText")
     p("Inspecting Luna’s labels","Sub")
     p("For each cluster, Luna received up to seven papers nearest its original-space mean, abstract excerpts and up to twelve distinctive phrases. The phrase vocabulary came from a fixed random sample, with counts calculated on every assigned paper. The returned evidence IDs had to belong to the prompt. "+refs("GPT-6 Luna","Cluster naming"))
     for group,name,size,_ in sorted((t for t in config["topics"] if t[0]>=0),key=lambda t:-t[2])[:3]:
         support=names[str(group)]["evidence"][:2]
         p(escape(name)+f" ({size:,} papers). "+" · ".join(link("https://www.alphaxiv.org/abs/"+i,i) for i in support),"CaptionText")
     p("Limits and conclusion","Sub")
-    p("This is a transductive, descriptive study of public feed records. Subject tags are incomplete and cross-listed, and language models can misname topics. The seed interval holds the dated population and representations fixed. Ages and exposure can affect likes. The released source-space neighbors let readers inspect relationships that disappear in the screen projection.")
+    p("This is a transductive, descriptive study of public feed records. Subject tags are incomplete and cross-listed, and language models can misname topics. Ages and exposure can affect likes. The released source-space neighbors let readers inspect relationships that disappear in the screen projection.")
     story.append(PageBreak())
-    p("Appendix · seed results and reproduction","SectionTitle");table(seed_table,[13,23,23,23,29,24,25])
-    p("The appendix reports every planned seed. Joint ARI conditions on assignment in both partitions. The full evaluation also preserves joint coverage, shuffled-tag agreement and pair counts for each seed.")
+    p("Appendix · seed results and reproduction","SectionTitle")
+    table(seed_table,[20,35,35,35,35] if display_at else [13,23,23,23,29,24,25])
+    p(pending if display_at else "The appendix reports every planned seed. Joint ARI conditions on assignment in both partitions. The full evaluation also preserves joint coverage, shuffled-tag agreement and pair counts for each seed.")
     p("Cost and reproducibility","Sub");p(spending)
     p("Restore the version-pinned release into the project checkout and run the offline atlas build. Archived group IDs align the ordered input corpus, embeddings, neighbor indices, coordinates and table rows. "+link(data,"Dataset and checksums")+" · "+link(GITHUB+"/blob/main/docs/full-catalog.md","Reproduction instructions")+" · "+link(protocol,"Preregistration"))
     p("AI statement","Sub")

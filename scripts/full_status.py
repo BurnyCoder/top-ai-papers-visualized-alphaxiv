@@ -12,6 +12,7 @@ from statistics import mean
 from atlas.batch_dispatch import INITIAL_EMBEDDING_QUEUE, WORKERS
 from atlas.geometry import SEEDS
 from atlas.io import HUB, PAGES, RESULTS, ROOT, file_hash, now, read_json, save_json
+from atlas.seed_schedule import sensitivity_deferred
 
 
 def record_processing(folder):
@@ -138,6 +139,13 @@ def make_report(folder):
     if progress.get("snapshot") == folder.name and progress.get("total"):
         lines[-1] += f" It has processed {progress['done']:,} of {progress['total']:,} units in that stage."
     lines[-1] += f" [Live progress]({PAGES}all/progress.html)"
+    held = sensitivity_deferred(folder)
+    if held:
+        lines.extend(["", f"Seed {SEEDS[0]} supplies the first public map and its topic clusters. "
+                      f"Seeds {SEEDS[1]}–{SEEDS[-1]} repeat the same fits with different random seeds. "
+                      "They are deferred until explicitly resumed. Single-seed controls, Luna naming, search export "
+                      "and publication proceed independently. The primary ten-seed interval and cross-seed stability "
+                      f"remain pending. [Run schedule]({files}/seed-schedule.json)"])
     meta = folder / "embedding-info.json"
     if meta.is_file():
         vectors = read_json(meta)
@@ -252,13 +260,16 @@ def make_report(folder):
             hours = [row["seconds"]*n/row["rows"]/3600 for row in fits]
             seeds = len(SEEDS)
             low,high = min(hours),max(hours)
+            remaining = (f"The {seeds-1} deferred fits would take a further {(seeds-1)*low:.1f}–{(seeds-1)*high:.1f} "
+                         "hours at those rates, outside the first-map schedule." if held else
+                         f"The estimate through {seeds} sequential fits is {profile['power_hours']+seeds*low:.1f}–"
+                         f"{profile['power_hours']+seeds*high:.1f} hours.")
             lines.extend(["", f"Earlier display fits with timestamped checkpoints took "
                           + ", ".join(f"{r['seconds']/60:.1f} minutes for {r['rows']:,} papers" for r in fits)
                           + f". At the corresponding rates, one full-size pair of UMAP projections with clustering "
                           f"would take {low:.1f}–{high:.1f} hours. Adding the fitted PCA clustering estimate gives "
                           f"{profile['power_hours']+low:.1f}–{profile['power_hours']+high:.1f} hours through the first "
-                          f"fit and {profile['power_hours']+seeds*low:.1f}–{profile['power_hours']+seeds*high:.1f} "
-                          f"hours through {seeds} sequential fits. These pre-seed timing scenarios assume the smaller "
+                          f"fit. {remaining} These pre-seed timing scenarios assume the smaller "
                           "editions' per-paper rates carry over despite the larger graph, available RAM and change "
                           "of HDBSCAN implementation. Scoring, topic naming, uploads and release checks add time. "
                           f"[Historical timing evidence]({files}/{history.name})"])

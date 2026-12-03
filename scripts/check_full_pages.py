@@ -14,11 +14,13 @@ from atlas.full_export import shard
 from atlas.io import PAGES,RESULTS,ROOT,now,read_json,save_json
 
 
-def wait_for_deployment(url,snapshot):
+def wait_for_deployment(url,snapshot,version):
     for _ in range(90):
         try:
             reply=httpx.get(url+"edition.json",params={"snapshot":snapshot,"check":int(time.time())},timeout=30)
-            if reply.is_success and reply.json()["snapshot"]==snapshot:return
+            if reply.is_success:
+                edition=reply.json()
+                if edition["snapshot"]==snapshot and f"/resolve/{version}/" in edition["base"]:return
         except (httpx.HTTPError,ValueError,KeyError):pass
         time.sleep(15)
     raise RuntimeError("GitHub Pages has not served the expected snapshot yet")
@@ -28,9 +30,10 @@ def local_row(web,kind,size,row):
     with gzip.open(web/shard(kind,row//size),"rt",encoding="utf-8") as src:return json.load(src)[row%size]
 
 
-def check(folder,url):
+def check(folder,url,*,revision=None,display_only=False):
     url=url.rstrip("/")+"/"
-    wait_for_deployment(url,folder.name)
+    version=revision or "atlas-"+folder.name
+    wait_for_deployment(url,folder.name,version)
     web=artifacts(folder)/"release"/"web"
     info=read_json(web/"catalog.json")
     with gzip.open(web/"rank.bin.gz","rb") as src:rank=np.frombuffer(src.read(),dtype="<u4")
@@ -53,6 +56,9 @@ def check(folder,url):
                     page.wait_for_function("old=>document.documentElement.dataset.ready==='true'||document.getElementById('count').textContent!==old",
                                            arg=status,timeout=180000)
                 expect(page.locator("#count")).to_have_text(f"{info['count']:,} visible")
+                link=page.locator("#report")
+                if display_only:expect(link).to_have_text("Seed 42 results ↗")
+                else:expect(link).to_have_attribute("href","paper.pdf")
                 page.screenshot(path=shots/("mobile.png" if mobile else "desktop.png"),full_page=True)
                 for paper in (lowest,highest):
                     page.get_by_role("searchbox").fill(paper["id"])
@@ -77,8 +83,8 @@ def check(folder,url):
                 verified.append(dict(viewport="mobile" if mobile else "desktop",all_points=info["count"],
                                      low_id=lowest["id"],high_id=highest["id"],neighbors_per_paper=10))
             finally:browser.close()
-    result=dict(snapshot=folder.name,url=url,verified_at=now(),layouts=["umap","pca","shuffle"],browser=verified)
-    save_json(folder/"public-browser-verification.json",result)
+    result=dict(snapshot=folder.name,version=version,url=url,verified_at=now(),layouts=["umap","pca","shuffle"],browser=verified)
+    save_json(folder/("public-display-browser-verification.json" if display_only else "public-browser-verification.json"),result)
     return result
 
 

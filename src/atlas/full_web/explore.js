@@ -16,6 +16,7 @@ async function pool(count,work) {
 }
 async function main(){
   const edition=await json("edition.json"),base=new URL(edition.base,location.href);
+  if(edition.report){el("report").href=edition.report;el("report").textContent="Seed 42 results ↗";}
   const info=await json(new URL("catalog.json",base)), api=new Catalog(base,info),n=info.count;
   const collections=new Map(info.topics.map(t=>[t[0],t]));
   const byPopularity=info.topics.slice().sort((a,b)=>b[2]-a[2]);

@@ -8,6 +8,7 @@ import sys
 import traceback
 
 from filelock import FileLock, Timeout
+from atlas.seed_schedule import sensitivity_deferred
 
 
 def existing_work(root, snapshot):
@@ -21,10 +22,15 @@ def existing_work(root, snapshot):
     return work
 
 
+def study_finished(work):
+    return ((work/"published-verification.json").is_file() or
+            ((work/"published-display-map.json").is_file() and sensitivity_deferred(work.parent)))
+
+
 def resume(root, snapshot):
     """Launch each idle worker with its ordinary checkpoint lock and dated logs."""
     work = existing_work(root, snapshot)
-    if (work / "published-verification.json").is_file():
+    if study_finished(work):
         return
     temp = work / "process-temp"
     temp.mkdir(exist_ok=True)
@@ -57,7 +63,7 @@ def next_sign_in(root, snapshot):
     import winreg
 
     work = existing_work(root, snapshot)
-    if (work / "published-verification.json").is_file():
+    if study_finished(work):
         return
     python = root / ".venv" / "Scripts" / "pythonw.exe"
     command = subprocess.list2cmdline([str(python), str(root / "scripts" / "resume_windows.py"), snapshot])

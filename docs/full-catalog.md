@@ -76,3 +76,11 @@ During collection, `uv run python scripts/reconcile_prefix.py <snapshot-id>` che
 Supplemental searches start near the last rank displacement observed by the same pass. A returned page supplies the required evidence for each group or pair. This saves API reads when a group of new papers shifts subsequent page offsets. To continue an interrupted check at its original chronological boundary, pass `--resume <receipt-filename>`. The resumed check incorporates every response already committed to the archive.
 
 The spending forecast was measured before the census using randomly selected pairs of pages within chronological rank strata. Recompute it offline with `uv run python scripts/summarize_cost_sample.py 2026-11-30-all`. The interval captures sampling variation in title-and-abstract token counts while holding the label price per paper fixed. The complete token preflight follows collection. [Frozen sampling observations](../results/2026-11-30-all/planning-sample.json.gz) · [Forecast and assumptions](../results/2026-11-30-all/planning-cost.json)
+
+## Scheduling the seed sensitivity runs
+
+For a frozen edition, `uv run atlas sensitivity defer --snapshot <id>` saves the scheduling decision across restarts. The study finishes the seed-42 geometry, evaluates its controls, names the clusters and publishes the searchable map and downloads. The pinned Hub directory `seed-42-report/` includes the dated paper, figures and a Markdown summary of the measured scores. The preregistered ten-seed interval and cluster stability stay pending. A deferred edition with verified Pages and Hub receipts needs no running worker.
+
+To rebuild the first map in a fresh checkout, use `uv run python scripts/restore_full.py <id> --display-revision <commit> --without-vectors`, then `uv run atlas build --snapshot <id>`. The map's verification receipt gives the immutable Hub commit. The restore checks every consumed input against its digest. Omit `--without-vectors` to restore the full embedding matrix too.
+
+To re-enable the nine repeats later, run `uv run atlas sensitivity resume --snapshot <id>`, then `uv run python scripts/run_full_study.py <id> --publish` on the study workstation. The driver reuses the saved seed-42 fit, embeddings, audited graph, topic labels and earlier publication receipts. [Run matrix](../reports/all/planned-runs.md)

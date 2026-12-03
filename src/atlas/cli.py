@@ -69,7 +69,11 @@ def refresh_full(folder,through,estimate,progress):
     from .full_labels import full_labels
     full_labels(folder,progress)
     if through=="label":return
-    evaluate_full(folder,progress)
+    from .seed_schedule import sensitivity_deferred
+    if sensitivity_deferred(folder):
+        progress("Display seed complete with sensitivity seeds deferred",1,1,seed=42)
+    else:
+        evaluate_full(folder,progress)
     if through=="build":
         from .full_build import build_full
         build_full(folder,progress)
@@ -88,6 +92,9 @@ def main():
     update.add_argument("--max-api-usd",type=Decimal,help="Hard cumulative reservation ceiling for this snapshot")
     rebuild = commands.add_parser("build", help="Rebuild static outputs from the frozen files without API calls")
     rebuild.add_argument("--snapshot", required=True)
+    sensitivity = commands.add_parser("sensitivity", help="Defer or re-enable only the nine repeat seeds for a full snapshot")
+    sensitivity.add_argument("setting", choices=("defer", "resume"))
+    sensitivity.add_argument("--snapshot", required=True)
     preflight = commands.add_parser("preflight",help="Price every uncached input in a verified full catalog without model calls")
     preflight.add_argument("--snapshot",required=True)
     monitor = commands.add_parser("monitor", help="Serve the local run dashboard on loopback")
@@ -102,6 +109,12 @@ def main():
         parser.error("Use a snapshot name made from letters, numbers, underscores and hyphens")
     folder = RESULTS / args.snapshot
     full=full_edition(folder)
+    if args.action == "sensitivity":
+        if not full:
+            parser.error("Choose an existing full-catalog snapshot")
+        from .seed_schedule import schedule_sensitivity
+        print(json.dumps(schedule_sensitivity(folder, defer=args.setting=="defer"), indent=2))
+        return
     if args.action=="refresh":
         from .batch_inputs import CAP_USD
         new_edition=not (folder/"manifest.json").exists() and not any((folder/"work").glob("feed-*"))
