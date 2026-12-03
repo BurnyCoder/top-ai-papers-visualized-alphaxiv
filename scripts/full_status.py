@@ -118,6 +118,32 @@ def describe_gpu_overlap(points, reference):
             "Measuring total time saved would require a comparable full run with the jobs scheduled consecutively. ")
 
 
+def record_pca_restart(folder,shutdown,boot,previous,current):
+    """Keep the Windows kernel event times and corresponding worker-log records for each interrupted fit."""
+    pre,post=Path(previous),Path(current)
+    if not all(p.name.startswith(folder.name+"-") for p in (pre,post)):raise ValueError("Wrong snapshot log")
+    prior,later=(p.read_bytes() for p in (pre,post))
+    stage=b" INFO Cluster ten-dimensional PCA baseline 0/1"
+    def stamp(raw,marker):
+        hits=[line.split(b" ",1)[0].decode("ascii") for line in raw.splitlines() if marker in line]
+        if len(hits)!=1:raise ValueError("Expected one matching stage transition per log")
+        return datetime.fromisoformat(hits[0])
+    start=stamp(prior,stage)
+    end,reboot=datetime.fromisoformat(shutdown),datetime.fromisoformat(boot)
+    check=stamp(later,b" INFO Verify saved embedding matrix 1/1")
+    resumed=stamp(later,stage)
+    if (b" INFO Cluster ten-dimensional PCA baseline 1/1" in prior or
+            not start<end<=reboot<=check<=resumed):raise ValueError("Log order does not show an interrupted PCA fit")
+    path=folder/"pca-restarts.json"
+    result=read_json(path) if path.is_file() else dict(snapshot=folder.name,events={})
+    result["events"][post.name]=dict(previous_log=pre.name,previous_start=start.isoformat(),kernel_shutdown=end.isoformat(),
+              kernel_boot=reboot.isoformat(),windows_provider="Microsoft-Windows-Kernel-General",event_ids=[13,12],
+              prior_elapsed_to_shutdown_seconds=(end-start).total_seconds(),matrix_checksum_verified=check.isoformat(),
+              resumed_start=resumed.isoformat(),previous_log_sha256=sha256(prior).hexdigest(),
+              resumed_log_prefix_bytes=len(later),resumed_log_prefix_sha256=sha256(later).hexdigest())
+    save_json(path,result)
+
+
 def make_report(folder):
     """Keep local timing projections and observed research results in their respective units."""
     manifest = read_json(folder / "manifest.json")
@@ -139,6 +165,14 @@ def make_report(folder):
     if progress.get("snapshot") == folder.name and progress.get("total"):
         lines[-1] += f" It has processed {progress['done']:,} of {progress['total']:,} units in that stage."
     lines[-1] += f" [Live progress]({PAGES}all/progress.html)"
+    recovery=folder/"pca-restarts.json"
+    if recovery.is_file():
+        event=max(read_json(recovery)["events"].values(),key=lambda x:x["resumed_start"])
+        lines.extend(["", f"The previous ten-PC clustering attempt started at {event['previous_start']}. "
+                      f"Windows recorded shutdown {event['prior_elapsed_to_shutdown_seconds']/3600:.2f} hours later. "
+                      f"The earlier fit had no completed labels. The resumed worker verified the saved embedding "
+                      f"matrix at {event['matrix_checksum_verified']} and began a fresh clustering fit at "
+                      f"{event['resumed_start']}. [Kernel events and worker-log evidence]({files}/{recovery.name})"])
     baseline=folder/"pca-baseline-recall.json"
     if baseline.is_file():
         score=read_json(baseline)
@@ -387,6 +421,7 @@ if __name__ == "__main__":
     cli.add_argument("--record-completed-embeddings", action="store_true")
     cli.add_argument("--record-display-timings", action="store_true")
     cli.add_argument("--record-graph-log", type=Path, help="Record completed row intervals from one full-size GPU run")
+    cli.add_argument("--record-pca-restart",nargs=4,metavar=("UTC_SHUTDOWN","UTC_BOOT","OLD_LOG","NEW_LOG"))
     options = cli.parse_args()
     if options.record_completed_embeddings:
         record_processing(RESULTS / options.snapshot)
@@ -394,5 +429,7 @@ if __name__ == "__main__":
         record_display_timings(RESULTS / options.snapshot)
     if options.record_graph_log:
         record_graph_log(RESULTS / options.snapshot, options.record_graph_log)
+    if options.record_pca_restart:
+        record_pca_restart(RESULTS / options.snapshot,*options.record_pca_restart)
     destination = ROOT / "reports" / "all" / "run-status.md"
     destination.write_text(make_report(RESULTS / options.snapshot), encoding="utf-8", newline="\n")
