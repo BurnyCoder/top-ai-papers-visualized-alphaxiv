@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import io
 import gzip
 from contextlib import nullcontext
 import logging
@@ -59,6 +60,21 @@ def save_json(path, value, *, compact=False):
 
 def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def save_arrays(path, **arrays):
+    """Keep the numeric arrays of a small checkpoint in one atomically replaced file."""
+    import numpy as np
+    buffer = io.BytesIO()
+    np.savez_compressed(buffer, **arrays)
+    save_bytes(path, buffer.getvalue())
+
+
+def load_arrays(path):
+    """Load a numeric checkpoint and close the archive before a writer can replace it."""
+    import numpy as np
+    with np.load(path, allow_pickle=False) as archive:
+        return {key: archive[key] for key in archive.files}
 
 
 def census_path(folder):

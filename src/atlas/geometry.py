@@ -1,7 +1,6 @@
 """Original-space nearest neighbors, independent UMAP fits and preregistered census-level metrics."""
 from __future__ import annotations
 
-import io
 import hashlib
 import os
 import warnings
@@ -17,21 +16,9 @@ from sklearn.decomposition import PCA
 from sklearn.metrics import adjusted_rand_score
 from threadpoolctl import threadpool_limits
 
-from .io import LOG, read_json, save_bytes, save_json
+from .io import LOG, load_arrays, read_json, save_arrays, save_json
 
 SEEDS = tuple(range(42,52))
-
-
-def save_arrays(path, **arrays):
-    """Use a single atomic archive so resumed runs cannot mix partial coordinates and IDs."""
-    buffer = io.BytesIO()
-    np.savez_compressed(buffer, **arrays)
-    save_bytes(path, buffer.getvalue())
-
-
-def load_arrays(path):
-    with np.load(path, allow_pickle=False) as archive:
-        return {key:archive[key] for key in archive.files}
 
 
 def lowest(values,k):
