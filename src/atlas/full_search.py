@@ -56,12 +56,14 @@ def gz_json(path,data):
         out.write(json.dumps(data,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode())
 
 
-def open_index(path):
+def open_index(path, *, reset=True):
     db = sqlite3.connect(path)
-    db.executescript("""DROP TABLE IF EXISTS vocab; DROP TABLE IF EXISTS documents; DROP TABLE IF EXISTS identifiers;
-        CREATE VIRTUAL TABLE documents USING fts5(words,content='',detail=none,tokenize='unicode61 remove_diacritics 0');
-        CREATE VIRTUAL TABLE vocab USING fts5vocab(documents,'instance');
-        CREATE TABLE identifiers(bucket TEXT,key TEXT,doc INTEGER,PRIMARY KEY(bucket,key,doc)) WITHOUT ROWID;
+    if reset:
+        db.executescript("DROP TABLE IF EXISTS vocab; DROP TABLE IF EXISTS documents; DROP TABLE IF EXISTS identifiers;")
+    db.executescript("""
+        CREATE VIRTUAL TABLE IF NOT EXISTS documents USING fts5(words,content='',detail=none,tokenize='unicode61 remove_diacritics 0');
+        CREATE VIRTUAL TABLE IF NOT EXISTS vocab USING fts5vocab(documents,'instance');
+        CREATE TABLE IF NOT EXISTS identifiers(bucket TEXT,key TEXT,doc INTEGER,PRIMARY KEY(bucket,key,doc)) WITHOUT ROWID;
         PRAGMA cache_size=-65536;""")
     return db
 

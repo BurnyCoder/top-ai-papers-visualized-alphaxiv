@@ -16,7 +16,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from .batch_run import artifacts
-from .full_search import add_paper, export_search, gz_json, gzout, open_index
+from .full_search import gz_json, gzout
+from .search_checkpoint import prepare_search
 from .io import census_stream,read_json,save_json
 from .publish import color_for
 
@@ -100,11 +101,9 @@ def write_public_data(folder,progress,*,display_only=False):
     sets,years = {},set()
     likes = np.empty(n,"<i4")
     permutation = np.random.default_rng(42).permutation(n)
-    index = open_index(folder/"work"/"web-search.sqlite3")
     table_batch = []
     light = []
     with ExitStack() as stack:
-        stack.callback(index.close)
         source = stack.enter_context(census_stream(folder))
         raw = stack.enter_context(gzout(tables/"papers.csv.gz"))
         text = stack.enter_context(io.TextIOWrapper(raw,encoding="utf-8-sig",newline=""))
@@ -131,7 +130,6 @@ def write_public_data(folder,progress,*,display_only=False):
                     packet.extend(POINT.pack(x,y,p["likes"],g,year,combination))
                     light.append([p["id"],p["paper_id"],p["title"],p["authors"][:3]])
                     details.append({**p,"cluster":g,"neighbors":near})
-                    add_paper(index,i,p)
                     record = dict(**p,x=x,y=y,cluster=g,cluster_name=names[str(g)]["name"] if g>=0 else "Unassigned",
                                   membership_strength=float(A["strength"][i]),neighbors=[public_ids[j] for j in near])
                     writer.writerow({k:json.dumps(v,ensure_ascii=False) if isinstance(v,list) else v for k,v in record.items()})
@@ -143,14 +141,12 @@ def write_public_data(folder,progress,*,display_only=False):
                 if len(table_batch)>=8192 or base+len(chunk)==n:
                     parquet.write_table(pa.Table.from_pylist(table_batch,schema=SCHEMA))
                     table_batch.clear()
-                    index.commit()
             ordinal = start//POINTS
             for name,data in (("points",packet),("pca",np.asarray(A["pca"][start:end,:2],dtype="<f4").tobytes()),
                               ("shuffle",np.asarray(A["xy"][permutation[start:end]],dtype="<f4").tobytes())):
                 with gzout(web/name/f"{ordinal}.bin.gz") as dest:dest.write(data)
             progress("Export every paper to the full atlas",end,n)
-        index.commit()
-        search = export_search(index,web,folder/"work"/"term-spool")
+    search = prepare_search(folder,progress)
     ranking = np.argsort(-likes.astype("i8"),kind="stable").astype("<u4")
     with gzout(web/"rank.bin.gz") as out:out.write(ranking.tobytes())
     bounds = {}

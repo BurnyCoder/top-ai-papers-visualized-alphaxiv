@@ -8,6 +8,7 @@ import sys
 import traceback
 
 from filelock import FileLock, Timeout
+from atlas.io import read_json
 from atlas.seed_schedule import sensitivity_deferred
 
 
@@ -45,6 +46,9 @@ def resume(root, snapshot):
     ]
     if (work/"parallel-audit-status.json").is_file() and not (work.parent/"parallel-audit-run.json").is_file():
         jobs.append(("parallel-audit-worker", ["scripts/prepare_neighbor_audit.py", snapshot]))
+    search = work/"search-progress.json"
+    if search.is_file() and read_json(search)["stage"] != "Search files ready":
+        jobs.append(("search-worker", ["-m","atlas.search_checkpoint",snapshot]))
     for role, arguments in jobs:
         # The child acquires this same kernel lock on entry, including when two launchers race.
         try:
