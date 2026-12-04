@@ -52,6 +52,11 @@ def mirror(snapshot,interval):
             measured=read_json(layout)
             for name in ("umap","shuffled"):
                 safe[name+"_recall_at_10_percent"]=round(100*measured[name]["mean_recall"],6)
+        search=RESULTS/snapshot/"work"/"search-progress.json"
+        if search.is_file():
+            index=read_json(search)
+            safe.update(search_stage=index["stage"],search_rows=index["done"],
+                        search_total_rows=index["total"],search_updated_at=index["updated_at"])
         pid=os.environ.get("ATLAS_UMAP_WORKER_PID","")
         if os.name=="nt" and pid.isdecimal() and safe["stage"]=="UMAP in 10 dimensions":
             # Optional, read-only sampling of the already-running optimizer. Other stages use the normal ledger.
