@@ -1,0 +1,48 @@
+{
+  "snapshot": "2026-11-30-all",
+  "n": 3502876,
+  "reference_sha256": "e6bbffc18b519998c595839c5799a2e7ae7109007f684ccbf4ec011f7ce6f151",
+  "metrics": {
+    "seed": 42,
+    "reference_sha256": "e6bbffc18b519998c595839c5799a2e7ae7109007f684ccbf4ec011f7ce6f151",
+    "umap_recall": 0.02316790545825773,
+    "pca_recall": 0.00016066797682818347,
+    "shuffled_recall": 2.2838376237126294e-06,
+    "difference": 0.023007237481429545,
+    "clusters": 16711,
+    "unassigned": 2103792,
+    "unassigned_fraction": 0.6005899152582049,
+    "jointly_assigned_fraction": 0.399410084741795,
+    "ari_all": 1.0,
+    "ari_joint": 1.0,
+    "tag_agreement": {
+      "shared": 212934786,
+      "pairs": 272974361,
+      "fraction": 0.7800541604711367
+    },
+    "shuffled_tag_agreement": {
+      "shared": 13195094,
+      "pairs": 272974361,
+      "fraction": 0.04833821737566042
+    }
+  },
+  "tagged": 3006663,
+  "pca_ablation": {
+    "clusters": 2,
+    "unassigned": 182060,
+    "unassigned_fraction": 0.051974434721640164,
+    "jointly_assigned_fraction": 0.3811388127926881,
+    "ari_all": -0.008698808694786522,
+    "ari_joint": 1.5984495842897612e-08,
+    "tag_agreement": {
+      "shared": 197325431199,
+      "pairs": 4034465832244,
+      "fraction": 0.048909927461015607
+    },
+    "shuffled_tag_agreement": {
+      "shared": 195276340144,
+      "pairs": 4034465832244,
+      "fraction": 0.048402030966113264
+    }
+  }
+}
