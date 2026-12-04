@@ -72,6 +72,42 @@
         "started_at": "2026-12-04T15:13:31+00:00",
         "updated_at": "2026-12-04T15:35:07+00:00"
       }
+    },
+    {
+      "observed_at": "2026-12-04T15:45:48+00:00",
+      "first_submitted_at": "2026-12-04T11:20:05+00:00",
+      "clusters": 16711,
+      "names_validated": 2119,
+      "rejected_evidence_attempts": 15,
+      "receipts_settled": 2134,
+      "label_receipt_usd": 0.205182966,
+      "spend_recorded_at": "2026-12-04T15:45:35+00:00",
+      "confirmed_usd": 53.890132791,
+      "reserved_usd": 11.06690125,
+      "cap_usd": 65,
+      "batch_states": {
+        "in_progress": 60,
+        "completed": 20
+      },
+      "submitted_requests": 9039,
+      "provider_completed": 5865,
+      "provider_failed": 0,
+      "priced_completed_batch_requests": 2134,
+      "priced_completed_batch_usd": 0.17351595,
+      "median_finished_batch_seconds": 9484.5,
+      "average_rate_scenario": {
+        "responses_per_hour": 1324.324186668642,
+        "finish": "2026-12-04T23:57:11.641457+00:00"
+      },
+      "search": {
+        "snapshot": "2026-11-30-all",
+        "census_sha256": "1d5a9217ae5530c921573b641e5da85604e38e4899ae409016d823d87a2c7831",
+        "stage": "Search files ready",
+        "done": 3502876,
+        "total": 3502876,
+        "started_at": "2026-12-04T15:13:31+00:00",
+        "updated_at": "2026-12-04T15:41:42+00:00"
+      }
     }
   ],
   "windows_shutdown": "2026-12-04T14:51:52.395373+00:00",

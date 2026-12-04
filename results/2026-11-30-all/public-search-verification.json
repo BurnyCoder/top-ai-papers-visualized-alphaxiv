@@ -1,0 +1,16 @@
+{
+  "verified_at": "2026-12-04T15:45:43+00:00",
+  "snapshot": "2026-11-30-all",
+  "revision": "d006d6863025f403c934718f0ccce897511bd9a2",
+  "census_sha256": "1d5a9217ae5530c921573b641e5da85604e38e4899ae409016d823d87a2c7831",
+  "rows": 3502876,
+  "files": 1631,
+  "files_by_kind": {
+    "terms": 1339,
+    "initials": 36,
+    "ids": 256
+  },
+  "bytes": 345583418,
+  "index_sha256": "1c1190a93eb4a9b9526001474a6336ca1e8a5d6ae5f5266007b5465802ad6024",
+  "web": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/d006d6863025f403c934718f0ccce897511bd9a2/snapshots/2026-11-30-all/web"
+}
