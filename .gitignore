@@ -17,6 +17,7 @@ wheels/
 tmp/
 logs/
 results/*/work/
+results/*/search-cache/
 results/*-all/papers.jsonl.gz
 results/*-all/*.parquet
 results/*/embeddings.npy
