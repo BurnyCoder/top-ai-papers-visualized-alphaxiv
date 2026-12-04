@@ -211,6 +211,7 @@ def naming_progress(folder,files):
     lines += ["",f"As of {live['observed_at']}, OpenAI reported {live['provider_completed']:,} successful "
               f"requests and {live['provider_failed']:,} failures among {live['submitted_requests']:,} submitted. "
               f"The local ledger had validated {live['names_validated']:,} names for {live['clusters']:,} topics. "
+              f"It had rejected the supporting evidence on {live['rejected_evidence_attempts']:,} attempts. "
               f"Each accepted name must cite example paper IDs from its own cluster. The spending ledger recorded "
               f"USD {live['confirmed_usd']:.2f} in charges and USD {live['reserved_usd']:.2f} in outstanding "
               f"reservations at {live['spend_recorded_at']}, under the USD {live['cap_usd']:.2f} cap. "
@@ -218,10 +219,16 @@ def naming_progress(folder,files):
     priced=live["priced_completed_batch_requests"]
     if priced:
         charge=live["priced_completed_batch_usd"]
-        lines += ["",f"Completed batches with token-usage data covered {priced:,} requests, priced at "
-                  f"USD {charge:.4f}. At that average price per request, one request for every cluster would cost "
-                  f"USD {charge*live['clusters']/priced:.2f} for naming. The estimate depends on future input "
-                  f"lengths, output lengths and evidence retries. [Provider usage sample]({files}/{path.name})"]
+        lines += ["",f"Completed batches reported aggregate token usage for {priced:,} successful requests. "
+                  f"Pricing the fields in those summaries gives USD {charge:.4f}. "
+                  f"[Provider usage sample]({files}/{path.name})"]
+    if live["names_validated"]:
+        actual=live["label_receipt_usd"]
+        lines += ["",f"The individual receipts include cache-write usage. The ledger prices "
+                  f"{live['receipts_settled']:,} naming receipts at USD {actual:.4f}. The observed cost per "
+                  f"validated topic, including rejected attempts, projects to **USD "
+                  f"{actual*live['clusters']/live['names_validated']:.2f} for all names** if later inputs, outputs "
+                  f"and retry rates are similar. [Individual receipt totals]({files}/{path.name})"]
     timing=live["average_rate_scenario"]
     if timing:
         lines += ["",f"The provider has returned {timing['responses_per_hour']:,.0f} successful responses per "

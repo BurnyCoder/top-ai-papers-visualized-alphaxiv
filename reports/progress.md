@@ -1,6 +1,6 @@
 # Progress
 
-The full-catalog 2D coordinates and their paper IDs are public. The dated status report gives the observed UMAP, PCA and shuffled neighbor scores, the completed stage times and the estimate for topic clustering. The dashboard follows the active seed. [Measured status](all/run-status.md) · [Download coordinates and row IDs](../results/2026-11-30-all/public-layout-verification.json) · [Live dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The complete 2D and 10D coordinates and cluster assignments survived the December restart. The seed-42 scores and density memberships are public. Luna naming and browser search indexing are underway. The dated report records actual stage durations, provider completions, locally validated names, spending and the conditional finish estimate. [Measured status](all/run-status.md) · [Seed-42 data](../results/2026-11-30-all/display-seed.json) · [Live dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
 On 27 November 2026, the interactive maps gained a shared size legend. Circle area encodes the public like count recorded in each snapshot. Desktop browser tests measured small, medium and large dots against the legend and opened a paper by clicking near the edge of its dot in every edition. Mobile layout checks passed for each edition. [Explorer](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [Browser checks](../tests/browser_smoke.py)
 

@@ -1,0 +1,110 @@
+{
+  "snapshot": "2026-11-30-all",
+  "observations": [
+    {
+      "observed_at": "2026-12-04T15:23:03+00:00",
+      "first_submitted_at": "2026-12-04T11:20:05+00:00",
+      "clusters": 16711,
+      "names_validated": 0,
+      "rejected_evidence_attempts": 0,
+      "receipts_settled": 0,
+      "label_receipt_usd": 0.0,
+      "spend_recorded_at": "2026-12-04T11:24:38+00:00",
+      "confirmed_usd": 53.684949825,
+      "reserved_usd": 10.755762,
+      "cap_usd": 65,
+      "batch_states": {
+        "in_progress": 45,
+        "completed": 17
+      },
+      "submitted_requests": 6922,
+      "provider_completed": 4935,
+      "provider_failed": 0,
+      "priced_completed_batch_requests": 1793,
+      "priced_completed_batch_usd": 0.14365325,
+      "median_finished_batch_seconds": 9427,
+      "average_rate_scenario": {
+        "responses_per_hour": 1218.6825571192444,
+        "finish": "2026-12-05T01:02:49.454795+00:00"
+      },
+      "search": {
+        "snapshot": "2026-11-30-all",
+        "census_sha256": "1d5a9217ae5530c921573b641e5da85604e38e4899ae409016d823d87a2c7831",
+        "stage": "Index titles, authors and paper IDs",
+        "done": 647168,
+        "total": 3502876,
+        "started_at": "2026-12-04T15:13:31+00:00",
+        "updated_at": "2026-12-04T15:23:01+00:00"
+      }
+    },
+    {
+      "observed_at": "2026-12-04T15:35:16+00:00",
+      "first_submitted_at": "2026-12-04T11:20:05+00:00",
+      "clusters": 16711,
+      "names_validated": 1892,
+      "rejected_evidence_attempts": 14,
+      "receipts_settled": 1906,
+      "label_receipt_usd": 0.181925258,
+      "spend_recorded_at": "2026-12-04T15:35:08+00:00",
+      "confirmed_usd": 53.866875083,
+      "reserved_usd": 11.06366425,
+      "cap_usd": 65,
+      "batch_states": {
+        "in_progress": 60,
+        "completed": 18
+      },
+      "submitted_requests": 8803,
+      "provider_completed": 5594,
+      "provider_failed": 0,
+      "priced_completed_batch_requests": 1906,
+      "priced_completed_batch_usd": 0.153783585,
+      "median_finished_batch_seconds": 9451.0,
+      "average_rate_scenario": {
+        "responses_per_hour": 1315.2693280861074,
+        "finish": "2026-12-05T00:02:24.377263+00:00"
+      },
+      "search": {
+        "snapshot": "2026-11-30-all",
+        "census_sha256": "1d5a9217ae5530c921573b641e5da85604e38e4899ae409016d823d87a2c7831",
+        "stage": "Encode browser search files",
+        "done": 3502876,
+        "total": 3502876,
+        "started_at": "2026-12-04T15:13:31+00:00",
+        "updated_at": "2026-12-04T15:35:07+00:00"
+      }
+    }
+  ],
+  "windows_shutdown": "2026-12-04T14:51:52.395373+00:00",
+  "windows_boot": "2026-12-04T14:52:09.761023+00:00",
+  "geometry": {
+    "z10_finished": "2026-12-04T08:39:25.996808+00:00",
+    "cluster_started": "2026-12-04T08:39:27+00:00",
+    "assignments_finished": "2026-12-04T09:28:39.801018+00:00",
+    "z10_seconds": 12321.996808,
+    "clustering_seconds": 2952.801018,
+    "arrays": {
+      "xy": {
+        "sha256": "1d2fb34c1f1ee3293a46b01c7587f81c2200159c1ad3b1e64aed9f53d47e36df",
+        "bytes": 28023136
+      },
+      "z10": {
+        "sha256": "8d1f2809e0fb9fd39bd81a91d3f05bc7d432ba24a1e892e2d76e3b33e87eede9",
+        "bytes": 140115168
+      },
+      "labels": {
+        "sha256": "65bbcbcf63e1792ef7202e94f351a3c61cd845f1d28fe57efe9ce5b68a0783ce",
+        "bytes": 14011632
+      },
+      "strength": {
+        "sha256": "955da5a6f3d66a9201e3d67c56aa0110ee88aea01444b3eeaf148c218d749728",
+        "bytes": 28023136
+      }
+    },
+    "published": {
+      "phase": "main",
+      "hub": "ac2db45bb1352d245e947003cb3282904cfabd2b",
+      "github": "f28335dd2080656ef82725ae9d06605ed32ab479",
+      "completed_at": "2026-12-04T09:58:14+00:00"
+    }
+  }
+}
