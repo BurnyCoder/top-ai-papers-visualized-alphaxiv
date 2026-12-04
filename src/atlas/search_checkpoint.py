@@ -3,6 +3,7 @@ import argparse
 from contextlib import closing
 import hashlib
 import json
+import sqlite3
 
 from filelock import FileLock
 
@@ -53,7 +54,29 @@ def search_paths(search):
             yield f"{kind}/{name}.{ext}"
 
 
-def prepare_search(folder, progress, *, block=8192):
+def search_database(folder, source, checkout_disk):
+    """Keep random FTS writes on the selected disk and copy a committed SQLite snapshot on first use."""
+    work = folder/"work"
+    preference = work/"search-on-checkout.json"
+    original = work/("search-v1-"+source+".sqlite3")
+    if not checkout_disk and not preference.exists():
+        return original
+    directory = folder/"search-cache"
+    directory.mkdir(exist_ok=True)
+    target = directory/original.name
+    if not target.exists() and original.exists():
+        temp = target.with_suffix(".partial")
+        # The SQLite backup API includes committed pages even after interruption with a hot journal.
+        # https://docs.python.org/3/library/sqlite3.html#sqlite3.Connection.backup
+        with closing(sqlite3.connect(original)) as src, closing(sqlite3.connect(temp)) as dst:
+            src.backup(dst)
+        temp.replace(target)
+    if checkout_disk:
+        save_json(preference,{"database":"checkout"})
+    return target
+
+
+def prepare_search(folder, progress, *, block=8192, checkout_disk=False):
     """Reuse the same FTS indexing and export routines regardless of when topic names become available."""
     manifest = read_json(folder/"manifest.json")
     count, source = manifest["count"], manifest["content_sha256"]
@@ -79,7 +102,7 @@ def prepare_search(folder, progress, *, block=8192):
                     and all((web/path).is_file() and file_hash(web/path)==cache["files"][path] for path in paths)):
                 report("Search files ready",count)
                 return cache["search"]
-        with closing(open_index(work/("search-v1-"+source+".sqlite3"),reset=False)) as db:
+        with closing(open_index(search_database(folder,source,checkout_disk),reset=False)) as db:
             build_rows(db,folder,count,source,report,block)
             report("Encode browser search files",count)
             search = export_search(db,web,work/"term-spool")
@@ -92,6 +115,8 @@ def prepare_search(folder, progress, *, block=8192):
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("snapshot")
+    cli.add_argument("--checkout-disk",action="store_true",help="Keep the resumable SQLite index on the checkout drive")
     opts=cli.parse_args()
     start_log(opts.snapshot+"-search")
-    prepare_search(RESULTS/opts.snapshot,lambda stage,done,total:LOG.info("%s: %s/%s",stage,done,total))
+    prepare_search(RESULTS/opts.snapshot,lambda stage,done,total:LOG.info("%s: %s/%s",stage,done,total),
+                   checkout_disk=opts.checkout_disk)

@@ -28,8 +28,9 @@ def test_search_resumes_and_matches_original_files_before_labels_exist(tmp_path)
     with pytest.raises(RuntimeError,match="interrupted"):
         prepare_search(folder,interrupt,block=4)
     resumed = []
-    assert prepare_search(folder,lambda stage,done,total:resumed.append(done),block=4) == expected
+    assert prepare_search(folder,lambda stage,done,total:resumed.append(done),block=4,checkout_disk=True) == expected
     assert 4 in resumed and 2 not in resumed
+    assert len(list((folder/"search-cache").glob("*.sqlite3"))) == 1
     web = artifacts(folder)/"release"/"web"
     for path in (tmp_path/"original").rglob("*.gz"):
         assert path.read_bytes() == (web/path.relative_to(tmp_path/"original")).read_bytes()
