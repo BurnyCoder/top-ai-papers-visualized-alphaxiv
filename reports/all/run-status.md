@@ -1,14 +1,28 @@
 # Full-catalog status
 
-Recorded 2026-12-03T17:41:58+00:00.
+Recorded 2026-12-04T06:40:14+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **Cluster ten-dimensional PCA baseline** at 2026-12-03T17:41:14+00:00. It has processed 0 of 1 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The current worker reports **UMAP in 10 dimensions** at 2026-12-04T05:14:04+00:00. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+
+All **3,502,876** groups have verified 2D coordinates. The ten-PC clustering ablation found 2 clusters and left 182,060 groups unassigned (5.20%). [Download the 2D map](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/2ffe68e3900f8f7a541dcb175121b0e88964b9a5/snapshots/2026-11-30-all/numeric/seed-42/xy.npy) · [Paper IDs in row order](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/2ffe68e3900f8f7a541dcb175121b0e88964b9a5/snapshots/2026-11-30-all/papers.jsonl.gz) · [File verification](../../results/2026-11-30-all/public-layout-verification.json)
+
+Among 35,028,760 directed neighbor positions in the frozen corpus, the seed-42 display retained the following original top-ten neighbors.
+
+| Layout | Original neighbors retained | Recall at ten |
+|---|---:|---:|
+| UMAP | 811,543 | 2.31679% |
+| PCA | 5,628 | 0.01607% |
+| Shuffled UMAP positions | 80 | 0.00023% |
+
+UMAP exceeded PCA by **2.301 percentage points** at this seed. On average 97.68% of the original neighbors fell outside the ten nearest screen positions. The UMAP and shuffled audits each checked 128 papers against every candidate and reproduced every rank. [Counts and audits](../../results/2026-11-30-all/layout-recall.json)
+
+The ten-PC clustering ablation took 8.96 hours. The full 2D UMAP fit took 2.59 hours. At 2026-12-04T06:40:09.807Z, the 10D fit had completed 68 of 200 optimizer epochs. Over the sampled interval, each epoch took 46.0 seconds on average. Continuing at that rate puts the end of optimization at 2026-12-04T08:21:26.049857+00:00. This estimate excludes subsequent clustering, topic naming, export and verification. [Timestamped observations](../../results/2026-11-30-all/layout-timing.json)
+
+Using the earlier 10D UMAP coordinates, constant time per paper gives 3.4 minutes for full-catalog HDBSCAN. Extrapolating the last two sample sizes gives 10.7 minutes. At the held-out size of 100,942 papers the power estimate was 6.7 seconds and the observed fit took 8.3 seconds. Geometry, tree leaf size and paging at full scale can change both estimates. [Timing measurements](../../results/2026-11-30-all/umap-clustering-timing.json)
 
 The previous ten-PC clustering attempt started at 2026-12-03T15:14:58+00:00. Windows recorded shutdown 2.16 hours later. The earlier fit had no completed labels. The resumed worker verified the saved embedding matrix at 2026-12-03T17:41:09+00:00 and began a fresh clustering fit at 2026-12-03T17:41:14+00:00. [Kernel events and worker-log evidence](../../results/2026-11-30-all/pca-restarts.json)
-
-The 2D PCA plane retained **0.0161%** of the original ten nearest neighbors across all 3,502,876 papers (5,628 matches among 35,028,760 directed neighbor positions). The exhaustive check found 0 differing rows among 128 sampled papers, each compared with 3,502,875 candidates. [Full-catalog PCA score](../../results/2026-11-30-all/pca-baseline-recall.json)
 
 Seed 42 supplies the first public map and its topic clusters. Seeds 43–51 repeat the same fits with different random seeds. They are deferred until explicitly resumed. Single-seed controls, Luna naming, search export and publication proceed independently. The primary ten-seed interval and cross-seed stability remain pending. [Run schedule](../../results/2026-11-30-all/seed-schedule.json)
 
@@ -43,8 +57,6 @@ All editions use the same hosted embedding and naming models. Each population ge
 The ten-PC clustering timing measured 16,384 rows in 4.5 s, 32,768 rows in 14.7 s, 65,536 rows in 45.7 s. Scaling the last sample's per-row time to 3,502,876 rows gives 0.7 hours. Fitting the last two timings gives an exponent of 1.63 and an estimate of 8.4 hours. The full tree uses a different leaf size. [PCA clustering timings](../../results/2026-11-30-all/pca-clustering-timing.json)
 
 Earlier display fits with timestamped checkpoints took 0.5 minutes for 3,703 papers, 1.4 minutes for 10,140 papers, 2.9 minutes for 36,276 papers, 7.3 minutes for 100,942 papers. At the corresponding rates, one full-size pair of UMAP projections with clustering would take 4.2–8.2 hours. Adding the fitted PCA clustering estimate gives 12.7–16.6 hours through the first fit. The 9 deferred fits would take a further 37.9–73.7 hours at those rates, outside the first-map schedule. These pre-seed timing scenarios assume the smaller editions' per-paper rates carry over despite the larger graph, available RAM and change of HDBSCAN implementation. Scoring, topic naming, uploads and release checks add time. [Historical timing evidence](../../results/2026-11-30-all/historical-display-timings.json)
-
-The current clustering attempt began at 2026-12-03 17:41 UTC. From that start the scenarios above place completion of the seed-42 geometry between 2026-12-04 06:20 and 2026-12-04 10:19 UTC. They exclude scoring the UMAP layouts, naming, export and publication.
 
 The published PCA file contains 10 coordinates for each of 3,502,876 papers. The Hub content hash matches the local array. [Download PCA](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/9effe86d5ab9f1b4be8f74e1577b371385125217/snapshots/2026-11-30-all/numeric/pca.npy) · [Paper IDs in row order](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/1a804aafc01e4b5a1ecc8db32d8e080e177960d2/snapshots/2026-11-30-all/papers.jsonl.gz)
 The frozen corpus has 825,922,305 uncached embedding tokens, priced at USD 53.68. This reuses 100,861 distinct cached inputs. [Exact input price](../../results/2026-11-30-all/cost-preflight.json) Topic names are projected at USD 2.32, giving USD 56.00 against the USD 65 cap. [Funding check](../../results/2026-11-30-all/funding-check.json)

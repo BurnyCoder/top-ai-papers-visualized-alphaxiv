@@ -1,0 +1,38 @@
+{
+  "snapshot": "2026-11-30-all",
+  "started_at": "2026-12-04T06:33:54+00:00",
+  "reference_snapshot": "2026-11-26-over-10",
+  "reference_rows": 100942,
+  "archive_sha256": "2e8d1b106a9fbfd695401e15d059b85e603b5ae3a9ee5dbaff92f2d17c382308",
+  "array": "z10",
+  "dtype": "<f4",
+  "full_rows": 3502876,
+  "dimensions": 10,
+  "sample_seed": 42,
+  "fits": [
+    {
+      "rows": 16384,
+      "seconds": 0.6667197999995551,
+      "finished_at": "2026-12-04T06:33:55+00:00"
+    },
+    {
+      "rows": 32768,
+      "seconds": 1.574174999994284,
+      "finished_at": "2026-12-04T06:33:57+00:00"
+    },
+    {
+      "rows": 65536,
+      "seconds": 3.8403049999978975,
+      "finished_at": "2026-12-04T06:34:01+00:00"
+    }
+  ],
+  "linear_hours": 0.057017484101921236,
+  "fitted_exponent": 1.286624962239328,
+  "power_hours": 0.17835289892487344,
+  "size_check": {
+    "rows": 100942,
+    "predicted_seconds": 6.69462469337871,
+    "measured_seconds": 8.321940400004678,
+    "finished_at": "2026-12-04T06:34:09+00:00"
+  }
+}
