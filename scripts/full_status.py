@@ -241,6 +241,12 @@ def naming_progress(folder,files):
         lines += ["",f"The parallel search worker reported **{search['stage']}** at {search['updated_at']}, "
                   f"with {search['done']:,} of {search['total']:,} paper rows ({search['done']/search['total']:.1%}). "
                   f"[Live search and naming progress]({PAGES}all/progress.html)"]
+    public_search=folder/"public-search-verification.json"
+    if public_search.is_file():
+        checked=read_json(public_search)
+        lines += ["",f"The browser search files for all {checked['rows']:,} papers are public. "
+                  f"All {checked['files']:,} files ({checked['bytes']:,} bytes) matched the frozen index. "
+                  f"[Download search files]({checked['web']}) · [Verification]({files}/{public_search.name})"]
     return lines
 
 

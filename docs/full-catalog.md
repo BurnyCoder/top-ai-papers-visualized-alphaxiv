@@ -8,6 +8,8 @@ uv run atlas refresh --all-papers --through collect --snapshot 2026-11-30-all
 
 ### Recover the published study on Windows
 
+The browser search index uses the frozen titles, authors and identifiers and can finish while Luna names the topics. Run `uv run python -m atlas.search_checkpoint <id>` to prepare or resume it. Add `--checkout-disk` to use the checkout drive for the SQLite writes. Once the files are on Hugging Face, run `uv run python scripts/verify_search_index.py <id> <hub-commit>` to compare each search shard with its published object and bind the result to the census SHA-256. [Index implementation](../src/atlas/search_checkpoint.py) · [Publication verifier](../scripts/verify_search_index.py)
+
 From the checkout, `uv run python scripts/resume_windows.py 2026-11-30-all` resumes the study and its public dashboard. The driver reads the publication receipts and continues at the first unfinished phase. During neighbor search it checks the saved embedding checksum and resumes at the last flushed query row. The launcher's dated logs are under `logs/`.
 
 To register one recovery for the next Windows sign-in, run the same command with `--next-sign-in`. Sign in with the same account and have the snapshot's work volume available. Windows consumes the entry on that sign-in. A completed study exits immediately. [Windows RunOnce](https://learn.microsoft.com/windows/win32/setupapi/run-and-runonce-registry-keys)
