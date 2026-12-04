@@ -12,6 +12,8 @@ The browser search index uses the frozen titles, authors and identifiers and can
 
 From the checkout, `uv run python scripts/resume_windows.py 2026-11-30-all` resumes the study and its public dashboard. The driver reads the publication receipts and continues at the first unfinished phase. During neighbor search it checks the saved embedding checksum and resumes at the last flushed query row. The launcher's dated logs are under `logs/`.
 
+During topic naming, the dashboard updates the provider-response projection from each new worker report. It also projects when all topics will have a name with validated evidence, using the observed acceptance rates over the past three and six hours. Those times vary with the delivery of complete batch files. Run `uv run python scripts/naming_status.py <id>` to record a dated observation from the provider and the local ledger, then `uv run python scripts/full_status.py <id>` to regenerate the report. [Measured counts and timing](../reports/all/run-status.md)
+
 To register one recovery for the next Windows sign-in, run the same command with `--next-sign-in`. Sign in with the same account and have the snapshot's work volume available. Windows consumes the entry on that sign-in. A completed study exits immediately. [Windows RunOnce](https://learn.microsoft.com/windows/win32/setupapi/run-and-runonce-registry-keys)
 
 To update the runtime estimate from observed full-catalog work, run `uv run python scripts/full_status.py <snapshot-id> --record-graph-log <worker-log>` once at least two query checkpoints appear in that log. The report keeps intervals from different invocations separate so time spent with the machine off does not enter the estimate.

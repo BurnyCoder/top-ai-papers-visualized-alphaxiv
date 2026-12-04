@@ -216,6 +216,11 @@ def naming_progress(folder,files):
               f"USD {live['confirmed_usd']:.2f} in charges and USD {live['reserved_usd']:.2f} in outstanding "
               f"reservations at {live['spend_recorded_at']}, under the USD {live['cap_usd']:.2f} cap. "
               f"[Provider and ledger observations]({files}/{path.name})"]
+    if "unique_topics_submitted" in live:
+        lines += ["",f"The submitted requests covered {live['unique_topics_submitted']:,} distinct topics. "
+                  f"OpenAI had processed {live['successful_in_open_batches']:,} successful responses in batches "
+                  f"that were still open. The validator reads their output when a batch delivers its file. "
+                  f"[Queue and topic counts]({files}/{path.name})"]
     priced=live["priced_completed_batch_requests"]
     if priced:
         charge=live["priced_completed_batch_usd"]
@@ -232,10 +237,19 @@ def naming_progress(folder,files):
     timing=live["average_rate_scenario"]
     if timing:
         lines += ["",f"The provider has returned {timing['responses_per_hour']:,.0f} successful responses per "
-                  f"hour on average since the first submission. At that rate, receiving one response per topic "
-                  f"would take until {timing['finish']}. New submissions, provider load and evidence retries "
-                  f"can change the rate. Final export, upload and public browser checks follow. "
+                  f"hour on average since the first submission. At that rate, the count of successful attempts "
+                  f"would reach the topic count at {timing['finish']}. Repeat attempts count toward this total. "
+                  f"New submissions and provider load can change the rate. "
                   f"[Dated calculation]({files}/{path.name})"]
+    if live.get("validation_windows"):
+        lines += ["","| Recent validation window | Accepted topics per hour | Projected finish for names (UTC) |",
+                  "|---|---:|---|"]
+        for window in live["validation_windows"]:
+            lines.append(f"| {window['hours']} hours | {window['validated_per_hour']:,.0f} | {window['finish']} |")
+        lines += ["",f"Each projection extends the measured local acceptance rate from "
+                  f"{live['local_validated_at']} until all topics have accepted names and supporting paper IDs. "
+                  f"Batch files arrive unevenly. Export, upload and public browser tests follow naming. "
+                  f"[Time-stamped counts and calculations]({files}/{path.name})"]
     if live["search"]:
         search=live["search"]
         lines += ["",f"The parallel search worker reported **{search['stage']}** at {search['updated_at']}, "
