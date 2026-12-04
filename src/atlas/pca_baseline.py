@@ -40,7 +40,7 @@ def audit_plane(tree,rows):
         candidates=np.flatnonzero(squared<=threshold)
         expected=candidates[np.lexsort((candidates,squared[candidates]))[:10]]
         if not np.array_equal(actual,expected):
-            raise ValueError(f"PCA tree and exhaustive ranks differ for frozen row {row}")
+            raise ValueError(f"Screen tree and exhaustive ranks differ for frozen row {row}")
     return dict(query_rows=rows.tolist(),candidates_per_query=len(tree.data)-1,mismatched_rows=0,
                 ranked_ids_sha256=sha256(measured.astype("<i4")).hexdigest())
 
