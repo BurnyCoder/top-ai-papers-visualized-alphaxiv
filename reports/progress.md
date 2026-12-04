@@ -1,5 +1,7 @@
 # Progress
 
+The full-catalog 2D coordinates and their paper IDs are public. The dated status report gives the observed UMAP, PCA and shuffled neighbor scores, the completed stage times and the estimate for topic clustering. The dashboard follows the active seed. [Measured status](all/run-status.md) · [Download coordinates and row IDs](../results/2026-11-30-all/public-layout-verification.json) · [Live dashboard](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+
 On 27 November 2026, the interactive maps gained a shared size legend. Circle area encodes the public like count recorded in each snapshot. Desktop browser tests measured small, medium and large dots against the legend and opened a paper by clicking near the edge of its dot in every edition. Mobile layout checks passed for each edition. [Explorer](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [Browser checks](../tests/browser_smoke.py)
 
 The over-10 edition is published. Two reconstructions of the public alphaXiv feed agreed on every qualifying paper group. Desktop and mobile tests passed on GitHub Pages. A fresh checkout of the tagged source rebuilt the map, downloadable tables, figures and paper from the public numerical arrays with both API keys absent. The SHA-256 checks matched the published files. [Explore the over-10 atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [Scientific results](over-10/summary.md) · [Public verification record](../results/2026-11-26-over-10/public-verification.json)
