@@ -13,7 +13,7 @@ import httpx
 import numpy as np
 from openai import APIConnectionError, APIStatusError
 
-from .batch_dispatch import JOB_TOKENS, WORKERS, poll_jobs, queue_capacity, submit_wave
+from .batch_dispatch import JOB_TOKENS, WORKERS, poll_jobs, queue_capacity, submit_with_credit
 from .batch_inputs import CAP_USD, DIM, EMBEDDER, MAX_PIECE, open_inputs, prepare_inputs
 from .batch_jobs import (NANO, apply_embedding, batch_dir, checked_response, finish_job, prepare_embedding_job,
                          setup, totals, write_job)
@@ -189,17 +189,18 @@ def queue_pass(db,folder,phase,progress,client,total,*,max_queue_tokens=None):
     if max_queue_tokens is not None:
         limit = min(limit, max_queue_tokens)
     pending=[r[0] for r in db.execute("""SELECT id FROM jobs WHERE phase=? AND state IN
-             ('prepared','held','submitting') ORDER BY id LIMIT ?""",(phase,WORKERS))]
-    submit_wave(folder,pending,client)
+             ('prepared','held','submitting') ORDER BY (state='prepared'), id LIMIT ?""",(phase,WORKERS))]
+    waiting_for_credit=submit_with_credit(db,folder,phase,pending,client)
     queued=db.execute("""SELECT COALESCE(SUM(input_tokens),0) FROM jobs WHERE phase=?
                          AND state IN ('prepared','held','submitting','active')""",(phase,)).fetchone()[0]
     wave=[]
-    while len(wave)<WORKERS and limit-queued>=MAX_PIECE:
+    while not waiting_for_credit and len(wave)<WORKERS and limit-queued>=MAX_PIECE:
         job=prepare(db,folder,max_tokens=min(limit-queued,JOB_TOKENS))
         if job is None:break
         wave.append(job)
         queued+=db.execute("SELECT input_tokens FROM jobs WHERE id=?",(job,)).fetchone()[0]
-    submit_wave(folder,wave,client)
+    if wave:
+        waiting_for_credit=submit_with_credit(db,folder,phase,wave,client)
     events=money_report(db,folder)
     remain=db.execute(f"SELECT COUNT(*) FROM {table} WHERE {field} IS NULL").fetchone()[0]
     active_count,active_tokens=db.execute("""SELECT COUNT(*),COALESCE(SUM(input_tokens),0) FROM jobs
@@ -212,7 +213,7 @@ def queue_pass(db,folder,phase,progress,client,total,*,max_queue_tokens=None):
              queued_input_tokens=active_tokens,queue_target_tokens=limit,result_files_waiting=ready,
              provider_requests_completed=completed,provider_requests_failed=failed,provider_requests_reported=reported)
     if not remain and not (queued or ready):return 0,ready
-    return (1 if len(wave)==WORKERS and limit-queued>=MAX_PIECE else 30),ready
+    return (1 if not waiting_for_credit and len(wave)==WORKERS and limit-queued>=MAX_PIECE else 30),ready
 
 
 def run_queue(folder,phase,progress,client=None):

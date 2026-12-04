@@ -79,6 +79,8 @@ The spending forecast was measured before the census using randomly selected pai
 
 ## Scheduling the seed sensitivity runs
 
+The Batch queue records actual charges and outstanding reservations separately. A job that cannot fit while earlier requests are settling stays prepared. The worker polls accepted jobs and retrieves finished output files, then checks the available credit again. An unaffordable job with fully settled receipts stops before submission. A Windows restart reuses the saved queue, coordinates and memberships. [Batch ledger implementation](../src/atlas/batch_jobs.py) · [OpenAI Batch guide](https://developers.openai.com/api/docs/guides/batch)
+
 The 2D PCA control can be measured as soon as the verified PCA coordinates and audited original-neighbor graph are available. Run `uv run python -m atlas.pca_baseline <id>` to score every paper and exhaustively check the sampled PCA rankings. The primary evaluation reuses the saved score after checking both input digests.
 
 Once `seed-42/xy.npy` is saved, `uv run python -m atlas.display_checkpoint <id>` counts original-neighbor matches in the UMAP display and its registered shuffle. It reads the same ordered graph as the PCA control and exhaustively checks the sampled rankings in both planes. The resulting `layout-recall.json` can be used before topic assignment finishes. Verify the published XY file, ten-PC memberships and matching paper IDs with `uv run python scripts/verify_display_coordinates.py <id> <hub-commit>`.
