@@ -1,10 +1,24 @@
 # Full-catalog status
 
-Recorded 2026-12-04T06:40:14+00:00.
+Recorded 2026-12-04T15:36:23+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **UMAP in 10 dimensions** at 2026-12-04T05:14:04+00:00. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The current worker reports **OpenAI Batch labels** at 2026-12-04T15:36:16+00:00. It has processed 1,892 of 16,711 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+
+The seed-42 10D map and density assignments are complete. HDBSCAN assigned 1,399,084 papers to **16,711 clusters** and left 2,103,792 unassigned (60.06%). Among 272,974,361 tagged within-cluster pairs, 78.01% shared a subject. After permuting the tags, 4.83% shared a subject. [Seed scores and denominators](../../results/2026-11-30-all/display-seed.json)
+
+The 10D fit took 3.42 hours and finished at 2026-12-04T08:39:25.996808+00:00. Density clustering took 49.2 minutes through the saved memberships at 2026-12-04T09:28:39.801018+00:00. The full-catalog clustering exceeded both earlier runtime scenarios. Windows restarted at 2026-12-04T14:52:09.761023+00:00. [Published coordinates and memberships](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/ac2db45bb1352d245e947003cb3282904cfabd2b/snapshots/2026-11-30-all/numeric/seed-42) · [Actual times](../../results/2026-11-30-all/naming-recovery.json)
+
+As of 2026-12-04T15:35:16+00:00, OpenAI reported 5,594 successful requests and 0 failures among 8,803 submitted. The local ledger had validated 1,892 names for 16,711 topics. It had rejected the supporting evidence on 14 attempts. Each accepted name must cite example paper IDs from its own cluster. The spending ledger recorded USD 53.87 in charges and USD 11.06 in outstanding reservations at 2026-12-04T15:35:08+00:00, under the USD 65.00 cap. [Provider and ledger observations](../../results/2026-11-30-all/naming-recovery.json)
+
+Completed batches reported aggregate token usage for 1,906 successful requests. Pricing the fields in those summaries gives USD 0.1538. [Provider usage sample](../../results/2026-11-30-all/naming-recovery.json)
+
+The individual receipts include cache-write usage. The ledger prices 1,906 naming receipts at USD 0.1819. The observed cost per validated topic, including rejected attempts, projects to **USD 1.61 for all names** if later inputs, outputs and retry rates are similar. [Individual receipt totals](../../results/2026-11-30-all/naming-recovery.json)
+
+The provider has returned 1,315 successful responses per hour on average since the first submission. At that rate, receiving one response per topic would take until 2026-12-05T00:02:24.377263+00:00. New submissions, provider load and evidence retries can change the rate. Final export, upload and public browser checks follow. [Dated calculation](../../results/2026-11-30-all/naming-recovery.json)
+
+The parallel search worker reported **Encode browser search files** at 2026-12-04T15:35:07+00:00, with 3,502,876 of 3,502,876 paper rows (100.0%). [Live search and naming progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
 All **3,502,876** groups have verified 2D coordinates. The ten-PC clustering ablation found 2 clusters and left 182,060 groups unassigned (5.20%). [Download the 2D map](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/2ffe68e3900f8f7a541dcb175121b0e88964b9a5/snapshots/2026-11-30-all/numeric/seed-42/xy.npy) · [Paper IDs in row order](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/2ffe68e3900f8f7a541dcb175121b0e88964b9a5/snapshots/2026-11-30-all/papers.jsonl.gz) · [File verification](../../results/2026-11-30-all/public-layout-verification.json)
 
@@ -18,9 +32,9 @@ Among 35,028,760 directed neighbor positions in the frozen corpus, the seed-42 d
 
 UMAP exceeded PCA by **2.301 percentage points** at this seed. On average 97.68% of the original neighbors fell outside the ten nearest screen positions. The UMAP and shuffled audits each checked 128 papers against every candidate and reproduced every rank. [Counts and audits](../../results/2026-11-30-all/layout-recall.json)
 
-The ten-PC clustering ablation took 8.96 hours. The full 2D UMAP fit took 2.59 hours. At 2026-12-04T06:40:09.807Z, the 10D fit had completed 68 of 200 optimizer epochs. Over the sampled interval, each epoch took 46.0 seconds on average. Continuing at that rate puts the end of optimization at 2026-12-04T08:21:26.049857+00:00. This estimate excludes subsequent clustering, topic naming, export and verification. [Timestamped observations](../../results/2026-11-30-all/layout-timing.json)
+The ten-PC clustering ablation took 8.96 hours. The full 2D UMAP fit took 2.59 hours. At 2026-12-04T06:40:09.807Z, the 10D fit had completed 68 of 200 optimizer epochs. Over the sampled interval, each epoch took 46.0 seconds on average. At that point the projected end of optimization was 2026-12-04T08:21:26.049857+00:00. [Timestamped observations](../../results/2026-11-30-all/layout-timing.json)
 
-Using the earlier 10D UMAP coordinates, constant time per paper gives 3.4 minutes for full-catalog HDBSCAN. Extrapolating the last two sample sizes gives 10.7 minutes. At the held-out size of 100,942 papers the power estimate was 6.7 seconds and the observed fit took 8.3 seconds. Geometry, tree leaf size and paging at full scale can change both estimates. [Timing measurements](../../results/2026-11-30-all/umap-clustering-timing.json)
+Using the earlier 10D UMAP coordinates, constant time per paper predicted 3.4 minutes for full-catalog HDBSCAN. Extrapolating the last two sample sizes predicted 10.7 minutes. At the held-out size of 100,942 papers the power estimate was 6.7 seconds and the observed fit took 8.3 seconds. Geometry, tree leaf size and paging at full scale can change both estimates. [Timing measurements](../../results/2026-11-30-all/umap-clustering-timing.json)
 
 The previous ten-PC clustering attempt started at 2026-12-03T15:14:58+00:00. Windows recorded shutdown 2.16 hours later. The earlier fit had no completed labels. The resumed worker verified the saved embedding matrix at 2026-12-03T17:41:09+00:00 and began a fresh clustering fit at 2026-12-03T17:41:14+00:00. [Kernel events and worker-log evidence](../../results/2026-11-30-all/pca-restarts.json)
 

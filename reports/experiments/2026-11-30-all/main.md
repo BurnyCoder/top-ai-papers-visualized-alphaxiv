@@ -8,7 +8,7 @@ Exact tokenization identified 825,922,305 uncached embedding tokens. Their Batch
 
 The saved text-embedding-3-large matrix has 3,502,876 rows and 3,072 columns.
 
-At display seed 42, UMAP retained 2.32% of the original ten neighbors. PCA retained 0.02% and shuffled positions retained 0.00%.
+At display seed 42, UMAP retained 2.32% of the original ten neighbors. PCA retained 0.0161% and shuffled positions retained 0.000228%.
 
 Usage receipts total USD 53.6849, with USD 0.0000 held against a USD 65.00 limit.
 

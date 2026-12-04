@@ -1,0 +1,127 @@
+"""Reconcile aggregate local and provider counts without sending any new inference requests."""
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
+import re
+import sqlite3
+from statistics import median
+
+import httpx
+import numpy as np
+from dotenv import load_dotenv
+
+from atlas.batch_jobs import NANO, bill
+from atlas.inference import hosted_client
+from atlas.hub_embeddings import check_object, remote_files
+from atlas.io import RESULTS, ROOT, file_hash, now, read_json, save_json
+
+
+def estimate(start, end, completed, needed):
+    """Conditional time for the rest of the first attempts at the observed mean response rate."""
+    seconds=(end-start).total_seconds()
+    if seconds<=0 or completed<=0:
+        return None
+    rate=completed/seconds
+    return dict(responses_per_hour=rate*3600,finish=(end+timedelta(seconds=max(0,needed)/rate)).isoformat())
+
+
+def observe(folder, client):
+    work=folder/"work"
+    stamp=read_json(work/"artifacts"/"label-inputs.json")
+    geometry=read_json(folder/"display-seed.json")
+    with closing(sqlite3.connect((work/"batch.sqlite3").resolve().as_uri()+"?mode=ro",uri=True)) as db:
+        db.execute("BEGIN")
+        n,named=db.execute("SELECT COUNT(*),COUNT(result) FROM label_tasks").fetchone()
+        if n!=stamp["clusters"] or n!=geometry["metrics"]["clusters"]:
+            raise ValueError("The labeling tasks and measured cluster count differ")
+        jobs=[row[0] for row in db.execute("SELECT remote FROM jobs WHERE phase='labels' AND remote IS NOT NULL")]
+        rejected=db.execute("SELECT COALESCE(SUM(attempts),0) FROM label_rejections").fetchone()[0]
+        settled,charged=db.execute("""SELECT COUNT(*),COALESCE(SUM(r.billed),0) FROM jobs j CROSS JOIN requests r
+              ON j.id=r.job WHERE j.phase='labels' AND r.state='received'""").fetchone()
+    money=read_json(folder/"batch-spend.json")
+    if not jobs:
+        raise ValueError("The snapshot has no accepted naming jobs")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        batches=list(pool.map(client.batches.retrieve,jobs))
+    finished=[b for b in batches if b.status=="completed"]
+    priced=[b for b in finished if b.usage is not None]
+    start=datetime.fromtimestamp(min(b.created_at for b in batches),timezone.utc)
+    end=datetime.now(timezone.utc)
+    processed=sum(b.request_counts.completed for b in batches)
+    search=work/"search-progress.json"
+    entry=dict(observed_at=end.isoformat(timespec="seconds"),first_submitted_at=start.isoformat(),clusters=n,
+               names_validated=named,rejected_evidence_attempts=rejected,receipts_settled=settled,
+               label_receipt_usd=charged/NANO,spend_recorded_at=money["updated_at"],confirmed_usd=money["confirmed_usd"],
+               reserved_usd=money["held_usd"],cap_usd=money["cap_usd"],
+               batch_states=dict(Counter(b.status for b in batches)),
+               submitted_requests=sum(b.request_counts.total for b in batches),provider_completed=processed,
+               provider_failed=sum(b.request_counts.failed for b in batches),
+               priced_completed_batch_requests=sum(b.request_counts.completed for b in priced),
+               priced_completed_batch_usd=sum(bill("labels",b.usage.model_dump(),None) for b in priced)/NANO,
+               median_finished_batch_seconds=median(b.completed_at-b.created_at for b in finished) if finished else None,
+               average_rate_scenario=estimate(start,end,processed,n-processed),
+               search=read_json(search) if search.is_file() else None)
+    path=folder/"naming-recovery.json"
+    record=read_json(path) if path.is_file() else dict(snapshot=folder.name,observations=[])
+    record["observations"].append(entry)
+    save_json(path,record)
+    return entry
+
+
+def record_geometry(folder, boot, shutdown):
+    """Date the actual fit using the study log and its atomically installed checkpoint files."""
+    work=folder/"work"
+    earlier=read_json(folder/"layout-timing.json")
+    log=(ROOT/"logs"/earlier["worker_log"]).read_text(encoding="utf-8")
+    event=re.search(r"^([\dT:.-]+Z) INFO Cluster ten-dimensional UMAP 0/1 ",log,re.M)
+    if not event:
+        raise ValueError("Missing clustering start in the geometry worker log")
+    cluster_start=datetime.fromisoformat(event[1])
+    root=work/"artifacts"/"seed-42"
+    seed=read_json(folder/"display-seed.json")
+    pinned=read_json(work/"published-main.json")
+    arrays={}
+    prefix=f"snapshots/{folder.name}/numeric/seed-42"
+    with httpx.Client(timeout=60,follow_redirects=True) as client:
+        objects={r["path"]:r for r in remote_files(client,pinned["hub"],prefix)}
+    for name in ("xy","z10","labels","strength"):
+        path=root/(name+".npy")
+        key=prefix+"/"+path.name
+        sha=file_hash(path)
+        check_object(path,objects[key],sha)
+        arrays[name]=dict(sha256=sha,bytes=path.stat().st_size)
+    labels=np.load(root/"labels.npy",mmap_mode="r")
+    values,counts=np.unique(labels,return_counts=True)
+    m=seed["metrics"]
+    if (len(labels)!=seed["n"] or int((values>=0).sum())!=m["clusters"] or int(counts[values==-1].sum())!=m["unassigned"]
+            or arrays["labels"]["sha256"]!=read_json(root.parent/"label-inputs.json")["memberships_sha256"]):
+        raise ValueError("Membership counts or the registered naming inputs differ from the published result")
+    z_end=datetime.fromtimestamp((root/"z10.npy").stat().st_mtime,timezone.utc)
+    labels_end=datetime.fromtimestamp((root/"labels.npy").stat().st_mtime,timezone.utc)
+    start=datetime.fromisoformat(earlier["z10_started_at"])
+    if not start < z_end <= cluster_start < labels_end < shutdown < boot:
+        raise ValueError("Geometry checkpoint and restart timestamps are out of sequence")
+    path=folder/"naming-recovery.json"
+    record=read_json(path)
+    record.update(windows_shutdown=shutdown.isoformat(),windows_boot=boot.isoformat(),
+                  geometry=dict(z10_finished=z_end.isoformat(),cluster_started=cluster_start.isoformat(),
+                                assignments_finished=labels_end.isoformat(),
+                                z10_seconds=(z_end-start).total_seconds(),clustering_seconds=(labels_end-cluster_start).total_seconds(),
+                                arrays=arrays,published=pinned))
+    save_json(path,record)
+
+
+if __name__=="__main__":
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("snapshot")
+    cli.add_argument("--windows-restart",nargs=2,type=datetime.fromisoformat,metavar=("UTC_SHUTDOWN","UTC_BOOT"))
+    opts=cli.parse_args()
+    folder=RESULTS/opts.snapshot
+    load_dotenv(ROOT/".env",override=True)
+    current=observe(folder,hosted_client(True))
+    if opts.windows_restart:
+        shutdown,boot=opts.windows_restart
+        record_geometry(folder,boot,shutdown)
+    print(now(),current["names_validated"],"validated names;",current["provider_completed"],"provider completions")

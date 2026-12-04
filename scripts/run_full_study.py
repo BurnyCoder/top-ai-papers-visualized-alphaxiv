@@ -91,6 +91,8 @@ def publish_hub(folder,phase,resume_staged=None):
 
 
 def checkpoint(folder,phase,revision):
+    from atlas.full_report import display_scores
+
     run=ROOT/"reports"/"experiments"/folder.name
     run.mkdir(parents=True,exist_ok=True)
     m=read_json(folder/"manifest.json")
@@ -102,8 +104,7 @@ def checkpoint(folder,phase,revision):
                  f"Their Batch price is USD {price['embedding_usd']}.")
     for name,describe in (
         ("embedding-info.json",lambda d:f"The saved {d['model']} matrix has {d['rows']:,} rows and {d['dimensions']:,} columns."),
-        ("display-seed.json",lambda d:f"At display seed 42, UMAP retained {100*d['metrics']['umap_recall']:.2f}% of the original ten neighbors. "
-             f"PCA retained {100*d['metrics']['pca_recall']:.2f}% and shuffled positions retained {100*d['metrics']['shuffled_recall']:.2f}%."),
+        ("display-seed.json",lambda d:display_scores(d["metrics"])),
         ("labels.json",lambda d:f"Luna supplied names and member-paper evidence for {len(d):,} groups."),
         ("evaluation.json",lambda d:f"The primary mean difference was {100*d['primary']['mean_difference']:.2f} percentage points. "
              f"The 95% seed interval was {100*d['primary']['ci95'][0]:.2f} to {100*d['primary']['ci95'][1]:.2f}."),

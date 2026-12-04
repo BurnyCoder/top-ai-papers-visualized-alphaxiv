@@ -4,7 +4,7 @@ The all-papers extension collects the chronological feed across every like count
 
 The full-catalog release now publishes the seed-42 map, its controls, topic names and a single-seed paper first. Seeds 43–51 and their aggregate results await explicit resumption. [Scheduling amendment](all/planned-runs.md) · [Snapshot schedule](../results/2026-11-30-all/seed-schedule.json)
 
-The display positions and both control scores are published. The separate 10D fit, density clustering, subject-tag evaluation, Luna names, searchable export and public browser checks lead to the first complete release. [Measured stage times and scores](all/run-status.md) · [Published data](../results/2026-11-30-all/public-layout-verification.json)
+The display positions, control scores, separate 10D fit, density clusters and subject-tag evaluation are published. Luna naming and disk-backed browser indexing run in parallel. The searchable release follows the named export, paper rendering, data verification and public browser checks. [Measured stage times and scores](all/run-status.md) · [Seed-42 data](../results/2026-11-30-all/display-seed.json) · [Naming and restart evidence](../results/2026-11-30-all/naming-recovery.json)
 
 1. Publish the evidence review, protocol and run matrix before inference.
 2. Build and push the collector, hosted embedding and naming stages, numerical analysis, tests and static explorer.

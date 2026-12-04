@@ -155,7 +155,7 @@ class Progress:
             self.stage,self.stage_start,self.initial_done=stage,clock,done
         state = dict(snapshot=self.snapshot, stage=stage, done=done, total=total,
                      elapsed_seconds=round(clock-self.start, 1), updated_at=now(), **extra)
-        if total is not None and done>self.initial_done and not stage.startswith("Verify tied ranks"):
+        if total is not None and done>self.initial_done and not stage.startswith(("Verify tied ranks","OpenAI Batch ")):
             state["estimated_stage_seconds_left"]=round((total-done)*(clock-self.stage_start)/(done-self.initial_done))
         save_json(RESULTS / "progress.json", state)
         if changed or clock-self.last_note>=60 or done==total:

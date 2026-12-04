@@ -32,6 +32,19 @@ def page():
                       .replace("refresh,3500","refresh,60000"),encoding="utf-8",newline="\n")
 
 
+def batch_timing(folder,state):
+    """Local validation can catch up in seconds on hours of completed remote work."""
+    if not state["stage"].startswith("OpenAI Batch "):
+        return
+    state.pop("estimated_stage_seconds_left",None)
+    record=folder/"naming-recovery.json"
+    if state["stage"]=="OpenAI Batch labels" and record.is_file():
+        latest=read_json(record)["observations"][-1]
+        if latest["average_rate_scenario"]:
+            state["one_response_per_topic_estimate"]=latest["average_rate_scenario"]["finish"]
+            state["estimate_observed_at"]=latest["observed_at"]
+
+
 def mirror(snapshot,interval):
     executable = shutil.which("hf")
     if not executable:raise RuntimeError("The authenticated hf command is required to publish run progress")
@@ -41,6 +54,7 @@ def mirror(snapshot,interval):
         if state.get("snapshot")!=snapshot:
             raise RuntimeError("Another snapshot owns the local dashboard")
         safe = {k:v for k,v in state.items() if k in FIELDS}
+        batch_timing(RESULTS/snapshot,safe)
         if state["stage"] in ("Verify saved embedding matrix","Cluster ten-dimensional PCA baseline",
                               "Cluster ten-dimensional UMAP","UMAP in 2 dimensions","UMAP in 10 dimensions"):
             safe.setdefault("device","CPU")
