@@ -6,6 +6,34 @@ import pytest
 from atlas.io import read_json, save_json
 
 
+def test_optimizer_estimate_uses_observed_epochs_from_one_live_worker(tmp_path):
+    import json
+    record = run_path("scripts/full_status.py")["record_layout_timing"]
+    log = tmp_path / "study.log"
+    events = (("00:00", "Cluster ten-dimensional PCA baseline 0/1"),
+              ("02:00", "Cluster ten-dimensional PCA baseline 1/1"),
+              ("02:00", "UMAP in 2 dimensions 0/1"), ("03:00", "UMAP in 10 dimensions 0/1"))
+    log.write_text("".join(f"2026-01-01T{when}:00Z INFO {name} {{}}\n" for when,name in events))
+    save_json(tmp_path/"public-layout-verification.json", {"rows":120})
+    raw = tmp_path/"work"/"umap-epoch-observations.jsonl"
+    raw.parent.mkdir()
+    common = dict(seed=42, dimensions=10, total_epochs=200, stage_started_at="2026-01-01T03:00:00Z",
+                  worker_started_at="2025-12-31T23:59:00Z")
+    samples = [dict(common, observed_at=f"2026-01-01T03:{minute}:00Z", completed_epochs=epoch)
+               for minute,epoch in (("25",40),("30",50))]
+    def write():
+        raw.write_text("".join(json.dumps(row)+"\n" for row in samples))
+    write()
+    record(tmp_path, log)
+    timed = read_json(tmp_path/"layout-timing.json")
+    assert (timed["pca_seconds"],timed["xy_seconds"],timed["observed_seconds_per_epoch"]) == (7200,3600,30)
+    assert timed["projected_optimizer_end"] == "2026-01-01T04:45:00+00:00"
+    samples[-1]["worker_started_at"] = "2026-01-01T03:10:00Z"
+    write()
+    with pytest.raises(ValueError,match="same-run"):
+        record(tmp_path, log)
+
+
 def test_historical_seed_timing_requires_a_start_before_its_own_checkpoint(tmp_path, monkeypatch):
     import os
     from datetime import datetime, timezone

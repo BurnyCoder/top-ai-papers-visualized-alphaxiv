@@ -1,5 +1,6 @@
 """Reproduce the dated progress comparison from the census, earlier evaluations and workstation timings."""
 import argparse
+import json
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
@@ -144,6 +145,95 @@ def record_pca_restart(folder,shutdown,boot,previous,current):
     save_json(path,result)
 
 
+def record_layout_timing(folder, log_path):
+    """Date the completed stages and extrapolate the current epoch rate from observed loop counters."""
+    data = log_path.read_bytes()
+    def started(message):
+        hits = re.findall(r"^([\dT:.-]+Z) INFO " + re.escape(message) + r" \{", data.decode(), re.M)
+        if len(hits) != 1:
+            raise ValueError(f"Expected one worker event for {message}")
+        return datetime.fromisoformat(hits[0])
+
+    pca_start = started("Cluster ten-dimensional PCA baseline 0/1")
+    pca_end = started("Cluster ten-dimensional PCA baseline 1/1")
+    map_start = started("UMAP in 2 dimensions 0/1")
+    z_start = started("UMAP in 10 dimensions 0/1")
+    rows = [json.loads(line) for line in (folder/"work"/"umap-epoch-observations.jsonl").read_text().splitlines()]
+    fields = ("observed_at","stage_started_at","seed","dimensions","completed_epochs","total_epochs","worker_started_at")
+    samples = [{key:r[key] for key in fields} for r in rows if r["seed"] == 42 and r["dimensions"] == 10 and
+               datetime.fromisoformat(r["stage_started_at"]) == z_start]
+    if len(samples) < 2:
+        raise ValueError("At least two same-run epoch observations are required")
+    first, last = samples[0], samples[-1]
+    clock = [datetime.fromisoformat(r["observed_at"]) for r in samples]
+    epochs = [r["completed_epochs"] for r in samples]
+    total = last["total_epochs"]
+    if (epochs != sorted(epochs) or clock != sorted(clock) or epochs[-1]-epochs[0] < 5
+            or not 0 <= epochs[0] < epochs[-1] < total or not pca_start < pca_end <= map_start < z_start < clock[0]
+            or any(r["worker_started_at"] != first["worker_started_at"] or r["total_epochs"] != total for r in samples)):
+        raise ValueError("Invalid same-run timing observations")
+    seconds = (clock[-1] - clock[0]).total_seconds()/(epochs[-1]-epochs[0])
+    remaining = seconds * (total-epochs[-1])
+    public = read_json(folder/"public-layout-verification.json")
+    result = dict(snapshot=folder.name, seed=42, papers=public["rows"], worker_log=log_path.name,
+                  log_prefix_bytes=len(data), log_prefix_sha256=sha256(data).hexdigest(),
+                  pca_started_at=pca_start.isoformat(), pca_finished_at=pca_end.isoformat(),
+                  pca_seconds=(pca_end-pca_start).total_seconds(), xy_started_at=map_start.isoformat(),
+                  z10_started_at=z_start.isoformat(), xy_seconds=(z_start-map_start).total_seconds(),
+                  samples=samples, observed_seconds_per_epoch=seconds,
+                  projected_optimizer_end=(clock[-1]+timedelta(seconds=remaining)).isoformat())
+    save_json(folder/"layout-timing.json", result)
+
+
+def display_progress(folder, files):
+    """Describe verified coordinates, directional single-seed scores and separately measured runtime scenarios."""
+    lines = []
+    path = folder / "public-layout-verification.json"
+    if path.is_file():
+        public = read_json(path)
+        raw = public["objects"]
+        ablation = raw["pca-labels.npy"]
+        lines += ["", f"All **{public['rows']:,}** groups have verified 2D coordinates. The ten-PC clustering "
+                  f"ablation found {ablation['clusters']:,} clusters and left {ablation['unassigned']:,} groups "
+                  f"unassigned ({ablation['unassigned']/public['rows']:.2%}). "
+                  f"[Download the 2D map]({raw['seed-42/xy.npy']['url']}) · [Paper IDs in row order]({public['paper_ids']})"
+                  f" · [File verification]({files}/{path.name})"]
+    path = folder / "layout-recall.json"
+    if path.is_file():
+        scores = read_json(path)
+        lines += ["", f"Among {scores['possible_matches']:,} directed neighbor positions in the frozen corpus, "
+                  f"the seed-{scores['seed']} display retained the following original top-ten neighbors.", "",
+                  "| Layout | Original neighbors retained | Recall at ten |", "|---|---:|---:|"]
+        for key, name in (("umap", "UMAP"), ("pca","PCA"), ("shuffled","Shuffled UMAP positions")):
+            row = scores[key]
+            lines.append(f"| {name} | {row['matched_neighbors']:,} | {row['mean_recall']:.5%} |")
+        lines += ["", f"UMAP exceeded PCA by **{100*scores['difference']:.3f} percentage points** at this seed. "
+                  f"On average {1-scores['umap']['mean_recall']:.2%} of the original neighbors fell outside the ten "
+                  f"nearest screen positions. The UMAP and shuffled audits each checked {len(scores['umap']['audit']['query_rows'])} "
+                  f"papers against every candidate and reproduced every rank. [Counts and audits]({files}/{path.name})"]
+    path = folder / "layout-timing.json"
+    if path.is_file():
+        timed = read_json(path)
+        recent = timed["samples"][-1]
+        lines += ["", f"The ten-PC clustering ablation took {timed['pca_seconds']/3600:.2f} hours. The full 2D "
+                  f"UMAP fit took {timed['xy_seconds']/3600:.2f} hours. At {recent['observed_at']}, the 10D fit had "
+                  f"completed {recent['completed_epochs']} of {recent['total_epochs']} optimizer epochs. Over the "
+                  f"sampled interval, each epoch took {timed['observed_seconds_per_epoch']:.1f} seconds on average. "
+                  f"Continuing at that rate puts the end of optimization at {timed['projected_optimizer_end']}. "
+                  f"This estimate excludes subsequent clustering, topic naming, export and verification. "
+                  f"[Timestamped observations]({files}/{path.name})"]
+    path = folder / "umap-clustering-timing.json"
+    if path.is_file() and "size_check" in (pilot := read_json(path)):
+        check = pilot["size_check"]
+        lines += ["", f"Using the earlier 10D UMAP coordinates, constant time per paper gives {60*pilot['linear_hours']:.1f} "
+                  f"minutes for full-catalog HDBSCAN. Extrapolating the last two sample sizes gives "
+                  f"{60*pilot['power_hours']:.1f} minutes. At the held-out size of {check['rows']:,} papers the "
+                  f"power estimate was {check['predicted_seconds']:.1f} seconds and the observed fit took "
+                  f"{check['measured_seconds']:.1f} seconds. Geometry, tree leaf size and paging at full scale can "
+                  f"change both estimates. [Timing measurements]({files}/{path.name})"]
+    return lines
+
+
 def make_report(folder):
     """Keep local timing projections and observed research results in their respective units."""
     manifest = read_json(folder / "manifest.json")
@@ -162,9 +252,11 @@ def make_report(folder):
              f"[Census]({files}/manifest.json) · [Identity evidence]({files}/group-identity-evidence.json)",
              "", f"The current worker reports **{stage}** at {progress['updated_at']}."
              if progress.get("snapshot") == folder.name else "See the dashboard for the current stage."]
-    if progress.get("snapshot") == folder.name and progress.get("total"):
+    if (progress.get("snapshot") == folder.name and progress.get("total")
+            and not (stage == "UMAP in 10 dimensions" and (folder/"layout-timing.json").is_file())):
         lines[-1] += f" It has processed {progress['done']:,} of {progress['total']:,} units in that stage."
     lines[-1] += f" [Live progress]({PAGES}all/progress.html)"
+    lines.extend(display_progress(folder, files))
     recovery=folder/"pca-restarts.json"
     if recovery.is_file():
         event=max(read_json(recovery)["events"].values(),key=lambda x:x["resumed_start"])
@@ -174,7 +266,7 @@ def make_report(folder):
                       f"matrix at {event['matrix_checksum_verified']} and began a fresh clustering fit at "
                       f"{event['resumed_start']}. [Kernel events and worker-log evidence]({files}/{recovery.name})"])
     baseline=folder/"pca-baseline-recall.json"
-    if baseline.is_file():
+    if baseline.is_file() and not (folder/"layout-recall.json").is_file():
         score=read_json(baseline)
         checked=score["audit"]
         lines.extend(["", f"The 2D PCA plane retained **{score['mean_recall']:.4%}** of the original ten nearest "
@@ -420,6 +512,7 @@ if __name__ == "__main__":
     cli.add_argument("snapshot")
     cli.add_argument("--record-completed-embeddings", action="store_true")
     cli.add_argument("--record-display-timings", action="store_true")
+    cli.add_argument("--record-layout-timing", type=Path, help="Record stage timestamps and sampled 10D optimizer epochs")
     cli.add_argument("--record-graph-log", type=Path, help="Record completed row intervals from one full-size GPU run")
     cli.add_argument("--record-pca-restart",nargs=4,metavar=("UTC_SHUTDOWN","UTC_BOOT","OLD_LOG","NEW_LOG"))
     options = cli.parse_args()
@@ -427,6 +520,8 @@ if __name__ == "__main__":
         record_processing(RESULTS / options.snapshot)
     if options.record_display_timings:
         record_display_timings(RESULTS / options.snapshot)
+    if options.record_layout_timing:
+        record_layout_timing(RESULTS / options.snapshot, options.record_layout_timing)
     if options.record_graph_log:
         record_graph_log(RESULTS / options.snapshot, options.record_graph_log)
     if options.record_pca_restart:

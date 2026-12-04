@@ -1,0 +1,31 @@
+{
+  "verified_at": "2026-12-04T06:34:39+00:00",
+  "snapshot": "2026-11-30-all",
+  "revision": "2ffe68e3900f8f7a541dcb175121b0e88964b9a5",
+  "rows": 3502876,
+  "paper_ids": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/2ffe68e3900f8f7a541dcb175121b0e88964b9a5/snapshots/2026-11-30-all/papers.jsonl.gz",
+  "paper_ids_sha256": "9cf8cfef257fe542d020b656b382ab41147df8e968ffcbd433a812adcb3af1d1",
+  "objects": {
+    "seed-42/xy.npy": {
+      "shape": [
+        3502876,
+        2
+      ],
+      "dtype": "<f4",
+      "sha256": "1d2fb34c1f1ee3293a46b01c7587f81c2200159c1ad3b1e64aed9f53d47e36df",
+      "bytes": 28023136,
+      "url": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/2ffe68e3900f8f7a541dcb175121b0e88964b9a5/snapshots/2026-11-30-all/numeric/seed-42/xy.npy"
+    },
+    "pca-labels.npy": {
+      "shape": [
+        3502876
+      ],
+      "dtype": "<i4",
+      "sha256": "44bcb33ca078e7c0747abb7e4b6fe85d425dcd180aa374600c87c1333d9608a3",
+      "bytes": 14011632,
+      "url": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/2ffe68e3900f8f7a541dcb175121b0e88964b9a5/snapshots/2026-11-30-all/numeric/pca-labels.npy",
+      "clusters": 2,
+      "unassigned": 182060
+    }
+  }
+}

@@ -1,6 +1,7 @@
 """Mirror aggregate status from one named run to the existing public dataset until release."""
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -46,6 +47,24 @@ def mirror(snapshot,interval):
         baseline=RESULTS/snapshot/"pca-baseline-recall.json"
         if baseline.is_file():
             safe["pca_recall_at_10_percent"]=round(100*read_json(baseline)["mean_recall"],4)
+        layout=RESULTS/snapshot/"layout-recall.json"
+        if layout.is_file():
+            measured=read_json(layout)
+            for name in ("umap","shuffled"):
+                safe[name+"_recall_at_10_percent"]=round(100*measured[name]["mean_recall"],6)
+        pid=os.environ.get("ATLAS_UMAP_WORKER_PID","")
+        if os.name=="nt" and pid.isdecimal() and safe["stage"]=="UMAP in 10 dimensions":
+            # Optional, read-only sampling of the already-running optimizer. Other stages use the normal ledger.
+            shell=shutil.which("pwsh") or "powershell"
+            try:
+                probe=subprocess.run([shell,"-NoProfile","-File",str(ROOT/"scripts"/"sample_umap_epoch.ps1"),
+                                      "-Snapshot",snapshot,"-WorkerId",pid],capture_output=True,timeout=20,check=False)
+                if probe.returncode==0 and probe.stdout.strip():
+                    counter=json.loads(probe.stdout)
+                    safe.update(done=counter["completed_epochs"],total=counter["total_epochs"],
+                                updated_at=counter["observed_at"],unit="optimizer epochs")
+            except (OSError,subprocess.TimeoutExpired,ValueError):
+                pass
         held=sensitivity_deferred(RESULTS/snapshot)
         if held:
             safe["sensitivity_seeds"]="43–51 deferred"
