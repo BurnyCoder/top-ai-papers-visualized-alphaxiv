@@ -3,7 +3,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import re
 import sqlite3
 from statistics import median
@@ -16,15 +16,7 @@ from atlas.batch_jobs import NANO, bill
 from atlas.inference import hosted_client
 from atlas.hub_embeddings import check_object, remote_files
 from atlas.io import RESULTS, ROOT, file_hash, now, read_json, save_json
-
-
-def estimate(start, end, completed, needed):
-    """Conditional time for the rest of the first attempts at the observed mean response rate."""
-    seconds=(end-start).total_seconds()
-    if seconds<=0 or completed<=0:
-        return None
-    rate=completed/seconds
-    return dict(responses_per_hour=rate*3600,finish=(end+timedelta(seconds=max(0,needed)/rate)).isoformat())
+from atlas.naming_timing import estimate, validation_windows
 
 
 def observe(folder, client):
@@ -37,9 +29,12 @@ def observe(folder, client):
         if n!=stamp["clusters"] or n!=geometry["metrics"]["clusters"]:
             raise ValueError("The labeling tasks and measured cluster count differ")
         jobs=[row[0] for row in db.execute("SELECT remote FROM jobs WHERE phase='labels' AND remote IS NOT NULL")]
+        unique_submitted=db.execute("""SELECT COUNT(DISTINCT json_extract(r.items,'$[0]')) FROM jobs j
+            CROSS JOIN requests r ON j.id=r.job WHERE j.phase='labels' AND j.remote IS NOT NULL""").fetchone()[0]
         rejected=db.execute("SELECT COALESCE(SUM(attempts),0) FROM label_rejections").fetchone()[0]
         settled,charged=db.execute("""SELECT COUNT(*),COALESCE(SUM(r.billed),0) FROM jobs j CROSS JOIN requests r
               ON j.id=r.job WHERE j.phase='labels' AND r.state='received'""").fetchone()
+        local_time=datetime.now(timezone.utc)
     money=read_json(folder/"batch-spend.json")
     if not jobs:
         raise ValueError("The snapshot has no accepted naming jobs")
@@ -52,16 +47,20 @@ def observe(folder, client):
     processed=sum(b.request_counts.completed for b in batches)
     search=work/"search-progress.json"
     entry=dict(observed_at=end.isoformat(timespec="seconds"),first_submitted_at=start.isoformat(),clusters=n,
-               names_validated=named,rejected_evidence_attempts=rejected,receipts_settled=settled,
+               names_validated=named,local_validated_at=local_time.isoformat(timespec="seconds"),
+               unique_topics_submitted=unique_submitted,rejected_evidence_attempts=rejected,receipts_settled=settled,
                label_receipt_usd=charged/NANO,spend_recorded_at=money["updated_at"],confirmed_usd=money["confirmed_usd"],
                reserved_usd=money["held_usd"],cap_usd=money["cap_usd"],
                batch_states=dict(Counter(b.status for b in batches)),
                submitted_requests=sum(b.request_counts.total for b in batches),provider_completed=processed,
                provider_failed=sum(b.request_counts.failed for b in batches),
+               successful_in_open_batches=sum(b.request_counts.completed for b in batches
+                   if b.status in ("validating","in_progress","finalizing","cancelling")),
                priced_completed_batch_requests=sum(b.request_counts.completed for b in priced),
                priced_completed_batch_usd=sum(bill("labels",b.usage.model_dump(),None) for b in priced)/NANO,
                median_finished_batch_seconds=median(b.completed_at-b.created_at for b in finished) if finished else None,
                average_rate_scenario=estimate(start,end,processed,n-processed),
+               validation_windows=validation_windows(ROOT/"reports"/"progress.md",folder.name,local_time,named,n),
                search=read_json(search) if search.is_file() else None)
     path=folder/"naming-recovery.json"
     record=read_json(path) if path.is_file() else dict(snapshot=folder.name,observations=[])

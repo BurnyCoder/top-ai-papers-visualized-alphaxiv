@@ -6,11 +6,13 @@ import shutil
 import subprocess
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 
 from filelock import FileLock, Timeout
 
 from atlas.io import HUB, PACKAGE, ROOT, RESULTS, read_json
+from atlas.naming_timing import estimate, validation_windows
 from atlas.seed_schedule import DEFERRED_STAGE,sensitivity_deferred
 
 
@@ -32,7 +34,7 @@ def page():
                       .replace("refresh,3500","refresh,60000"),encoding="utf-8",newline="\n")
 
 
-def batch_timing(folder,state):
+def batch_timing(folder,state,history=None):
     """Local validation can catch up in seconds on hours of completed remote work."""
     if not state["stage"].startswith("OpenAI Batch "):
         return
@@ -40,9 +42,22 @@ def batch_timing(folder,state):
     record=folder/"naming-recovery.json"
     if state["stage"]=="OpenAI Batch labels" and record.is_file():
         latest=read_json(record)["observations"][-1]
-        if latest["average_rate_scenario"]:
-            state["one_response_per_topic_estimate"]=latest["average_rate_scenario"]["finish"]
-            state["estimate_observed_at"]=latest["observed_at"]
+        timing=latest["average_rate_scenario"]
+        as_of=latest["observed_at"]
+        windows=latest.get("validation_windows",[])
+        if (state.get("updated_at") and latest.get("first_submitted_at") and state.get("total")==latest.get("clusters")
+                and state.get("provider_requests_completed",-1)>=latest["provider_completed"]
+                and datetime.fromisoformat(state["updated_at"])>=datetime.fromisoformat(as_of)):
+            as_of=state["updated_at"]
+            end=datetime.fromisoformat(as_of)
+            completed=state["provider_requests_completed"]
+            timing=estimate(datetime.fromisoformat(latest["first_submitted_at"]),end,completed,state["total"]-completed)
+            windows=validation_windows(history or ROOT/"reports"/"progress.md",folder.name,end,state["done"],state["total"])
+        if timing:
+            state["one_response_per_topic_estimate"]=timing["finish"]
+            state["estimate_observed_at"]=as_of
+        for window in windows:
+            state[f"validated_names_estimate_at_{window['hours']}h_rate"]=window["finish"]
 
 
 def mirror(snapshot,interval):

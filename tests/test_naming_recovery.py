@@ -50,3 +50,32 @@ def test_dashboard_uses_dated_provider_estimate_for_asynchronous_naming(tmp_path
     synchronous=dict(stage="Build browser data",estimated_stage_seconds_left=80)
     summarize(tmp_path,synchronous)
     assert synchronous==dict(stage="Build browser data",estimated_stage_seconds_left=80)
+
+
+def test_newer_heartbeat_updates_provider_and_validated_name_scenarios(tmp_path):
+    summarize=run_path("scripts/publish_progress.py")["batch_timing"]
+    snapshot=tmp_path.name
+    observation=dict(observed_at="2026-01-01T10:00:00Z",first_submitted_at="2026-01-01T07:00:00Z",
+                     clusters=30,provider_completed=6,average_rate_scenario=dict(finish="2026-01-01T22:00:00Z"))
+    save_json(tmp_path/"naming-recovery.json",dict(observations=[observation]))
+    history=tmp_path/"history.md"
+    history.write_text(f"- 2026-01-01T07:00:00Z · {snapshot} · OpenAI Batch labels · 0/30\n"
+                       f"- 2026-01-01T10:00:00Z · {snapshot} · OpenAI Batch labels · 3/30\n"
+                       "- 2026-01-01T10:00:00Z · another-edition · OpenAI Batch labels · 27/30\n",
+                       encoding="utf-8")
+    state=dict(stage="OpenAI Batch labels",updated_at="2026-01-01T13:00:00Z",done=12,total=30,
+               provider_requests_completed=18,estimated_stage_seconds_left=4)
+    summarize(tmp_path,state,history)
+    assert state["one_response_per_topic_estimate"]=="2026-01-01T17:00:00+00:00"
+    assert state["estimate_observed_at"]==state["updated_at"]
+    assert state["validated_names_estimate_at_3h_rate"]=="2026-01-01T19:00:00+00:00"
+    assert state["validated_names_estimate_at_6h_rate"]=="2026-01-01T22:00:00+00:00"
+    assert "estimated_stage_seconds_left" not in state
+
+
+def test_validation_window_skips_sparse_history_and_zero_growth(tmp_path):
+    from atlas.naming_timing import validation_windows
+    history=tmp_path/"history.md"
+    history.write_text("- 2026-01-01T06:00:00Z · fixture · OpenAI Batch labels · 2/30\n"
+                       "- 2026-01-01T10:00:00Z · fixture · OpenAI Batch labels · 6/30\n",encoding="utf-8")
+    assert validation_windows(history,"fixture",datetime.fromisoformat("2026-01-01T13:00:00Z"),6,30)==[]
