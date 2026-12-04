@@ -6,7 +6,7 @@ from xml.sax.saxutils import escape
 from reportlab.platypus import PageBreak
 
 from .io import GITHUB, HUB, read_json
-from .paper import paper_layout, pct, write_document
+from .paper import paper_layout, pct as standard_pct, write_document
 
 METHODS={
     "alphaXiv feed":"https://api-dev.alphaxiv.org/api.json",
@@ -19,6 +19,20 @@ METHODS={
     "Cluster naming":"https://arxiv.org/html/2511.02601v1",
     "GPT-6 Luna":"https://developers.openai.com/api/docs/models/gpt-6-luna",
 }
+
+
+def pct(value):
+    """Keep small, nonzero full-catalog control scores visible in print."""
+    if value is not None and 0 < abs(value) < .01:
+        return f"{100 * value:.3g}%"
+    return standard_pct(value)
+
+
+def display_scores(metrics):
+    """Use the same precision in dated progress reports as in the paper."""
+    return (f"At display seed {metrics['seed']}, UMAP retained {pct(metrics['umap_recall'])} "
+            f"of the original ten neighbors. PCA retained {pct(metrics['pca_recall'])} "
+            f"and shuffled positions retained {pct(metrics['shuffled_recall'])}.")
 
 
 def markdown_table(rows):

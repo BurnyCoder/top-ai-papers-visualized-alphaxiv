@@ -185,6 +185,58 @@ def record_layout_timing(folder, log_path):
     save_json(folder/"layout-timing.json", result)
 
 
+def naming_progress(folder,files):
+    """Describe the measured clusters, provider work and conditional estimate after a restart."""
+    path=folder/"naming-recovery.json"
+    if not path.is_file():
+        return []
+    saved=read_json(path)
+    live=saved["observations"][-1]
+    d=read_json(folder/"display-seed.json")
+    m=d["metrics"]
+    lines=["",f"The seed-{m['seed']} 10D map and density assignments are complete. HDBSCAN assigned "
+           f"{d['n']-m['unassigned']:,} papers to **{m['clusters']:,} clusters** and left {m['unassigned']:,} "
+           f"unassigned ({m['unassigned_fraction']:.2%}). Among {m['tag_agreement']['pairs']:,} tagged "
+           f"within-cluster pairs, {m['tag_agreement']['fraction']:.2%} shared a subject. After permuting the "
+           f"tags, {m['shuffled_tag_agreement']['fraction']:.2%} shared a subject. "
+           f"[Seed scores and denominators]({files}/display-seed.json)"]
+    if "geometry" in saved:
+        times=saved["geometry"]
+        lines += ["",f"The 10D fit took {times['z10_seconds']/3600:.2f} hours and finished at {times['z10_finished']}. "
+                  f"Density clustering took {times['clustering_seconds']/60:.1f} minutes through the saved "
+                  f"memberships at {times['assignments_finished']}. The full-catalog clustering exceeded both "
+                  f"earlier runtime scenarios. Windows restarted at {saved['windows_boot']}. "
+                  f"[Published coordinates and memberships]({HUB}/tree/{times['published']['hub']}/snapshots/{folder.name}/numeric/seed-42) "
+                  f"· [Actual times]({files}/{path.name})"]
+    lines += ["",f"As of {live['observed_at']}, OpenAI reported {live['provider_completed']:,} successful "
+              f"requests and {live['provider_failed']:,} failures among {live['submitted_requests']:,} submitted. "
+              f"The local ledger had validated {live['names_validated']:,} names for {live['clusters']:,} topics. "
+              f"Each accepted name must cite example paper IDs from its own cluster. The spending ledger recorded "
+              f"USD {live['confirmed_usd']:.2f} in charges and USD {live['reserved_usd']:.2f} in outstanding "
+              f"reservations at {live['spend_recorded_at']}, under the USD {live['cap_usd']:.2f} cap. "
+              f"[Provider and ledger observations]({files}/{path.name})"]
+    priced=live["priced_completed_batch_requests"]
+    if priced:
+        charge=live["priced_completed_batch_usd"]
+        lines += ["",f"Completed batches with token-usage data covered {priced:,} requests, priced at "
+                  f"USD {charge:.4f}. At that average price per request, one request for every cluster would cost "
+                  f"USD {charge*live['clusters']/priced:.2f} for naming. The estimate depends on future input "
+                  f"lengths, output lengths and evidence retries. [Provider usage sample]({files}/{path.name})"]
+    timing=live["average_rate_scenario"]
+    if timing:
+        lines += ["",f"The provider has returned {timing['responses_per_hour']:,.0f} successful responses per "
+                  f"hour on average since the first submission. At that rate, receiving one response per topic "
+                  f"would take until {timing['finish']}. New submissions, provider load and evidence retries "
+                  f"can change the rate. Final export, upload and public browser checks follow. "
+                  f"[Dated calculation]({files}/{path.name})"]
+    if live["search"]:
+        search=live["search"]
+        lines += ["",f"The parallel search worker reported **{search['stage']}** at {search['updated_at']}, "
+                  f"with {search['done']:,} of {search['total']:,} paper rows ({search['done']/search['total']:.1%}). "
+                  f"[Live search and naming progress]({PAGES}all/progress.html)"]
+    return lines
+
+
 def display_progress(folder, files):
     """Describe verified coordinates, directional single-seed scores and separately measured runtime scenarios."""
     lines = []
@@ -219,14 +271,13 @@ def display_progress(folder, files):
                   f"UMAP fit took {timed['xy_seconds']/3600:.2f} hours. At {recent['observed_at']}, the 10D fit had "
                   f"completed {recent['completed_epochs']} of {recent['total_epochs']} optimizer epochs. Over the "
                   f"sampled interval, each epoch took {timed['observed_seconds_per_epoch']:.1f} seconds on average. "
-                  f"Continuing at that rate puts the end of optimization at {timed['projected_optimizer_end']}. "
-                  f"This estimate excludes subsequent clustering, topic naming, export and verification. "
+                  f"At that point the projected end of optimization was {timed['projected_optimizer_end']}. "
                   f"[Timestamped observations]({files}/{path.name})"]
     path = folder / "umap-clustering-timing.json"
     if path.is_file() and "size_check" in (pilot := read_json(path)):
         check = pilot["size_check"]
-        lines += ["", f"Using the earlier 10D UMAP coordinates, constant time per paper gives {60*pilot['linear_hours']:.1f} "
-                  f"minutes for full-catalog HDBSCAN. Extrapolating the last two sample sizes gives "
+        lines += ["", f"Using the earlier 10D UMAP coordinates, constant time per paper predicted {60*pilot['linear_hours']:.1f} "
+                  f"minutes for full-catalog HDBSCAN. Extrapolating the last two sample sizes predicted "
                   f"{60*pilot['power_hours']:.1f} minutes. At the held-out size of {check['rows']:,} papers the "
                   f"power estimate was {check['predicted_seconds']:.1f} seconds and the observed fit took "
                   f"{check['measured_seconds']:.1f} seconds. Geometry, tree leaf size and paging at full scale can "
@@ -256,6 +307,7 @@ def make_report(folder):
             and not (stage == "UMAP in 10 dimensions" and (folder/"layout-timing.json").is_file())):
         lines[-1] += f" It has processed {progress['done']:,} of {progress['total']:,} units in that stage."
     lines[-1] += f" [Live progress]({PAGES}all/progress.html)"
+    lines.extend(naming_progress(folder,files))
     lines.extend(display_progress(folder, files))
     recovery=folder/"pca-restarts.json"
     if recovery.is_file():
