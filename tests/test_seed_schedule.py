@@ -50,6 +50,7 @@ def test_single_seed_build_validates_all_rows_and_preserves_pending_research(tmp
     paper=PdfReader(release/"seed-42-report"/"paper.pdf")
     pages=" ".join(" ".join(page.extract_text().split()) for page in paper.pages)
     assert len(paper.pages)==5 and "Burian" in paper.metadata.author
+    assert "Hypercurious Lab" in paper.pages[0].extract_text() and "burian.lib@gmail.com" in paper.pages[0].extract_text()
     assert "deferred" in pages and "Human cleanup and rewriting are in progress." in pages
     assert "The registered directional hypothesis was" not in pages
     assert not any((folder/f).exists() for f in ("evaluation.json","release-audit.json"))

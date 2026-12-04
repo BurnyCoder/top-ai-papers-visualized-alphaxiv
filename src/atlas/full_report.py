@@ -45,6 +45,7 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     data=f"{HUB}/tree/{version}/snapshots/{folder.name}"
     protocol=f"{GITHUB}/blob/main/reports/all/preregistration.md"
     date=datetime.fromisoformat(e["evaluated_at"]).strftime("%d %B %Y")
+    byline=f"Libor “Burny” Burian · Hypercurious Lab · burian.lib@gmail.com · {date}"
     title="A semantic atlas of the full alphaXiv paper feed"
     pp=lambda x:f"{100*x:.2f}"
     first=(f"The verified feed contained {m['count']:,} distinct paper groups, including {m['zero_likes']:,} "
@@ -80,7 +81,7 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     interval_note=pending if display_at else "The interval describes seed variation for this frozen corpus."
     agreement_note="" if display_at else "ARI is adjusted Rand agreement with seed 42. Joint ARI includes papers assigned in both runs. "
     sources=f"[Frozen data]({data}) · [Preregistration]({protocol})"
-    summary=(f"# Full alphaXiv paper atlas\n\nLibor “Burny” Burian · {date}\n\n{first}\n\n{result}\n\n"
+    summary=(f"# Full alphaXiv paper atlas\n\n{byline}\n\n{first}\n\n{result}\n\n"
              f"{limits}\n\n{spending} {sources}\n\n## Display seed\n\n{markdown_table(display)}\n\n"
              f"## {seed_heading}\n\n{markdown_table(seed_table)}\n\n{agreement_note}"
              f"Shared tag is the fraction of tagged, within-cluster pairs with at least one common arXiv subject. "
@@ -89,7 +90,7 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     (out/"summary.md").write_text(summary,encoding="utf-8",newline="\n")
     story,p,image,table,link=paper_layout(out/"figures")
     def refs(*keys):return " · ".join(link(METHODS[key],key) for key in keys)
-    p(title,"PaperTitle");p("Libor “Burny” Burian · "+date,"CaptionText")
+    p(title,"PaperTitle");p(byline,"CaptionText")
     p("Abstract","Sub");p(first+" "+result+" "+limits)
     p("Motivation and contribution","Sub")
     p("A popularity ranking makes frequently liked papers easy to find. The full-feed atlas also locates papers that have received no likes. This work contributes a dated, independently checked collection, original-space recommendations and an evaluation of what survives projection to a screen. "+link(data,"Frozen observations")+" · "+link(protocol,"Registered analysis"))
