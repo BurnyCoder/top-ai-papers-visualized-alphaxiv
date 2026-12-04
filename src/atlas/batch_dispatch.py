@@ -3,7 +3,8 @@ from concurrent.futures import ThreadPoolExecutor
 import re
 
 from .batch_inputs import open_inputs
-from .batch_jobs import submit
+from .batch_jobs import reserve, submit
+from .budget import BudgetExceeded
 
 WORKERS = 4
 JOB_TOKENS = 1_200_000
@@ -19,6 +20,30 @@ def submit_wave(folder, jobs, client):
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
             return list(pool.map(send, jobs))
     return []
+
+
+def submit_with_credit(db, folder, phase, jobs, client):
+    """Admit affordable jobs while leaving the scheduler free to collect earlier Batch receipts."""
+    admitted, deferred = [], []
+    for job in jobs:
+        try:
+            reserve(db, job)
+        except BudgetExceeded:
+            deferred.append(job)
+        else:
+            admitted.append(job)
+    submit_wave(folder, admitted, client)
+    if not deferred:
+        return False
+    # A terminal provider job still holds its upper bound until its individual responses are ingested.
+    # https://developers.openai.com/api/docs/guides/batch#retrieve-the-results
+    settling = db.execute("""SELECT 1 FROM jobs WHERE phase=? AND state IN
+                          ('held','submitting','active','validation','ready') LIMIT 1""", (phase,)).fetchone()
+    if not settling:
+        # A concurrent receipt may just have released the last hold. Recheck atomically or surface the real limit.
+        reserve(db, deferred[0])
+        submit_wave(folder, deferred[:1], client)
+    return True
 
 
 def poll_jobs(client, active):

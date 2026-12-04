@@ -15,6 +15,66 @@ from atlas.io import save_json
 from test_batch_jobs import fresh
 
 
+def test_full_reservation_drains_finished_luna_job_before_submitting_next_one(tmp_path):
+    from atlas.batch_jobs import CAP_NANO
+    from atlas.batch_run import prepare_label_job, queue_pass, retrieve_ready
+
+    payload = json.dumps(dict(examples=[dict(id="s1"), dict(id="s2")], terms=["geometry"]))
+    accepted = []
+    def create(**kwargs):
+        accepted.append(kwargs["metadata"]["atlas_job"])
+        return SimpleNamespace(id="second-job")
+    finished = dict(status="completed", output_file_id="finished-file", error_file_id=None)
+    batch = SimpleNamespace(status="completed", request_counts=SimpleNamespace(completed=1,failed=0,total=1),
+                            model_dump=lambda **kw:finished)
+    client = SimpleNamespace(files=SimpleNamespace(create=lambda **kw:SimpleNamespace(id="new-file")),
+                             batches=SimpleNamespace(retrieve=lambda _:batch, create=create))
+    with open_inputs(tmp_path) as db:
+        setup(db)
+        db.execute("INSERT INTO label_tasks(id,payload) VALUES(0,?)", (payload,))
+        first = prepare_label_job(db, tmp_path)
+        with db:
+            db.execute("UPDATE jobs SET bound=? WHERE id=?", (CAP_NANO-1, first))
+            db.execute("UPDATE requests SET bound=? WHERE job=?", (CAP_NANO-1, first))
+        reserve(db, first)
+        with db:
+            db.execute("UPDATE jobs SET state='active',remote='first-job' WHERE id=?", (first,))
+            db.execute("INSERT INTO label_tasks(id,payload) VALUES(1,?)", (payload,))
+        second = prepare_label_job(db, tmp_path)
+        cid = db.execute("SELECT cid FROM requests WHERE job=?", (first,)).fetchone()[0]
+        delay, ready = queue_pass(db, tmp_path, "labels", lambda *a,**kw:None, client, 2)
+        assert delay > 0 and ready == 1 and not accepted
+        assert db.execute("SELECT state FROM jobs WHERE id=?", (second,)).fetchone() == ("prepared",)
+    body = dict(model="gpt-6-luna", usage=dict(input_tokens=100,output_tokens=20),
+                output=[dict(content=[dict(type="output_text",text=json.dumps(dict(name="Geometry",evidence=["s1","s2"])))])])
+    record = dict(custom_id=cid,response=dict(status_code=200,body=body))
+    (batch_dir(tmp_path)/f"{first}-output.jsonl").write_text(json.dumps(record)+"\n")
+    retrieve_ready(tmp_path, "labels", client)
+    with open_inputs(tmp_path) as db:
+        assert totals(db)["held_nano_usd"] == 0
+        assert totals(db)["confirmed_nano_usd"] == 100*50+20*250
+        queue_pass(db, tmp_path, "labels", lambda *a,**kw:None, client, 2)
+        assert accepted == [str(second)]
+        assert db.execute("SELECT COUNT(result) FROM label_tasks").fetchone()[0] == 1
+
+
+def test_queue_stops_when_no_outstanding_job_can_release_credit(tmp_path):
+    from atlas.batch_jobs import CAP_NANO
+    from atlas.batch_run import queue_pass
+    from atlas.budget import BudgetExceeded
+
+    fresh(tmp_path)
+    with open_inputs(tmp_path) as db:
+        setup(db)
+        job = prepare_embedding_job(db, tmp_path)
+        db.execute("UPDATE jobs SET bound=? WHERE id=?", (CAP_NANO+1,job))
+        db.commit()
+        client = SimpleNamespace(files=SimpleNamespace(create=lambda **kw:SimpleNamespace(id="unsubmitted")))
+        with pytest.raises(BudgetExceeded):
+            queue_pass(db,tmp_path,"embeddings",lambda *a,**kw:None,client,5)
+        assert db.execute("SELECT state,remote FROM jobs WHERE id=?", (job,)).fetchone() == ("prepared",None)
+
+
 def test_durable_queue_retries_busy_and_propagates_database_corruption(tmp_path, monkeypatch):
     from atlas import batch_run
 
