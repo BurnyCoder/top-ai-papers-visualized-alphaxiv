@@ -1,5 +1,17 @@
 """Use the held-out cohort for full-size timing and exclude already published search objects."""
 from runpy import run_path
+import gzip
+
+
+def test_archived_plain_census_is_gzip_compressed_before_timing(tmp_path):
+    stage=run_path("scripts/profile_full_export.py")["stage_census"]
+    source=tmp_path/"older"
+    source.mkdir()
+    raw=b'{"id":"a"}\n'
+    (source/"papers.jsonl").write_bytes(raw)
+    target=tmp_path/"timing"/"papers.jsonl.gz"
+    stage(source,target)
+    assert gzip.decompress(target.read_bytes())==raw
 
 
 def test_timing_scenarios_compare_withheld_runtime_and_keep_transfer_assumptions_separate():

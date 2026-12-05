@@ -2,6 +2,7 @@
 import argparse
 from datetime import datetime
 from pathlib import Path
+from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 from time import perf_counter
 
@@ -9,6 +10,7 @@ import numpy as np
 
 from atlas.full_archive import place
 from atlas.full_export import arrays, write_public_data
+from atlas.full_search import gzout
 from atlas.io import RESULTS, census_path, now, read_json, save_json
 from atlas.search_checkpoint import prepare_search, search_paths
 
@@ -25,6 +27,16 @@ def project(small, held, full_rows, transfer):
                 publication_seconds_at_file_rate=core_files*transfer["seconds"]/transfer["files"])
 
 
+def stage_census(source, destination):
+    """Time gzip reads for either historical storage format, as used by the full snapshot."""
+    original=census_path(source)
+    if original.suffix==".gz":
+        place(original,destination)
+    else:
+        with original.open("rb") as src, gzout(destination) as out:
+            copyfileobj(src,out)
+
+
 def profile_cohort(source, work, dtypes):
     """Repackage archived numeric arrays in the file layout used by the full-catalog exporter."""
     manifest=read_json(source/"manifest.json")
@@ -38,9 +50,9 @@ def profile_cohort(source, work, dtypes):
         if scratch.parent!=work:raise ValueError("Timing workspace is outside the run volume")
         folder=scratch/source.name
         root=folder/"work"/"artifacts"
-        for name,path in (("papers.jsonl.gz",census_path(source)),("manifest.json",source/"manifest.json"),
-                          ("labels.json",source/"labels.json")):
-            place(path,folder/name)
+        stage_census(source,folder/"papers.jsonl.gz")
+        for name in ("manifest.json","labels.json"):
+            place(source/name,folder/name)
         save_json(folder/"display-seed.json",dict(snapshot=source.name,n=manifest["count"],metrics=metrics["seeds"][0]))
         with np.load(source/"geometry.npz",allow_pickle=False) as frozen:
             if not np.array_equal(frozen["knn"][:,1:11],frozen["neighbors"]):
