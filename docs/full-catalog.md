@@ -44,6 +44,10 @@ For a large snapshot, `uv run python scripts/verify_embedding_price.py <snapshot
 
 Install `uv sync --extra cuda` on a supported NVIDIA workstation to accelerate exhaustive cosine comparisons. Use the same refresh command with `--through main`, `--through label` or `--through evaluate` for the two independent projections, evidence-grounded names and the ten-seed statistical analysis. The exact graph checkpoints completed blocks on disk. [Numerical protocol](../reports/all/numerical-protocol.md)
 
+### Verify the topic citations
+
+Run `uv run python scripts/naming_status.py <id> --verify-accepted-citations` on a checkout containing the saved naming ledger. It checks each stored name and compares its cited IDs with the original prompt, lists pending groups, and records the result in `accepted-citation-verification.json`. To inspect the three archived citation lists from the final recovery, run `uv run python scripts/naming_status.py 2026-11-30-all --audit-citations 14176`. Both checks run offline. [Recovery protocol](../reports/all/planned-runs.md#citation-recovery-5-december)
+
 ## Full run and offline rebuild
 
 `uv run atlas refresh` starts a fresh all-paper snapshot. Supply `--snapshot <id>` to name it or resume after interruption. For a filtered edition, pass an explicit `--threshold`. The full build generates one record per frozen group, two-dimensional positions, an independently fitted ten-dimensional clustering, original-space neighbors, the public paper, figures, CSV and Parquet. A desktop with several million records needs a work disk with room for intermediate databases, temporary Batch outputs, the vector matrix and a sharded release. On this workstation the named snapshot's `work` directory is on the extra volume. [Run matrix](../reports/all/planned-runs.md)

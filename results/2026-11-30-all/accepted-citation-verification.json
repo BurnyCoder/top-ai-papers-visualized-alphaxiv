@@ -1,0 +1,10 @@
+{
+  "snapshot": "2026-11-30-all",
+  "observed_at": "2026-12-05T12:35:06+00:00",
+  "checked_topics": 16710,
+  "checked_citations": 58336,
+  "pending_groups": [
+    14176
+  ],
+  "invalid_groups": []
+}
