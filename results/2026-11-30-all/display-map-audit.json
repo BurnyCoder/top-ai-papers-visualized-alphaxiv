@@ -1,0 +1,20 @@
+{
+  "snapshot": "2026-11-30-all",
+  "count": 3502876,
+  "ordered_group_sha256": "7c45a94653c4b05f714dceee2da0cdac0e06bd39787f7e471ddc7352471008da",
+  "comparisons": [
+    "frozen census",
+    "map metadata",
+    "paper detail shards",
+    "CSV",
+    "Parquet"
+  ],
+  "position_buffers": [
+    "UMAP",
+    "PCA",
+    "shuffled UMAP"
+  ],
+  "all_id_sequences_equal": true,
+  "first_built_at": "2026-12-05T20:43:33+00:00",
+  "input_revision": "f216d5f06447b4fb15330aa7fe08df212736f46c"
+}

@@ -1,0 +1,73 @@
+{
+  "snapshot": "2026-11-30-all",
+  "files": {
+    "manifest.json": {
+      "sha256": "de41f4aa7238d0c1184c7af14c6cb12f51b28c128550493cb8177698cbf06900",
+      "bytes": 3250
+    },
+    "papers.jsonl.gz": {
+      "sha256": "9cf8cfef257fe542d020b656b382ab41147df8e968ffcbd433a812adcb3af1d1",
+      "bytes": 1920782525
+    },
+    "display-seed.json": {
+      "sha256": "e9cc3307c5794914dca3a546251443d3152e0a96e3542b2f021ca8ac159c5371",
+      "bytes": 1415
+    },
+    "seed-schedule.json": {
+      "sha256": "7f0d62d7610a0e347a5c317e68bfc0af7ba3677e497603e6ac2076ac11ca0bfd",
+      "bytes": 227
+    },
+    "display-map-audit.json": {
+      "sha256": "bf22b4e574b9d48d81443ed0218743be1579775f883f803025825f6f5b682afd",
+      "bytes": 485
+    },
+    "labels.json": {
+      "sha256": "f51dbfd68821c161a53f6778691a68830a6a1b609a9a72694492f630cf4cf2a0",
+      "bytes": 11926967
+    },
+    "cost-preflight.json": {
+      "sha256": "881cf05a92fc112b5a736fc0aa68b4a05bf142b3f01c7736e303c3596b83cd06",
+      "bytes": 650
+    },
+    "batch-spend.json": {
+      "sha256": "a8d9cc235cd7217cae387afee7a713d1eb2fd5356038e5b996b6f14e2deff77f",
+      "bytes": 317
+    },
+    "neighbor-audit.json": {
+      "sha256": "41b91b8dfab492386c10b73959467caf10796318e6fcd449cc32f1ced1f54a4a",
+      "bytes": 1976
+    },
+    "embedding-info.json": {
+      "sha256": "570836424dc7cb2ca19410ea69ea7665ea75d799f11aed8381cf1ac1b6dc02d7",
+      "bytes": 499
+    },
+    "numeric/pca.npy": {
+      "sha256": "96c21aa7d07c3b3d02cec9021d690a339928d04f60accfd15df8f0a11e7bc2ac",
+      "bytes": 280230208
+    },
+    "numeric/pca-labels.npy": {
+      "sha256": "44bcb33ca078e7c0747abb7e4b6fe85d425dcd180aa374600c87c1333d9608a3",
+      "bytes": 14011632
+    },
+    "numeric/graph/knn-indices.npy": {
+      "sha256": "17f61e96787054d4f58b6d65c39e822e8d5f456b6c315b359304eaa4448e9a4d",
+      "bytes": 420345248
+    },
+    "numeric/seed-42/xy.npy": {
+      "sha256": "1d2fb34c1f1ee3293a46b01c7587f81c2200159c1ad3b1e64aed9f53d47e36df",
+      "bytes": 28023136
+    },
+    "numeric/seed-42/labels.npy": {
+      "sha256": "65bbcbcf63e1792ef7202e94f351a3c61cd845f1d28fe57efe9ce5b68a0783ce",
+      "bytes": 14011632
+    },
+    "numeric/seed-42/strength.npy": {
+      "sha256": "955da5a6f3d66a9201e3d67c56aa0110ee88aea01444b3eeaf148c218d749728",
+      "bytes": 28023136
+    },
+    "embeddings/index.json": {
+      "sha256": "510a71ceb631a7de1278c9e3fdcf76cb58718163cacc9a32164829f8ee6af8c1",
+      "bytes": 9654
+    }
+  }
+}
