@@ -138,6 +138,12 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     p("Figure 4. The left panel measures original neighbors recovered. "+right,"CaptionText")
     p("Inspecting Luna’s labels","Sub")
     p("For each cluster, Luna received up to seven papers nearest its original-space mean, abstract excerpts and up to twelve distinctive phrases. The phrase vocabulary came from a fixed random sample, with counts calculated on every assigned paper. The returned evidence IDs had to belong to the prompt. "+refs("GPT-6 Luna","Cluster naming"))
+    constrained = sum(label.get("evidence_schema") == "representative_ids" for label in names.values())
+    if constrained:
+        unit = "topic" if constrained == 1 else "topics"
+        p(f"Luna used an enumerated list of the supplied paper IDs for {constrained:,} {unit} after earlier "
+          "answers cited an unknown ID. The local validator checked every returned citation against the examples. "
+          +link(GITHUB+"/blob/main/reports/all/planned-runs.md#citation-recovery-5-december","Dated recovery protocol"))
     for group,name,size,_ in sorted((t for t in config["topics"] if t[0]>=0),key=lambda t:-t[2])[:3]:
         support=names[str(group)]["evidence"][:2]
         p(escape(name)+f" ({size:,} papers). "+" · ".join(link("https://www.alphaxiv.org/abs/"+i,i) for i in support),"CaptionText")

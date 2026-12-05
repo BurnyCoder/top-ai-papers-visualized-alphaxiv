@@ -1,5 +1,7 @@
 # Full-feed engineering observations
 
+A mistyped DOI can invalidate an otherwise complete naming response. Repeating the text instruction to check the IDs still produced an unknown identifier. The recovery protocol lets Luna select from the same representative IDs in its response schema and checks the output independently. The offline citation audit compares every ID in each original attempt with the supplied set. [Archived comparisons](../../../results/2026-11-30-all/naming-citation-audit.json) · [Dated recovery protocol](../../all/planned-runs.md#citation-recovery-5-december)
+
 The initial feed boundary is an occupied position count. A paper-group count requires reconciling versions, external entries and registrations arriving while offsets are read. Witnesses of consecutive records within individual responses give an additional check when two passes share a pagination gap. [Collection amendment](../../all/collection-amendment.md) · [Regression cases](../../../tests/test_full_catalog.py)
 
 An implementation check found that GPU candidate-column indices returned by a nonzero operation can be strided. The binary64 CUDA kernel now receives contiguous position arrays. Deliberate ties and near-ties on both sides of tile boundaries test this contract against an exhaustive binary64 reference. The published protocol also requires an independent audit on actual embeddings. [Numerical protocol](../../all/numerical-protocol.md) · [Neighbor implementation](../../../src/atlas/full_neighbors.py)

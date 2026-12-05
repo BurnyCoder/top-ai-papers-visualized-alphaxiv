@@ -1,5 +1,6 @@
 """Reconcile aggregate local and provider counts without sending any new inference requests."""
 import argparse
+import json
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -13,10 +14,33 @@ import numpy as np
 from dotenv import load_dotenv
 
 from atlas.batch_jobs import NANO, bill
+from atlas.batch_label_evidence import archived_choice
 from atlas.inference import hosted_client
 from atlas.hub_embeddings import check_object, remote_files
 from atlas.io import RESULTS, ROOT, file_hash, now, read_json, save_json
 from atlas.naming_timing import estimate, validation_windows
+
+
+def audit_citations(folder, group):
+    """Reproduce the exact membership comparison on the three pre-recovery responses."""
+    uri = (folder/"work"/"batch.sqlite3").resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        raw, = db.execute("SELECT payload FROM label_tasks WHERE id=?", (group,)).fetchone()
+        available = [p["id"] for p in json.loads(raw)["examples"]]
+        rows = db.execute("""SELECT r.job,r.cid,j.updated FROM jobs j CROSS JOIN requests r ON r.job=j.id
+            WHERE j.phase='labels' AND r.state='received' AND r.items=? ORDER BY j.id LIMIT 3""",
+            (json.dumps([group]),)).fetchall()
+    attempts = []
+    for job, cid, stamp in rows:
+        choice = archived_choice(folder, job, cid)
+        if not choice:
+            raise ValueError(f"Job {job} has no complete name and citation list")
+        cites = choice[1]
+        attempts.append(dict(job=job, observed_at=stamp, cited=cites, unknown=[i for i in cites if i not in available]))
+    if len(attempts) != 3 or not all(a["unknown"] for a in attempts):
+        raise ValueError("This audit requires three archived citation mismatches")
+    save_json(folder/"naming-citation-audit.json", dict(snapshot=folder.name, group=group,
+              representative_ids=available, attempts=attempts))
 
 
 def observe(folder, client):
@@ -129,9 +153,14 @@ def record_geometry(folder, boot, shutdown):
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("snapshot")
-    cli.add_argument("--windows-restart",nargs=2,type=datetime.fromisoformat,metavar=("UTC_SHUTDOWN","UTC_BOOT"))
+    mode=cli.add_mutually_exclusive_group()
+    mode.add_argument("--windows-restart",nargs=2,type=datetime.fromisoformat,metavar=("UTC_SHUTDOWN","UTC_BOOT"))
+    mode.add_argument("--audit-citations",type=int,metavar="TOPIC",help="Recheck three archived attempts offline")
     opts=cli.parse_args()
     folder=RESULTS/opts.snapshot
+    if opts.audit_citations is not None:
+        audit_citations(folder,opts.audit_citations)
+        raise SystemExit(0)
     load_dotenv(ROOT/".env",override=True)
     current=observe(folder,hosted_client(True))
     if opts.windows_restart:

@@ -17,7 +17,8 @@ from .batch_dispatch import JOB_TOKENS, WORKERS, poll_jobs, queue_capacity, subm
 from .batch_inputs import CAP_USD, DIM, EMBEDDER, MAX_PIECE, open_inputs, prepare_inputs
 from .batch_jobs import (NANO, apply_embedding, batch_dir, checked_response, finish_job, prepare_embedding_job,
                          setup, totals, write_job)
-from .inference import LABEL_INSTRUCTION, LABEL_SCHEMA, NAMER, digest, hosted_client
+from .batch_label_evidence import label_choice, submission_schema
+from .inference import LABEL_INSTRUCTION, NAMER, digest, hosted_client
 from .io import LOG, RESULTS, file_hash, now, read_json, save_json
 
 TERMINAL = {"completed","expired","failed","cancelled"}
@@ -34,10 +35,10 @@ def prepare_label_job(db,folder,*,max_tokens=JOB_TOKENS):
     for group,raw,attempts in db.execute("""SELECT t.id,t.payload,COALESCE(r.attempts,0) FROM label_tasks t
             LEFT JOIN label_rejections r ON r.label=t.id LEFT JOIN label_claim c ON c.label=t.id
             WHERE t.result IS NULL AND c.label IS NULL ORDER BY t.id LIMIT 256"""):
-        if attempts>=3:raise ValueError(f"Luna returned invalid evidence three times for topic {group}")
+        schema = submission_schema(db,folder,group,raw,attempts)
         body = dict(model=NAMER,instructions=label_instruction(attempts),input=raw,store=False,
                     reasoning={"effort":"low"},max_output_tokens=1300,
-                    text={"format":{"type":"json_schema","name":"cluster_name","strict":True,"schema":LABEL_SCHEMA}})
+                    text={"format":{"type":"json_schema","name":"cluster_name","strict":True,"schema":schema}})
         upper = len(json.dumps(body,ensure_ascii=False).encode())+4096
         if upper>272000:
             raise ValueError("Luna request exceeds the priced context band")
@@ -58,21 +59,16 @@ def apply_label(db,job,record):
     raw = db.execute("SELECT payload FROM label_tasks WHERE id=?",(group,)).fetchone()[0]
     payload = json.loads(raw)
     available = [p["id"] for p in payload["examples"]]
-    output = "".join(part.get("text","") for message in body.get("output",[])
-                     for part in message.get("content",[]) if part.get("type")=="output_text")
     LOG.info("Luna Batch output cluster=%d\n%s",group,json.dumps(body,ensure_ascii=False))
-    try:
-        parsed = json.loads(output)
-        title = parsed["name"].strip()
-        ids = list(dict.fromkeys(parsed["evidence"]))
-        valid = bool(title) and len(title)<=100 and 2<=len(ids)<=4 and set(ids)<=set(available)
-    except (TypeError,AttributeError,KeyError,ValueError):
-        valid = False
+    choice = label_choice(body)
     with db:
-        if valid:
+        if choice and set(choice[1])<=set(available):
+            title, ids = choice
             row=db.execute("SELECT attempts FROM label_rejections WHERE label=?",(group,)).fetchone()
             label = dict(name=title,evidence=ids,representatives=available,terms=payload["terms"],model=NAMER,
                          prompt_sha256=digest(label_instruction(row[0] if row else 0)+raw))
+            if row and row[0]==3:
+                label["evidence_schema"]="representative_ids"
             db.execute("UPDATE label_tasks SET result=? WHERE id=?",(json.dumps(label,ensure_ascii=False),group))
         else:
             db.execute("""INSERT INTO label_rejections VALUES(?,1) ON CONFLICT(label)
