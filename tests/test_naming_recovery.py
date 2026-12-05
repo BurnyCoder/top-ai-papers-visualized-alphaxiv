@@ -11,6 +11,32 @@ from atlas.batch_jobs import setup
 from atlas.io import read_json, save_json
 
 
+def test_recovery_report_keeps_rejections_and_checks_the_delivered_answer(tmp_path, monkeypatch):
+    audit = run_path("scripts/naming_status.py")["audit_citations"]
+    payload = json.dumps({"examples": [{"id": "a"}, {"id": "b"}]})
+    accepted = {"name": "Optical fields", "evidence": ["b", "a"]}
+    with open_inputs(tmp_path) as db:
+        setup(db)
+        db.execute("INSERT INTO label_tasks VALUES(?,?,?)", (7, payload, json.dumps(accepted)))
+        for job in range(1, 5):
+            db.execute("INSERT INTO jobs(id,phase,state,updated) VALUES(?,'labels','ready','today')", (job,))
+            db.execute("INSERT INTO requests(job,cid,items,state,billed) VALUES(?,?,'[7]','received',10000)",
+                       (job, str(job)))
+    save_json(tmp_path/"work"/"batches"/"4-status.json", dict(status="completed", created_at=100, completed_at=160,
+              request_counts=dict(total=1, completed=1, failed=0)))
+    answers = {i: ("Optical fields", ["a", "missing"]) for i in range(1, 4)}
+    answers[4] = ("Optical fields", ["b", "a"])
+    monkeypatch.setitem(audit.__globals__, "archived_choice", lambda folder, job, cid: answers[job])
+    audit(tmp_path, 7)
+    evidence = read_json(tmp_path/"naming-citation-audit.json")
+    assert len(evidence["attempts"]) == 3
+    assert evidence["accepted_recovery"]["turnaround_seconds"] == 60
+    assert evidence["accepted_recovery"]["cited"] == ["b", "a"]
+    answers[4] = ("Optical fields", ["wrong", "a"])
+    with pytest.raises(ValueError, match="delivered recovery"):
+        audit(tmp_path, 7)
+
+
 def test_offline_citation_audit_distinguishes_pending_topics_and_invalid_stored_ids(tmp_path):
     audit = run_path("scripts/naming_status.py")["verify_accepted_citations"]
     payload = json.dumps({"examples":[{"id":"a"},{"id":"b"},{"id":"c"}]})

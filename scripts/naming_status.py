@@ -47,16 +47,16 @@ def verify_accepted_citations(folder):
 
 
 def audit_citations(folder, group):
-    """Reproduce the exact membership comparison on the three pre-recovery responses."""
+    """Compare the archived answers to their prompt and the settled result for the bounded retry."""
     uri = (folder/"work"/"batch.sqlite3").resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
-        raw, = db.execute("SELECT payload FROM label_tasks WHERE id=?", (group,)).fetchone()
+        raw, saved = db.execute("SELECT payload,result FROM label_tasks WHERE id=?", (group,)).fetchone()
         available = [p["id"] for p in json.loads(raw)["examples"]]
-        rows = db.execute("""SELECT r.job,r.cid,j.updated FROM jobs j CROSS JOIN requests r ON r.job=j.id
-            WHERE j.phase='labels' AND r.state='received' AND r.items=? ORDER BY j.id LIMIT 3""",
+        rows = db.execute("""SELECT r.job,r.cid,j.updated,r.billed FROM jobs j CROSS JOIN requests r ON r.job=j.id
+            WHERE j.phase='labels' AND r.state='received' AND r.items=? ORDER BY j.id""",
             (json.dumps([group]),)).fetchall()
     attempts = []
-    for job, cid, stamp in rows:
+    for job, cid, stamp, _ in rows[:3]:
         choice = archived_choice(folder, job, cid)
         if not choice:
             raise ValueError(f"Job {job} has no complete name and citation list")
@@ -64,8 +64,24 @@ def audit_citations(folder, group):
         attempts.append(dict(job=job, observed_at=stamp, cited=cites, unknown=[i for i in cites if i not in available]))
     if len(attempts) != 3 or not all(a["unknown"] for a in attempts):
         raise ValueError("This audit requires three archived citation mismatches")
-    save_json(folder/"naming-citation-audit.json", dict(snapshot=folder.name, group=group,
-              representative_ids=available, attempts=attempts))
+    result = dict(snapshot=folder.name, group=group, representative_ids=available, attempts=attempts)
+    if saved is not None:
+        if len(rows) != 4:
+            raise ValueError("Expected three rejected responses and one delivered recovery")
+        job, cid, _, billed = rows[-1]
+        label = json.loads(saved)
+        choice = archived_choice(folder, job, cid)
+        outcome = read_json(folder/"work"/"batches"/f"{job}-status.json")
+        counts = outcome["request_counts"]
+        if (choice != (label["name"], label["evidence"]) or not set(label["evidence"]).issubset(available)
+                or outcome["status"] != "completed" or (counts["total"], counts["completed"], counts["failed"]) != (1, 1, 0)
+                or outcome["created_at"] > outcome["completed_at"]):
+            raise ValueError("The delivered recovery disagrees with the settled label or provider receipt")
+        result["accepted_recovery"] = dict(job=job, cited=label["evidence"], billed_usd=billed/NANO,
+            created_at=datetime.fromtimestamp(outcome["created_at"], timezone.utc).isoformat(),
+            completed_at=datetime.fromtimestamp(outcome["completed_at"], timezone.utc).isoformat(),
+            turnaround_seconds=outcome["completed_at"]-outcome["created_at"])
+    save_json(folder/"naming-citation-audit.json", result)
 
 
 def observe(folder, client):

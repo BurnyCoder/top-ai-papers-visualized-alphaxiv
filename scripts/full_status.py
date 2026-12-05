@@ -226,13 +226,18 @@ def naming_progress(folder,files):
         lines += ["",f"In open batches, {live['pending_in_open_batches']:,} attempts still awaited a "
                   f"provider result. {live['repaired_evidence_topics']:,} topics with a previous evidence rejection "
                   f"already had an accepted name. [Attempt counts]({files}/{path.name})"]
+    complete = live["names_validated"] == live["clusters"]
     wait=individual_batch_wait(live)
     citation_audit=folder/"naming-citation-audit.json"
     if citation_audit.is_file():
         audit=read_json(citation_audit)
-        lines += ["",f"For topic {audit['group']}, all {len(audit['attempts'])} archived attempts cited an unknown "
-                  f"paper ID. The recovery protocol allows Luna one further attempt with the "
-                  f"{len(audit['representative_ids'])} supplied IDs enumerated in its response schema. "
+        recovery = audit.get("accepted_recovery")
+        outcome = (f"The final response arrived at {recovery['completed_at']} after "
+                   f"{recovery['turnaround_seconds']/3600:.2f} hours. Its {len(recovery['cited'])} citations "
+                   f"matched the supplied IDs. The receipt cost USD {recovery['billed_usd']:.6f}."
+                   if recovery else "The registered recovery permits one exact-choice retry.")
+        lines += ["",f"For topic {audit['group']}, the first {len(audit['attempts'])} attempts cited an unknown "
+                  f"paper ID. The recovery schema enumerates the {len(audit['representative_ids'])} supplied IDs. {outcome} "
                   f"[Exact citation comparisons]({files}/{citation_audit.name}) · "
                   "[Dated protocol](planned-runs.md#citation-recovery-5-december)"]
     checked_citations=folder/"accepted-citation-verification.json"
@@ -244,7 +249,7 @@ def naming_progress(folder,files):
                   f"point numbered {len(audit['pending_groups'])}. [Citation check]({files}/{checked_citations.name})"]
     if wait:
         lines += ["",f"{wait} [Job timings]({files}/{path.name})"]
-    elif live.get("completed_small_batches"):
+    elif live.get("completed_small_batches") and not complete:
         lines += ["",f"Among the {live['completed_small_batches']:,} completed jobs with at most ten requests, "
                   f"the median time to a result file was {live['median_small_batch_seconds']/60:.0f} minutes and "
                   f"the longest was {live['longest_small_batch_seconds']/3600:.1f} hours. A late retry can extend "
@@ -255,7 +260,12 @@ def naming_progress(folder,files):
         lines += ["",f"Completed batches reported aggregate token usage for {priced:,} successful requests. "
                   f"Pricing the fields in those summaries gives USD {charge:.4f}. "
                   f"[Provider usage sample]({files}/{path.name})"]
-    if live["names_validated"]:
+    if complete:
+        lines += ["", f"All {live['clusters']:,} topics have a validated name. The provider reported "
+                  f"{len(live.get('open_batches', []))} open naming jobs. Individual naming receipts total "
+                  f"USD {live['label_receipt_usd']:.4f}, including rejected attempts. "
+                  f"[Naming receipts]({files}/{path.name})"]
+    elif live["names_validated"]:
         actual=live["label_receipt_usd"]
         lines += ["",f"The individual receipts include cache-write usage. The ledger prices "
                   f"{live['receipts_settled']:,} naming receipts at USD {actual:.4f}. The observed cost per "
@@ -292,6 +302,24 @@ def naming_progress(folder,files):
     return lines
 
 
+def record_export_progress(folder):
+    """Freeze the current full-size row rate after the exporter has timed two map checkpoints."""
+    state = read_json(RESULTS / "progress.json")
+    if (state.get("snapshot") != folder.name or state.get("stage") != "Export every paper to the full atlas"
+            or state.get("total") != read_json(folder/"manifest.json")["count"]
+            or "estimated_stage_seconds_left" not in state or not 0 < state["done"] < state["total"]):
+        raise ValueError("A timed row checkpoint from the active full export is required")
+    path = folder / "export-timing.json"
+    timing = read_json(path)
+    if timing["snapshot"] != folder.name or timing["full_rows"] != state["total"]:
+        raise ValueError("The export timing reference belongs to a different census")
+    observations = timing.setdefault("full_export_checkpoints", [])
+    checkpoint = {key: state[key] for key in ("done", "total", "updated_at", "elapsed_seconds", "estimated_stage_seconds_left")}
+    if not observations or observations[-1] != checkpoint:
+        observations.append(checkpoint)
+        save_json(path, timing)
+
+
 def export_progress(folder, files):
     """Keep local export measurements and alternative upload extrapolations individually inspectable."""
     path=folder/"export-timing.json"
@@ -300,7 +328,16 @@ def export_progress(folder, files):
     result=read_json(path)
     small,held=result["calibration"],result["held_out"]
     p,transfer=result["projection"],result["search_publication"]
-    return ["","### Time after the names arrive","",
+    lines = ["","### Map export and publication time",""]
+    if result.get("full_export_checkpoints"):
+        observed = result["full_export_checkpoints"][-1]
+        left = observed["estimated_stage_seconds_left"]
+        lines += [f"At {observed['updated_at']}, the full export had written {observed['done']:,} of "
+                  f"{observed['total']:,} rows ({observed['done']/observed['total']:.1%}). The rate between "
+                  f"completed checkpoints in this invocation projected {left/3600:.1f} more hours for "
+                  f"row writing. Independent ID checks, upload and public browser checks follow. "
+                  f"[Full-size timing observations]({files}/{path.name})",""]
+    lines += [
             f"The production browser and table export, including independent ID checks, took {small['seconds']:.1f} "
             f"seconds for {small['rows']:,} archived papers. Linear scaling predicted "
             f"{p['held_out_predicted_seconds']:.1f} seconds for {held['rows']:,} held-out papers. "
@@ -317,6 +354,7 @@ def export_progress(folder, files):
             f"These are alternative scenarios. Disk caching, article length, file sizes and Hub speeds can "
             f"change both. Topic-checkpoint publication, paper rendering, Pages deployment and browser "
             f"tests add time. [Timing protocol](planned-runs.md) · [Public search receipt]({files}/public-search-verification.json)"]
+    return lines
 
 
 def display_progress(folder, files):
@@ -647,6 +685,7 @@ if __name__ == "__main__":
     cli.add_argument("snapshot")
     cli.add_argument("--record-completed-embeddings", action="store_true")
     cli.add_argument("--record-display-timings", action="store_true")
+    cli.add_argument("--record-export-progress", action="store_true")
     cli.add_argument("--record-layout-timing", type=Path, help="Record stage timestamps and sampled 10D optimizer epochs")
     cli.add_argument("--record-graph-log", type=Path, help="Record completed row intervals from one full-size GPU run")
     cli.add_argument("--record-pca-restart",nargs=4,metavar=("UTC_SHUTDOWN","UTC_BOOT","OLD_LOG","NEW_LOG"))
@@ -655,6 +694,8 @@ if __name__ == "__main__":
         record_processing(RESULTS / options.snapshot)
     if options.record_display_timings:
         record_display_timings(RESULTS / options.snapshot)
+    if options.record_export_progress:
+        record_export_progress(RESULTS / options.snapshot)
     if options.record_layout_timing:
         record_layout_timing(RESULTS / options.snapshot, options.record_layout_timing)
     if options.record_graph_log:
