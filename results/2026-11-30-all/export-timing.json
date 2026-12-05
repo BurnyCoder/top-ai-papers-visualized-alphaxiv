@@ -37,5 +37,14 @@
     "core_files": 21342,
     "publication_seconds_at_byte_rate": 5453.1072077567105,
     "publication_seconds_at_file_rate": 3153.5389331698343
-  }
+  },
+  "full_export_checkpoints": [
+    {
+      "done": 98304,
+      "total": 3502876,
+      "updated_at": "2026-12-05T18:30:47+00:00",
+      "elapsed_seconds": 723.2,
+      "estimated_stage_seconds_left": 8726
+    }
+  ]
 }
