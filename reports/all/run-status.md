@@ -1,33 +1,26 @@
 # Full-catalog status
 
-Recorded 2026-12-05T06:54:50+00:00.
+Recorded 2026-12-05T09:31:25+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **OpenAI Batch labels** at 2026-12-05T06:54:47+00:00. It has processed 15,879 of 16,711 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The current worker reports **OpenAI Batch labels** at 2026-12-05T09:31:06+00:00. It has processed 16,709 of 16,711 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
 The seed-42 10D map and density assignments are complete. HDBSCAN assigned 1,399,084 papers to **16,711 clusters** and left 2,103,792 unassigned (60.06%). Among 272,974,361 tagged within-cluster pairs, 78.01% shared a subject. After permuting the tags, 4.83% shared a subject. [Seed scores and denominators](../../results/2026-11-30-all/display-seed.json)
 
 The 10D fit took 3.42 hours and finished at 2026-12-04T08:39:25.996808+00:00. Density clustering took 49.2 minutes through the saved memberships at 2026-12-04T09:28:39.801018+00:00. The full-catalog clustering exceeded both earlier runtime scenarios. Windows restarted at 2026-12-04T14:52:09.761023+00:00. [Published coordinates and memberships](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/ac2db45bb1352d245e947003cb3282904cfabd2b/snapshots/2026-11-30-all/numeric/seed-42) · [Actual times](../../results/2026-11-30-all/naming-recovery.json)
 
-As of 2026-12-05T06:53:49+00:00, OpenAI reported 16,759 successful requests and 1 failures among 16,802 submitted. The local ledger had validated 15,878 names for 16,711 topics. It had rejected the supporting evidence on 90 attempts. Each accepted name must cite example paper IDs from its own cluster. The spending ledger recorded USD 55.20 in charges and USD 1.32 in outstanding reservations at 2026-12-05T06:53:13+00:00, under the USD 65.00 cap. [Provider and ledger observations](../../results/2026-11-30-all/naming-recovery.json)
+As of 2026-12-05T09:29:40+00:00, OpenAI reported 16,803 successful and 1 failed requests among 16,806 submitted. The local ledger had validated 16,709 names for 16,711 topics. It had rejected the supporting evidence on 94 attempts. Each accepted name must cite example paper IDs from its own cluster. The spending ledger recorded USD 55.28 in charges and USD 0.0048 in outstanding reservations at 2026-12-05T09:29:02+00:00, under the USD 65.00 cap. [Provider and ledger observations](../../results/2026-11-30-all/naming-recovery.json)
 
-The submitted requests covered 16,711 distinct topics. OpenAI had processed 791 successful responses in batches that were still open. The validator reads their output when a batch delivers its file. [Queue and topic counts](../../results/2026-11-30-all/naming-recovery.json)
+The submitted requests covered 16,711 distinct topics. OpenAI had processed 0 successful responses in batches that were still open. The validator reads their output when a batch delivers its file. [Queue and topic counts](../../results/2026-11-30-all/naming-recovery.json)
 
-In open batches, 42 attempts still awaited a provider result. 81 topics with a previous evidence rejection already had an accepted name. [Attempt counts](../../results/2026-11-30-all/naming-recovery.json)
+In open batches, 2 attempts still awaited a provider result. 91 topics with a previous evidence rejection already had an accepted name. [Attempt counts](../../results/2026-11-30-all/naming-recovery.json)
 
-Among the 23 completed jobs with at most ten requests, the median time to a result file was 39 minutes and the longest was 8.4 hours. A late retry can extend the wait beyond either recent validation-rate projection. [Job timings](../../results/2026-11-30-all/naming-recovery.json)
+At 2026-12-05 09:29 UTC, each remaining name was waiting on an individual OpenAI job. Submission times were 2026-12-05 07:08 UTC, 2026-12-05 07:41 UTC. Among 18 completed single-request jobs, the median turnaround was 36 minutes and the longest was 262 minutes. [Job timings](../../results/2026-11-30-all/naming-recovery.json)
 
-Completed batches reported aggregate token usage for 15,968 successful requests. Pricing the fields in those summaries gives USD 1.2755. [Provider usage sample](../../results/2026-11-30-all/naming-recovery.json)
+Completed batches reported aggregate token usage for 16,803 successful requests. Pricing the fields in those summaries gives USD 1.3428. [Provider usage sample](../../results/2026-11-30-all/naming-recovery.json)
 
-The individual receipts include cache-write usage. The ledger prices 15,968 naming receipts at USD 1.5143. The observed cost per validated topic, including rejected attempts, projects to **USD 1.59 for all names** if later inputs, outputs and retry rates are similar. [Individual receipt totals](../../results/2026-11-30-all/naming-recovery.json)
-
-| Recent validation window | Accepted topics per hour | Projected finish for names (UTC) |
-|---|---:|---|
-| 3 hours | 278 | 2026-12-05T09:53:33+00:00 |
-| 6 hours | 824 | 2026-12-05T07:54:19+00:00 |
-
-Each projection extends the measured local acceptance rate from 2026-12-05T06:53:40+00:00 until all topics have accepted names and supporting paper IDs. Batch files arrive unevenly. Export, upload and public browser tests follow naming. [Time-stamped counts and calculations](../../results/2026-11-30-all/naming-recovery.json)
+The individual receipts include cache-write usage. The ledger prices 16,803 naming receipts at USD 1.5944. The observed cost per validated topic, including rejected attempts, projects to **USD 1.59 for all names** if later inputs, outputs and retry rates are similar. [Individual receipt totals](../../results/2026-11-30-all/naming-recovery.json)
 
 The parallel search worker reported **Search files ready** at 2026-12-04T15:41:42+00:00, with 3,502,876 of 3,502,876 paper rows (100.0%). [Live search and naming progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 

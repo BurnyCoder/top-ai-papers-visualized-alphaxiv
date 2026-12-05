@@ -48,6 +48,7 @@ def observe(folder, client):
     end=datetime.now(timezone.utc)
     processed=sum(b.request_counts.completed for b in batches)
     small_durations=[b.completed_at-b.created_at for b in finished if b.request_counts.total<=10]
+    singles=[b.completed_at-b.created_at for b in finished if b.request_counts.total==1]
     open_batches=[b for b in batches if b.status in ("validating","in_progress","finalizing","cancelling")]
     remaining=sum(b.request_counts.total-b.request_counts.completed-b.request_counts.failed for b in open_batches)
     search=work/"search-progress.json"
@@ -65,6 +66,8 @@ def observe(folder, client):
                    pending=b.request_counts.total-b.request_counts.completed-b.request_counts.failed,
                    created_at=datetime.fromtimestamp(b.created_at,timezone.utc).isoformat()) for b in open_batches],
                completed_small_batches=len(small_durations),
+               single_request_turnaround=dict(jobs=len(singles),median_seconds=median(singles) if singles else None,
+                                              longest_seconds=max(singles,default=None)),
                median_small_batch_seconds=median(small_durations) if small_durations else None,
                longest_small_batch_seconds=max(small_durations,default=None),
                priced_completed_batch_requests=sum(b.request_counts.completed for b in priced),

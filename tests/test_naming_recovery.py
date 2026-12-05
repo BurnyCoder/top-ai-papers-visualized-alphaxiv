@@ -27,6 +27,7 @@ def test_observation_keeps_provider_and_local_counts_and_costs_separate(tmp_path
     assert (result["names_validated"],result["provider_completed"],result["receipts_settled"]) == (1,2,1)
     assert (result["priced_completed_batch_usd"],result["label_receipt_usd"]) == (.000020,.000010)
     assert (result["confirmed_usd"],result["reserved_usd"]) == (1.5,.25)
+    assert result["single_request_turnaround"] == dict(jobs=0,median_seconds=None,longest_seconds=None)
     assert read_json(tmp_path/"naming-recovery.json")["observations"] == [result]
 
 
@@ -92,3 +93,38 @@ def test_retried_successes_cannot_mark_processing_or_validation_complete(tmp_pat
     assert state["reported_requests_without_outcome"]==2
     assert "one_response_per_topic_estimate" not in state
     assert state["done"]==8
+
+
+def test_last_individual_jobs_show_observed_turnaround_instead_of_bulk_finish(tmp_path):
+    summarize=run_path("scripts/publish_progress.py")["batch_timing"]
+    observation=dict(observed_at="2026-01-01T10:00:00Z", clusters=30, names_validated=28,
+                     unique_topics_submitted=30, submitted_requests=34, provider_completed=32,
+                     average_rate_scenario=None, validation_windows=[
+                         dict(hours=3, finish="2026-01-01T10:00:08Z")],
+                     open_batches=[dict(requests=1,pending=1,created_at=f"2026-01-01T{hour}:00:00Z")
+                                   for hour in ("07","08")],
+                     single_request_turnaround=dict(jobs=5,median_seconds=2100,longest_seconds=14400))
+    save_json(tmp_path/"naming-recovery.json",dict(observations=[observation]))
+    state=dict(stage="OpenAI Batch labels",done=28,total=30,active_batches=2,result_files_waiting=0,
+               provider_requests_completed=32,provider_requests_failed=0,provider_requests_reported=34)
+    summarize(tmp_path,state)
+    assert "validated_names_estimate_at_3h_rate" not in state
+    assert "07:00 UTC" in state["batch_wait"] and "08:00 UTC" in state["batch_wait"]
+    assert "35 minutes" in state["batch_wait"] and "240 minutes" in state["batch_wait"]
+    # A subsequent heartbeat can show one remaining job without identifying which one finished.
+    later={**state,"done":29,"active_batches":1,"provider_requests_completed":33}
+    later.pop("batch_wait")
+    summarize(tmp_path,later)
+    assert "validated_names_estimate_at_3h_rate" not in later
+    assert "batch_wait" in later
+    # A fully validated heartbeat supersedes every earlier projection.
+    finished={**state,"done":30,"active_batches":0,"provider_requests_completed":34}
+    finished.pop("batch_wait")
+    summarize(tmp_path,finished)
+    assert "batch_wait" not in finished and "validated_names_estimate_at_3h_rate" not in finished
+    observation["open_batches"][0].update(requests=4)
+    save_json(tmp_path/"naming-recovery.json",dict(observations=[observation]))
+    state.pop("batch_wait")
+    summarize(tmp_path,state)
+    assert state["validated_names_estimate_at_3h_rate"] == "2026-01-01T10:00:08Z"
+    assert "batch_wait" not in state
