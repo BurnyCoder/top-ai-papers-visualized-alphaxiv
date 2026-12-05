@@ -103,6 +103,19 @@ def test_validation_window_skips_sparse_history_and_zero_growth(tmp_path):
     assert validation_windows(history,"fixture",datetime.fromisoformat("2026-01-01T13:00:00Z"),6,30)==[]
 
 
+def test_checksum_dashboard_shows_a_concurrent_observed_naming_job(tmp_path):
+    summarize=run_path("scripts/publish_progress.py")["batch_timing"]
+    obs=dict(clusters=8,names_validated=7,unique_topics_submitted=8,observed_at="2026-01-01T12:05:00Z",
+             open_batches=[dict(requests=1,pending=1,created_at="2026-01-01T12:03:00Z")])
+    save_json(tmp_path/"naming-recovery.json",dict(observations=[obs]))
+    live=dict(stage="Verify saved embedding matrix",updated_at="2026-01-01T12:00:00Z",done=0,total=1)
+    summarize(tmp_path,live)
+    assert "7 of 8" in live["parallel_topic_naming"] and "12:03 UTC" in live["parallel_topic_naming"]
+    later=dict(stage=live["stage"],updated_at="2026-01-02T12:00:00Z",done=0,total=1)
+    summarize(tmp_path,later)
+    assert "parallel_topic_naming" not in later
+
+
 def test_retried_successes_cannot_mark_processing_or_validation_complete(tmp_path):
     summarize=run_path("scripts/publish_progress.py")["batch_timing"]
     observation=dict(observed_at="2026-01-01T11:00:00Z",first_submitted_at="2026-01-01T09:00:00Z",
