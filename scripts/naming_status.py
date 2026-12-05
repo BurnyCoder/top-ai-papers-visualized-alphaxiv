@@ -21,6 +21,31 @@ from atlas.io import RESULTS, ROOT, file_hash, now, read_json, save_json
 from atlas.naming_timing import estimate, validation_windows
 
 
+def verify_accepted_citations(folder):
+    """Independently compare every saved label with the exact IDs in its original prompt."""
+    uri = (folder/"work"/"batch.sqlite3").resolve().as_uri() + "?mode=ro"
+    result = dict(snapshot=folder.name, observed_at=now(), checked_topics=0, checked_citations=0,
+                  pending_groups=[], invalid_groups=[])
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        db.execute("BEGIN")
+        for group, raw, saved in db.execute("SELECT id,payload,result FROM label_tasks ORDER BY id"):
+            if saved is None:
+                result["pending_groups"].append(group)
+                continue
+            result["checked_topics"] += 1
+            expected = [p["id"] for p in json.loads(raw)["examples"]]
+            label = json.loads(saved)
+            ids = label["evidence"]
+            result["checked_citations"] += len(ids)
+            if not (label["representatives"] == expected and 2 <= len(ids) <= 4 and len(set(ids)) == len(ids)
+                    and all(p in expected for p in ids) and 0 < len(label["name"].strip()) <= 100):
+                result["invalid_groups"].append(group)
+    save_json(folder/"accepted-citation-verification.json", result)
+    if result["invalid_groups"]:
+        raise ValueError(f"{len(result['invalid_groups'])} topics have invalid stored citations")
+    return result
+
+
 def audit_citations(folder, group):
     """Reproduce the exact membership comparison on the three pre-recovery responses."""
     uri = (folder/"work"/"batch.sqlite3").resolve().as_uri() + "?mode=ro"
@@ -156,8 +181,12 @@ if __name__=="__main__":
     mode=cli.add_mutually_exclusive_group()
     mode.add_argument("--windows-restart",nargs=2,type=datetime.fromisoformat,metavar=("UTC_SHUTDOWN","UTC_BOOT"))
     mode.add_argument("--audit-citations",type=int,metavar="TOPIC",help="Recheck three archived attempts offline")
+    mode.add_argument("--verify-accepted-citations",action="store_true",help="Recheck saved labels against their prompts offline")
     opts=cli.parse_args()
     folder=RESULTS/opts.snapshot
+    if opts.verify_accepted_citations:
+        print(json.dumps(verify_accepted_citations(folder)))
+        raise SystemExit(0)
     if opts.audit_citations is not None:
         audit_citations(folder,opts.audit_citations)
         raise SystemExit(0)

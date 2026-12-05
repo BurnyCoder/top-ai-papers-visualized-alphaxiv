@@ -235,6 +235,13 @@ def naming_progress(folder,files):
                   f"{len(audit['representative_ids'])} supplied IDs enumerated in its response schema. "
                   f"[Exact citation comparisons]({files}/{citation_audit.name}) · "
                   "[Dated protocol](planned-runs.md#citation-recovery-5-december)"]
+    checked_citations=folder/"accepted-citation-verification.json"
+    if checked_citations.is_file():
+        audit=read_json(checked_citations)
+        lines += ["",f"At {audit['observed_at']}, an independent check compared {audit['checked_citations']:,} "
+                  f"stored citations across {audit['checked_topics']:,} accepted names with the original prompt "
+                  f"IDs. It found {len(audit['invalid_groups'])} invalid topics. Topics awaiting a name at that "
+                  f"point numbered {len(audit['pending_groups'])}. [Citation check]({files}/{checked_citations.name})"]
     if wait:
         lines += ["",f"{wait} [Job timings]({files}/{path.name})"]
     elif live.get("completed_small_batches"):

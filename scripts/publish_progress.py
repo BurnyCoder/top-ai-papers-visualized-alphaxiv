@@ -36,10 +36,18 @@ def page():
 
 def batch_timing(folder,state,history=None):
     """Local validation can catch up in seconds on hours of completed remote work."""
+    record=folder/"naming-recovery.json"
+    if state["stage"]=="Verify saved embedding matrix" and record.is_file() and state.get("updated_at"):
+        latest=read_json(record)["observations"][-1]
+        if datetime.fromisoformat(latest["observed_at"])>=datetime.fromisoformat(state["updated_at"]):
+            wait=individual_batch_wait(latest)
+            if wait:
+                state["parallel_topic_naming"]=(f"{latest['names_validated']:,} of {latest['clusters']:,} "
+                                                f"names validated. {wait}")
+        return
     if not state["stage"].startswith("OpenAI Batch "):
         return
     state.pop("estimated_stage_seconds_left",None)
-    record=folder/"naming-recovery.json"
     if state["stage"]=="OpenAI Batch labels" and all(state.get(key) is not None for key in
             ("provider_requests_reported","provider_requests_completed","provider_requests_failed")):
         state["reported_requests_without_outcome"]=(state["provider_requests_reported"]

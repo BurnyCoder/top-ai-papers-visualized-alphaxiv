@@ -24,7 +24,7 @@ EVIDENCE_FILES=("raw-group-discrepancy.json","group-identity-evidence.json","ind
                 "public-display-browser-verification.json","display-checksums.json","pca-baseline-recall.json",
                 "pca-restarts.json","layout-recall.json","layout-timing.json","umap-clustering-timing.json",
                 "public-layout-verification.json","naming-recovery.json","public-search-verification.json","export-timing.json",
-                "naming-citation-audit.json")
+                "naming-citation-audit.json","accepted-citation-verification.json")
 
 # Offline first-map builds consume measured seed-42 results, the census and the control coordinates.
 DISPLAY_INPUTS=("manifest.json","papers.jsonl.gz","display-seed.json","seed-schedule.json","display-map-audit.json",

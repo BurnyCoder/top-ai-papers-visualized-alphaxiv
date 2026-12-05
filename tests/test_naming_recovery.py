@@ -1,11 +1,32 @@
 """Distinguish remote completions, validated names and settled charges in restart reports."""
 from datetime import datetime, timedelta, timezone
+import json
 from runpy import run_path
 from types import SimpleNamespace
+
+import pytest
 
 from atlas.batch_inputs import open_inputs
 from atlas.batch_jobs import setup
 from atlas.io import read_json, save_json
+
+
+def test_offline_citation_audit_distinguishes_pending_topics_and_invalid_stored_ids(tmp_path):
+    audit = run_path("scripts/naming_status.py")["verify_accepted_citations"]
+    payload = json.dumps({"examples":[{"id":"a"},{"id":"b"},{"id":"c"}]})
+    valid = {"name":"Optical fields","evidence":["a","b"],"representatives":["a","b","c"]}
+    with open_inputs(tmp_path) as db:
+        setup(db)
+        db.executemany("INSERT INTO label_tasks VALUES(?,?,?)",
+                       [(0,payload,json.dumps(valid)),(1,payload,None)])
+    result = audit(tmp_path)
+    assert (result["checked_topics"],result["checked_citations"],result["pending_groups"]) == (1,2,[1])
+    assert result["invalid_groups"] == []
+    with open_inputs(tmp_path) as db:
+        db.execute("UPDATE label_tasks SET result=? WHERE id=0",(json.dumps({**valid,"evidence":["a","x"]}),))
+    with pytest.raises(ValueError,match="stored citations"):
+        audit(tmp_path)
+    assert read_json(tmp_path/"accepted-citation-verification.json")["invalid_groups"] == [0]
 
 
 def test_observation_keeps_provider_and_local_counts_and_costs_separate(tmp_path):
@@ -80,6 +101,19 @@ def test_validation_window_skips_sparse_history_and_zero_growth(tmp_path):
     history.write_text("- 2026-01-01T06:00:00Z · fixture · OpenAI Batch labels · 2/30\n"
                        "- 2026-01-01T10:00:00Z · fixture · OpenAI Batch labels · 6/30\n",encoding="utf-8")
     assert validation_windows(history,"fixture",datetime.fromisoformat("2026-01-01T13:00:00Z"),6,30)==[]
+
+
+def test_checksum_dashboard_shows_a_concurrent_observed_naming_job(tmp_path):
+    summarize=run_path("scripts/publish_progress.py")["batch_timing"]
+    obs=dict(clusters=8,names_validated=7,unique_topics_submitted=8,observed_at="2026-01-01T12:05:00Z",
+             open_batches=[dict(requests=1,pending=1,created_at="2026-01-01T12:03:00Z")])
+    save_json(tmp_path/"naming-recovery.json",dict(observations=[obs]))
+    live=dict(stage="Verify saved embedding matrix",updated_at="2026-01-01T12:00:00Z",done=0,total=1)
+    summarize(tmp_path,live)
+    assert "7 of 8" in live["parallel_topic_naming"] and "12:03 UTC" in live["parallel_topic_naming"]
+    later=dict(stage=live["stage"],updated_at="2026-01-02T12:00:00Z",done=0,total=1)
+    summarize(tmp_path,later)
+    assert "parallel_topic_naming" not in later
 
 
 def test_retried_successes_cannot_mark_processing_or_validation_complete(tmp_path):
