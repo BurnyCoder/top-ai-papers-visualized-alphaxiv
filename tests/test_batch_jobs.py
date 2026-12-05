@@ -132,3 +132,59 @@ def test_label_evidence_and_actual_charges_survive_invalid_model_output(tmp_path
         apply_label(db,next_job,response)
         assert json.loads(db.execute("SELECT result FROM label_tasks").fetchone()[0])["evidence"]==["a","b"]
         assert totals(db)["confirmed_nano_usd"]==20000
+
+
+@pytest.mark.parametrize(("third", "fourth"), [
+    ("wrong_id", "valid"), ("wrong_id", "wrong_id"), ("refusal", None),
+])
+def test_last_citation_retry_uses_only_exact_representative_ids(tmp_path, third, fourth):
+    from atlas.batch_jobs import batch_dir
+    from atlas.batch_run import apply_label, prepare_label_job
+    from atlas.inference import LABEL_SCHEMA
+
+    fresh(tmp_path)
+    examples = ["10.1234/500", "paper-b", "paper-c"]
+    payload = json.dumps({"terms": ["optics"], "examples": [{"id": v} for v in examples]})
+    with open_inputs(tmp_path) as db:
+        setup(db)
+        db.execute("INSERT INTO label_tasks VALUES(0,?,NULL)", (payload,))
+
+        def execute(kind, constrained=False):
+            job = prepare_label_job(db, tmp_path)
+            path = batch_dir(tmp_path) / f"{job}.jsonl"
+            request = json.loads(path.read_text(encoding="utf-8"))
+            schema = request["body"]["text"]["format"]["schema"]
+            if constrained:
+                assert schema["properties"]["evidence"]["items"]["enum"] == examples
+            else:
+                assert schema == LABEL_SCHEMA
+            assert request["body"]["input"] == payload
+            reserve(db, job)
+            evidence = [examples[0] if kind == "valid" else "10.1234.500", "paper-b", "paper-c"]
+            part = {"type": "output_text", "text": json.dumps({"name": "Optical fields", "evidence": evidence})}
+            if kind == "refusal":
+                part = {"type": "refusal", "refusal": "Declined"}
+            body = dict(model="gpt-6-luna", status="completed", usage=dict(input_tokens=100,output_tokens=20),
+                        output=[{"content": [part]}])
+            record = dict(custom_id=request["custom_id"], response=dict(status_code=200, body=body))
+            (batch_dir(tmp_path) / f"{job}-output.jsonl").write_text(json.dumps(record)+"\n", encoding="utf-8")
+            apply_label(db, job, record)
+            finish_job(db, job, "completed")
+
+        for kind in ("wrong_id", "wrong_id", third):
+            execute(kind)
+        assert db.execute("SELECT result FROM label_tasks").fetchone() == (None,)
+        if fourth is None:
+            with pytest.raises(ValueError):
+                prepare_label_job(db, tmp_path)
+            assert totals(db)["confirmed_nano_usd"] == 30000
+            return
+        execute(fourth, constrained=True)
+        if fourth == "valid":
+            label = json.loads(db.execute("SELECT result FROM label_tasks").fetchone()[0])
+            assert label["evidence"] == examples and label["evidence_schema"] == "representative_ids"
+            assert prepare_label_job(db, tmp_path) is None
+        else:
+            with pytest.raises(ValueError):
+                prepare_label_job(db, tmp_path)
+        assert totals(db)["confirmed_nano_usd"] == 40000

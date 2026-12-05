@@ -227,6 +227,14 @@ def naming_progress(folder,files):
                   f"provider result. {live['repaired_evidence_topics']:,} topics with a previous evidence rejection "
                   f"already had an accepted name. [Attempt counts]({files}/{path.name})"]
     wait=individual_batch_wait(live)
+    citation_audit=folder/"naming-citation-audit.json"
+    if citation_audit.is_file():
+        audit=read_json(citation_audit)
+        lines += ["",f"For topic {audit['group']}, all {len(audit['attempts'])} archived attempts cited an unknown "
+                  f"paper ID. The recovery protocol allows Luna one further attempt with the "
+                  f"{len(audit['representative_ids'])} supplied IDs enumerated in its response schema. "
+                  f"[Exact citation comparisons]({files}/{citation_audit.name}) · "
+                  "[Dated protocol](planned-runs.md#citation-recovery-5-december)"]
     if wait:
         lines += ["",f"{wait} [Job timings]({files}/{path.name})"]
     elif live.get("completed_small_batches"):
@@ -254,7 +262,7 @@ def naming_progress(folder,files):
                   f"would reach the topic count at {timing['finish']}. Repeat attempts count toward this total. "
                   f"New submissions and provider load can change the rate. "
                   f"[Dated calculation]({files}/{path.name})"]
-    if live.get("validation_windows") and not wait:
+    if live.get("validation_windows") and not wait and live.get("open_batches",True):
         lines += ["","| Recent validation window | Accepted topics per hour | Projected finish for names (UTC) |",
                   "|---|---:|---|"]
         for window in live["validation_windows"]:
