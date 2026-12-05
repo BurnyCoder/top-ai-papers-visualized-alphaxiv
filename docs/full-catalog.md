@@ -16,7 +16,7 @@ During topic naming, the dashboard updates the provider-response projection from
 
 To reproduce the post-naming runtime scenarios, run `uv run python scripts/profile_full_export.py <id>` with the archived over-50 and over-10 editions available locally, then regenerate the status report. The timing command exports scratch copies on the full run’s work drive, checks ordered paper IDs through the normal build, and reuses the measured publication time of the search index. [Timing protocol](../reports/all/planned-runs.md)
 
-To register one recovery for the next Windows sign-in, run the same command with `--next-sign-in`. Sign in with the same account and have the snapshot's work volume available. Windows consumes the entry on that sign-in. A completed study exits immediately. [Windows RunOnce](https://learn.microsoft.com/windows/win32/setupapi/run-and-runonce-registry-keys)
+For recovery across repeated restarts, run the same command with `--until-finished`. Each sign-in to the same Windows account resumes the unfinished workers from the snapshot's work volume. Once the public release is verified, the next launcher invocation removes the entry for this checkout and snapshot. Deferred sensitivity seeds stay deferred. Use `--next-sign-in` for one-time recovery. [Microsoft's Run and RunOnce documentation](https://learn.microsoft.com/windows/win32/setupapi/run-and-runonce-registry-keys)
 
 To update the runtime estimate from observed full-catalog work, run `uv run python scripts/full_status.py <snapshot-id> --record-graph-log <worker-log>` once at least two query checkpoints appear in that log. The report keeps intervals from different invocations separate so time spent with the machine off does not enter the estimate.
 
