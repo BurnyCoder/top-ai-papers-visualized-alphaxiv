@@ -221,6 +221,15 @@ def naming_progress(folder,files):
                   f"OpenAI had processed {live['successful_in_open_batches']:,} successful responses in batches "
                   f"that were still open. The validator reads their output when a batch delivers its file. "
                   f"[Queue and topic counts]({files}/{path.name})"]
+    if "pending_in_open_batches" in live:
+        lines += ["",f"In open batches, {live['pending_in_open_batches']:,} attempts still awaited a "
+                  f"provider result. {live['repaired_evidence_topics']:,} topics with a previous evidence rejection "
+                  f"already had an accepted name. [Attempt counts]({files}/{path.name})"]
+    if live.get("completed_small_batches"):
+        lines += ["",f"Among the {live['completed_small_batches']:,} completed jobs with at most ten requests, "
+                  f"the median time to a result file was {live['median_small_batch_seconds']/60:.0f} minutes and "
+                  f"the longest was {live['longest_small_batch_seconds']/3600:.1f} hours. A late retry can extend "
+                  f"the wait beyond either recent validation-rate projection. [Job timings]({files}/{path.name})"]
     priced=live["priced_completed_batch_requests"]
     if priced:
         charge=live["priced_completed_batch_usd"]
@@ -262,6 +271,33 @@ def naming_progress(folder,files):
                   f"All {checked['files']:,} files ({checked['bytes']:,} bytes) matched the frozen index. "
                   f"[Download search files]({checked['web']}) · [Verification]({files}/{public_search.name})"]
     return lines
+
+
+def export_progress(folder, files):
+    """Keep local export measurements and alternative upload extrapolations individually inspectable."""
+    path=folder/"export-timing.json"
+    if not path.is_file():
+        return []
+    result=read_json(path)
+    small,held=result["calibration"],result["held_out"]
+    p,transfer=result["projection"],result["search_publication"]
+    return ["","### Time after the names arrive","",
+            f"The production browser and table export, including independent ID checks, took {small['seconds']:.1f} "
+            f"seconds for {small['rows']:,} archived papers. Linear scaling predicted "
+            f"{p['held_out_predicted_seconds']:.1f} seconds for {held['rows']:,} held-out papers. "
+            f"The measured time was {held['seconds']:.1f} seconds. At the larger cohort’s throughput, "
+            f"the full local export would take **{p['local_export_seconds']/60:.0f} minutes**. Search files "
+            f"were already prepared for both pilot runs, as they are for the full release. "
+            f"[Measurements and ID fingerprints]({files}/{path.name})","",
+            f"The earlier {transfer['files']:,}-file search index ({transfer['bytes']/1e6:.1f} MB) took "
+            f"{transfer['seconds']/60:.1f} minutes from local readiness to verification on the Hub. "
+            f"Scaling the held-out export by paper count projects about {p['core_files']:,} additional "
+            f"browser and table objects and {p['core_bytes']/1e9:.2f} GB. At the search publication’s "
+            f"file rate the transfer and verification would take {p['publication_seconds_at_file_rate']/60:.0f} "
+            f"minutes. At its byte rate they would take {p['publication_seconds_at_byte_rate']/60:.0f} minutes. "
+            f"These are alternative scenarios. Disk caching, article length, file sizes and Hub speeds can "
+            f"change both. Topic-checkpoint publication, paper rendering, Pages deployment and browser "
+            f"tests add time. [Timing protocol](planned-runs.md) · [Public search receipt]({files}/public-search-verification.json)"]
 
 
 def display_progress(folder, files):
@@ -335,6 +371,7 @@ def make_report(folder):
         lines[-1] += f" It has processed {progress['done']:,} of {progress['total']:,} units in that stage."
     lines[-1] += f" [Live progress]({PAGES}all/progress.html)"
     lines.extend(naming_progress(folder,files))
+    lines.extend(export_progress(folder,files))
     lines.extend(display_progress(folder, files))
     recovery=folder/"pca-restarts.json"
     if recovery.is_file():

@@ -79,3 +79,16 @@ def test_validation_window_skips_sparse_history_and_zero_growth(tmp_path):
     history.write_text("- 2026-01-01T06:00:00Z · fixture · OpenAI Batch labels · 2/30\n"
                        "- 2026-01-01T10:00:00Z · fixture · OpenAI Batch labels · 6/30\n",encoding="utf-8")
     assert validation_windows(history,"fixture",datetime.fromisoformat("2026-01-01T13:00:00Z"),6,30)==[]
+
+
+def test_retried_successes_cannot_mark_processing_or_validation_complete(tmp_path):
+    summarize=run_path("scripts/publish_progress.py")["batch_timing"]
+    observation=dict(observed_at="2026-01-01T11:00:00Z",first_submitted_at="2026-01-01T09:00:00Z",
+                     clusters=10,provider_completed=9,average_rate_scenario=dict(finish="2026-01-01T12:00:00Z"))
+    save_json(tmp_path/"naming-recovery.json",dict(observations=[observation]))
+    state=dict(stage="OpenAI Batch labels",updated_at="2026-01-01T13:00:00Z",done=8,total=10,
+               provider_requests_completed=11,provider_requests_failed=1,provider_requests_reported=14)
+    summarize(tmp_path,state,tmp_path/"history.md")
+    assert state["reported_requests_without_outcome"]==2
+    assert "one_response_per_topic_estimate" not in state
+    assert state["done"]==8
