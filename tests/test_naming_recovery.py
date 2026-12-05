@@ -1,11 +1,32 @@
 """Distinguish remote completions, validated names and settled charges in restart reports."""
 from datetime import datetime, timedelta, timezone
+import json
 from runpy import run_path
 from types import SimpleNamespace
+
+import pytest
 
 from atlas.batch_inputs import open_inputs
 from atlas.batch_jobs import setup
 from atlas.io import read_json, save_json
+
+
+def test_offline_citation_audit_distinguishes_pending_topics_and_invalid_stored_ids(tmp_path):
+    audit = run_path("scripts/naming_status.py")["verify_accepted_citations"]
+    payload = json.dumps({"examples":[{"id":"a"},{"id":"b"},{"id":"c"}]})
+    valid = {"name":"Optical fields","evidence":["a","b"],"representatives":["a","b","c"]}
+    with open_inputs(tmp_path) as db:
+        setup(db)
+        db.executemany("INSERT INTO label_tasks VALUES(?,?,?)",
+                       [(0,payload,json.dumps(valid)),(1,payload,None)])
+    result = audit(tmp_path)
+    assert (result["checked_topics"],result["checked_citations"],result["pending_groups"]) == (1,2,[1])
+    assert result["invalid_groups"] == []
+    with open_inputs(tmp_path) as db:
+        db.execute("UPDATE label_tasks SET result=? WHERE id=0",(json.dumps({**valid,"evidence":["a","x"]}),))
+    with pytest.raises(ValueError,match="stored citations"):
+        audit(tmp_path)
+    assert read_json(tmp_path/"accepted-citation-verification.json")["invalid_groups"] == [0]
 
 
 def test_observation_keeps_provider_and_local_counts_and_costs_separate(tmp_path):
