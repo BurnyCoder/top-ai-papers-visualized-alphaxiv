@@ -60,6 +60,60 @@ def test_single_seed_build_validates_all_rows_and_preserves_pending_research(tmp
     assert "/resolve/pinned-commit/" in read_json(target/"edition.json")["base"]
 
 
+def test_recovered_names_must_match_every_saved_receipt(tmp_path, monkeypatch):
+    import json
+    from atlas.batch_inputs import open_inputs
+    from atlas.batch_jobs import setup
+    from atlas.io import file_hash
+    monkeypatch.syspath_prepend(str(Path("scripts").resolve()))
+    import run_full_study as driver
+
+    folder = tmp_path/"results"/"fixture"
+    work = folder/"work"
+    member = work/"artifacts"/"seed-42"/"labels.npy"
+    member.parent.mkdir(parents=True)
+    member.write_bytes(b"fixture memberships")
+    save_json(work/"published-main.json", {"phase":"main","hub":"published"})
+    save_json(work/"artifacts"/"label-inputs.json", {"clusters":1,"memberships_sha256":file_hash(member)})
+    name = {"name":"Paper optics","evidence":["a","b"]}
+    with open_inputs(folder) as db:
+        setup(db)
+        db.execute("INSERT INTO label_tasks VALUES(0,?,?)",("{}",json.dumps(name)))
+    assert not driver.verified_saved_names(folder)
+    save_json(folder/"labels.json", {"0":name})
+    assert driver.verified_saved_names(folder)
+    save_json(folder/"labels.json", {"0":{**name,"evidence":["a","z"]}})
+    with pytest.raises(ValueError,match="ledger"):
+        driver.verified_saved_names(folder)
+
+
+def test_export_overlaps_label_publication_and_render_waits_for_revision(tmp_path, monkeypatch):
+    import threading
+    monkeypatch.syspath_prepend(str(Path("scripts").resolve()))
+    import run_full_study as driver
+
+    folder = tmp_path/"snapshot"
+    export_started = threading.Event()
+    publishing = threading.Event()
+    published = threading.Event()
+    files = (tmp_path/"release", {"count":3})
+    def publish(f,phase,staged=None):
+        assert f==folder and phase=="labels"
+        publishing.set()
+        assert export_started.wait(5)
+        published.set()
+    def export(f,progress,*,display_only):
+        assert f==folder and display_only and publishing.wait(5)
+        export_started.set()
+        return files
+    def display(f,*,public_data):
+        assert f==folder and published.is_set() and public_data is files
+    monkeypatch.setattr(driver,"publish_phase_checkpoint",publish)
+    monkeypatch.setattr(driver,"write_public_data",export)
+    monkeypatch.setattr(driver,"publish_display_map",display)
+    driver.publish_names_and_display(folder)
+
+
 def test_restart_publishes_only_first_map_and_resume_reopens_evaluation(tmp_path,monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]/"scripts"))
     import check_full_pages

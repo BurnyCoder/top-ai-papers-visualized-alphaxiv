@@ -26,9 +26,11 @@ def update_readme(project,text):
                     encoding="utf-8",newline="\n")
 
 
-def build_display_map(folder,progress):
+def build_display_map(folder,progress,*,public_data=None):
     """Export the registered display seed and its measured controls before cross-seed evaluation."""
-    release,config=write_public_data(folder,progress,display_only=True)
+    if public_data is None:
+        public_data=write_public_data(folder,progress,display_only=True)
+    release,config=public_data
     audit=folder/"display-map-audit.json"
     published=read_json(audit) if audit.is_file() else {}
     stamp=published.get("first_built_at") or now()
