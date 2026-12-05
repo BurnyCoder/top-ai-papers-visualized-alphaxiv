@@ -214,7 +214,7 @@ def naming_progress(folder,files):
               f"The local ledger had validated {live['names_validated']:,} names for {live['clusters']:,} topics. "
               f"It had rejected the supporting evidence on {live['rejected_evidence_attempts']:,} attempts. "
               f"Each accepted name must cite example paper IDs from its own cluster. The spending ledger recorded "
-              f"USD {live['confirmed_usd']:.2f} in charges and USD {live['reserved_usd']:.2f} in outstanding "
+              f"USD {live['confirmed_usd']:.2f} in charges and USD {live['reserved_usd']:.4f} in outstanding "
               f"reservations at {live['spend_recorded_at']}, under the USD {live['cap_usd']:.2f} cap. "
               f"[Provider and ledger observations]({files}/{path.name})"]
     if "unique_topics_submitted" in live:
