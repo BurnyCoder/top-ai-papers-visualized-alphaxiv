@@ -1,5 +1,6 @@
 """Resume the named full study and publish its measured checkpoints to the project's existing GitHub and Hub repos."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,10 @@ import tempfile
 import httpx
 from filelock import FileLock
 
+from atlas.batch_inputs import open_inputs
 from atlas.full_archive import EVIDENCE_FILES, METADATA
+from atlas.full_export import write_public_data
+from atlas.full_labels import full_labels
 from atlas.hub_embeddings import API,REPO
 from atlas.io import CACHE,HUB,PAGES,RESULTS,ROOT,Progress,now,read_json,save_json
 from atlas.seed_schedule import DEFERRED_STAGE, sensitivity_deferred
@@ -173,7 +177,51 @@ def publish_git(folder,phase,report):
         return command(["gh","pr","view",pr,"--json","mergeCommit","--jq",".mergeCommit.oid"],capture=True)
 
 
-def publish_display_map(folder):
+def verified_saved_names(folder):
+    """Resume a finished naming stage only when the frozen memberships and every stored answer agree."""
+    work = folder/"work"
+    if not all(path.is_file() for path in (work/"published-main.json",work/"artifacts"/"label-inputs.json",
+                                           work/"batch.sqlite3",folder/"labels.json")):
+        return False
+    # With both checkpoint files present, full_labels verifies the assignment hash and reads the saved JSON.
+    names = full_labels(folder, Progress(folder.name))
+    expected = read_json(work/"artifacts"/"label-inputs.json")["clusters"]
+    with open_inputs(folder) as db:
+        checked = 0
+        for group, raw in db.execute("SELECT id,result FROM label_tasks ORDER BY id"):
+            if raw is None or names.get(str(group)) != json.loads(raw):
+                raise ValueError(f"Saved name for topic {group} differs from the naming ledger")
+            checked += 1
+    if checked != expected or len(names) != checked:
+        raise ValueError("Saved topic count differs from the naming ledger and membership checkpoint")
+    return True
+
+
+def publish_phase_checkpoint(folder,phase,staged=None):
+    """Resume between Hub upload and Git publication using the recorded immutable revision."""
+    work=folder/"work"
+    uploaded=work/f"hub-published-{phase}.json"
+    if uploaded.is_file():
+        details=read_json(uploaded)
+        hub,report=details["revision"],ROOT/details["report"]
+    else:
+        hub=publish_hub(folder,phase,staged)
+        report=checkpoint(folder,phase,hub)
+        save_json(uploaded,dict(revision=hub,report=report.relative_to(ROOT).as_posix()))
+    commit=publish_git(folder,phase,report)
+    save_json(work/f"published-{phase}.json",dict(phase=phase,hub=hub,github=commit,completed_at=now()))
+
+
+def publish_names_and_display(folder):
+    """Overlap the verified paper export with publishing the inputs, then render against the pinned revision."""
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        publishing=pool.submit(publish_phase_checkpoint,folder,"labels")
+        public_data=write_public_data(folder,Progress(folder.name),display_only=True)
+        publishing.result()
+    publish_display_map(folder,public_data=public_data)
+
+
+def publish_display_map(folder,*,public_data=None):
     """Release the first map independently of the remaining seeds, with resumable Hub and Pages checks."""
     from atlas.batch_run import artifacts
     from atlas.full_build import build_display_map,update_readme
@@ -187,7 +235,7 @@ def publish_display_map(folder):
     if not receipt.is_file():
         release=artifacts(folder)/"release"
         if not (folder/"display-map-audit.json").is_file() or not (release/"seed-42-report"/"paper.pdf").is_file():
-            build_display_map(folder,progress)
+            build_display_map(folder,progress,public_data=public_data)
         hub=folder/"public-display-map-verification.json"
         if not hub.is_file():
             progress("Publish and verify display map files",0,1)
@@ -246,14 +294,11 @@ def main():
                 if receipt.exists():continue
                 print(now(),phase,flush=True)
                 uploaded=work/f"hub-published-{phase}.json"
-                if uploaded.is_file():
-                    details=read_json(uploaded)
-                    hub,report=details["revision"],ROOT/details["report"]
-                else:
+                staged=args.resume_staged_embeddings if phase=="embeddings" else None
+                if not uploaded.is_file():
                     atlas=[sys.executable,"-m","atlas.cli"]
-                    staged=args.resume_staged_embeddings if phase=="embeddings" else None
                     if phase=="release":command([*atlas,"build","--snapshot",folder.name])
-                    elif staged is None:
+                    elif staged is None and not (phase=="labels" and verified_saved_names(folder)):
                         try:command([*atlas,"refresh","--all-papers","--snapshot",folder.name,"--through",THROUGH[phase]])
                         except subprocess.CalledProcessError:
                             if phase!="evaluation" or not sensitivity_deferred(folder):raise
@@ -266,11 +311,11 @@ def main():
                         if args.start_priced_queue:
                             command([sys.executable,"scripts/start_priced_embedding_queue.py",folder.name])
                         command([*atlas,"preflight","--snapshot",folder.name])
-                    hub=publish_hub(folder,phase,staged)
-                    report=checkpoint(folder,phase,hub)
-                    save_json(uploaded,dict(revision=hub,report=report.relative_to(ROOT).as_posix()))
-                commit=publish_git(folder,phase,report)
-                save_json(receipt,dict(phase=phase,hub=hub,github=commit,completed_at=now()))
+                if (phase=="labels" and sensitivity_deferred(folder) and not (folder/"evaluation.json").is_file()
+                        and not (folder/"display-map-audit.json").is_file()):
+                    publish_names_and_display(folder)
+                    return
+                publish_phase_checkpoint(folder,phase,staged)
             verified=work/"published-verification.json"
             if not verified.exists():
                 from check_full_pages import check
