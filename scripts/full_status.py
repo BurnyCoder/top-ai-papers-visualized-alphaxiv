@@ -13,6 +13,7 @@ from statistics import mean
 from atlas.batch_dispatch import INITIAL_EMBEDDING_QUEUE, WORKERS
 from atlas.geometry import SEEDS
 from atlas.io import HUB, PAGES, RESULTS, ROOT, file_hash, now, read_json, save_json
+from atlas.naming_timing import individual_batch_wait
 from atlas.seed_schedule import sensitivity_deferred
 
 
@@ -209,7 +210,7 @@ def naming_progress(folder,files):
                   f"[Published coordinates and memberships]({HUB}/tree/{times['published']['hub']}/snapshots/{folder.name}/numeric/seed-42) "
                   f"· [Actual times]({files}/{path.name})"]
     lines += ["",f"As of {live['observed_at']}, OpenAI reported {live['provider_completed']:,} successful "
-              f"requests and {live['provider_failed']:,} failures among {live['submitted_requests']:,} submitted. "
+              f"and {live['provider_failed']:,} failed requests among {live['submitted_requests']:,} submitted. "
               f"The local ledger had validated {live['names_validated']:,} names for {live['clusters']:,} topics. "
               f"It had rejected the supporting evidence on {live['rejected_evidence_attempts']:,} attempts. "
               f"Each accepted name must cite example paper IDs from its own cluster. The spending ledger recorded "
@@ -225,7 +226,10 @@ def naming_progress(folder,files):
         lines += ["",f"In open batches, {live['pending_in_open_batches']:,} attempts still awaited a "
                   f"provider result. {live['repaired_evidence_topics']:,} topics with a previous evidence rejection "
                   f"already had an accepted name. [Attempt counts]({files}/{path.name})"]
-    if live.get("completed_small_batches"):
+    wait=individual_batch_wait(live)
+    if wait:
+        lines += ["",f"{wait} [Job timings]({files}/{path.name})"]
+    elif live.get("completed_small_batches"):
         lines += ["",f"Among the {live['completed_small_batches']:,} completed jobs with at most ten requests, "
                   f"the median time to a result file was {live['median_small_batch_seconds']/60:.0f} minutes and "
                   f"the longest was {live['longest_small_batch_seconds']/3600:.1f} hours. A late retry can extend "
@@ -244,13 +248,13 @@ def naming_progress(folder,files):
                   f"{actual*live['clusters']/live['names_validated']:.2f} for all names** if later inputs, outputs "
                   f"and retry rates are similar. [Individual receipt totals]({files}/{path.name})"]
     timing=live["average_rate_scenario"]
-    if timing:
+    if timing and not wait:
         lines += ["",f"The provider has returned {timing['responses_per_hour']:,.0f} successful responses per "
                   f"hour on average since the first submission. At that rate, the count of successful attempts "
                   f"would reach the topic count at {timing['finish']}. Repeat attempts count toward this total. "
                   f"New submissions and provider load can change the rate. "
                   f"[Dated calculation]({files}/{path.name})"]
-    if live.get("validation_windows"):
+    if live.get("validation_windows") and not wait:
         lines += ["","| Recent validation window | Accepted topics per hour | Projected finish for names (UTC) |",
                   "|---|---:|---|"]
         for window in live["validation_windows"]:

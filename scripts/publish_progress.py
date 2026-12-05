@@ -12,7 +12,7 @@ from pathlib import Path
 from filelock import FileLock, Timeout
 
 from atlas.io import HUB, PACKAGE, ROOT, RESULTS, read_json
-from atlas.naming_timing import estimate, validation_windows
+from atlas.naming_timing import estimate, individual_batch_wait, validation_windows
 from atlas.seed_schedule import DEFERRED_STAGE,sensitivity_deferred
 
 
@@ -46,6 +46,16 @@ def batch_timing(folder,state,history=None):
                             -state["provider_requests_completed"]-state["provider_requests_failed"])
     if state["stage"]=="OpenAI Batch labels" and record.is_file():
         latest=read_json(record)["observations"][-1]
+        if latest.get("clusters") and state.get("total")==latest["clusters"]:
+            if state.get("done")==state["total"]:
+                return
+            wait=individual_batch_wait(latest)
+            if wait and state.get("done",-1)>=latest["names_validated"]:
+                # The dated job list can describe the same cohort while its last results arrive.
+                if (state.get("provider_requests_reported")==latest["submitted_requests"]
+                        and state.get("reported_requests_without_outcome",0)>0):
+                    state["batch_wait"]=wait
+                return
         timing=latest["average_rate_scenario"]
         if latest.get("clusters") and latest.get("provider_completed",0)>=latest["clusters"]:
             timing=None
