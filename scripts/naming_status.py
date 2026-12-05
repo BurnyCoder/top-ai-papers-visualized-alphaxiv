@@ -32,6 +32,8 @@ def observe(folder, client):
         unique_submitted=db.execute("""SELECT COUNT(DISTINCT json_extract(r.items,'$[0]')) FROM jobs j
             CROSS JOIN requests r ON j.id=r.job WHERE j.phase='labels' AND j.remote IS NOT NULL""").fetchone()[0]
         rejected=db.execute("SELECT COALESCE(SUM(attempts),0) FROM label_rejections").fetchone()[0]
+        repaired=db.execute("""SELECT COUNT(*) FROM label_rejections r JOIN label_tasks t ON t.id=r.label
+                               WHERE t.result IS NOT NULL""").fetchone()[0]
         settled,charged=db.execute("""SELECT COUNT(*),COALESCE(SUM(r.billed),0) FROM jobs j CROSS JOIN requests r
               ON j.id=r.job WHERE j.phase='labels' AND r.state='received'""").fetchone()
         local_time=datetime.now(timezone.utc)
@@ -45,6 +47,9 @@ def observe(folder, client):
     start=datetime.fromtimestamp(min(b.created_at for b in batches),timezone.utc)
     end=datetime.now(timezone.utc)
     processed=sum(b.request_counts.completed for b in batches)
+    small_durations=[b.completed_at-b.created_at for b in finished if b.request_counts.total<=10]
+    open_batches=[b for b in batches if b.status in ("validating","in_progress","finalizing","cancelling")]
+    remaining=sum(b.request_counts.total-b.request_counts.completed-b.request_counts.failed for b in open_batches)
     search=work/"search-progress.json"
     entry=dict(observed_at=end.isoformat(timespec="seconds"),first_submitted_at=start.isoformat(),clusters=n,
                names_validated=named,local_validated_at=local_time.isoformat(timespec="seconds"),
@@ -54,12 +59,18 @@ def observe(folder, client):
                batch_states=dict(Counter(b.status for b in batches)),
                submitted_requests=sum(b.request_counts.total for b in batches),provider_completed=processed,
                provider_failed=sum(b.request_counts.failed for b in batches),
-               successful_in_open_batches=sum(b.request_counts.completed for b in batches
-                   if b.status in ("validating","in_progress","finalizing","cancelling")),
+               pending_in_open_batches=remaining,repaired_evidence_topics=repaired,
+               successful_in_open_batches=sum(b.request_counts.completed for b in open_batches),
+               open_batches=[dict(requests=b.request_counts.total,
+                   pending=b.request_counts.total-b.request_counts.completed-b.request_counts.failed,
+                   created_at=datetime.fromtimestamp(b.created_at,timezone.utc).isoformat()) for b in open_batches],
+               completed_small_batches=len(small_durations),
+               median_small_batch_seconds=median(small_durations) if small_durations else None,
+               longest_small_batch_seconds=max(small_durations,default=None),
                priced_completed_batch_requests=sum(b.request_counts.completed for b in priced),
                priced_completed_batch_usd=sum(bill("labels",b.usage.model_dump(),None) for b in priced)/NANO,
                median_finished_batch_seconds=median(b.completed_at-b.created_at for b in finished) if finished else None,
-               average_rate_scenario=estimate(start,end,processed,n-processed),
+               average_rate_scenario=estimate(start,end,processed,n-processed) if processed<n else None,
                validation_windows=validation_windows(ROOT/"reports"/"progress.md",folder.name,local_time,named,n),
                search=read_json(search) if search.is_file() else None)
     path=folder/"naming-recovery.json"

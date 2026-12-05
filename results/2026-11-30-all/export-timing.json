@@ -1,0 +1,41 @@
+{
+  "snapshot": "2026-11-30-all",
+  "started_at": "2026-12-05T06:50:15+00:00",
+  "completed_at": "2026-12-05T06:53:18+00:00",
+  "full_rows": 3502876,
+  "calibration": {
+    "snapshot": "2026-11-26-over-50",
+    "rows": 10140,
+    "seconds": 7.265807600000699,
+    "core_files": 68,
+    "core_bytes": 23625589,
+    "census_sha256": "2469c2d6a4819ec99ffc30a70c8afb0da661907871c77352e06161845d8d9997",
+    "ordered_group_sha256": "7d2cb48e0f397763728ec549984a05bc84283a22c68e1fa587e8ee5ff413c21f"
+  },
+  "held_out": {
+    "snapshot": "2026-11-26-over-10",
+    "rows": 100942,
+    "seconds": 65.17348889999994,
+    "core_files": 615,
+    "core_bytes": 225334158,
+    "census_sha256": "e87ca27a4f4bade0e0195bd9b6b0762e3c5e45e23a34abb9c24d738a6afc7ddd",
+    "ordered_group_sha256": "d4117dc86802e3c0b359af5c3e7998012d3c21db3e842b8b4d2dc0325614e1eb"
+  },
+  "search_publication": {
+    "ready_at": "2026-12-04T15:41:42+00:00",
+    "verified_at": "2026-12-04T15:45:43+00:00",
+    "seconds": 241.0,
+    "bytes": 345583418,
+    "files": 1631,
+    "revision": "d006d6863025f403c934718f0ccce897511bd9a2"
+  },
+  "projection": {
+    "held_out_predicted_seconds": 72.32989652458289,
+    "held_out_observed_seconds": 65.17348889999994,
+    "local_export_seconds": 2261.6418349554815,
+    "core_bytes": 7819516297,
+    "core_files": 21342,
+    "publication_seconds_at_byte_rate": 5453.1072077567105,
+    "publication_seconds_at_file_rate": 3153.5389331698343
+  }
+}

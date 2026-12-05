@@ -40,9 +40,15 @@ def batch_timing(folder,state,history=None):
         return
     state.pop("estimated_stage_seconds_left",None)
     record=folder/"naming-recovery.json"
+    if state["stage"]=="OpenAI Batch labels" and all(state.get(key) is not None for key in
+            ("provider_requests_reported","provider_requests_completed","provider_requests_failed")):
+        state["reported_requests_without_outcome"]=(state["provider_requests_reported"]
+                            -state["provider_requests_completed"]-state["provider_requests_failed"])
     if state["stage"]=="OpenAI Batch labels" and record.is_file():
         latest=read_json(record)["observations"][-1]
         timing=latest["average_rate_scenario"]
+        if latest.get("clusters") and latest.get("provider_completed",0)>=latest["clusters"]:
+            timing=None
         as_of=latest["observed_at"]
         windows=latest.get("validation_windows",[])
         if (state.get("updated_at") and latest.get("first_submitted_at") and state.get("total")==latest.get("clusters")
@@ -51,7 +57,8 @@ def batch_timing(folder,state,history=None):
             as_of=state["updated_at"]
             end=datetime.fromisoformat(as_of)
             completed=state["provider_requests_completed"]
-            timing=estimate(datetime.fromisoformat(latest["first_submitted_at"]),end,completed,state["total"]-completed)
+            timing=(estimate(datetime.fromisoformat(latest["first_submitted_at"]),end,completed,state["total"]-completed)
+                    if completed<state["total"] else None)
             windows=validation_windows(history or ROOT/"reports"/"progress.md",folder.name,end,state["done"],state["total"])
         if timing:
             state["one_response_per_topic_estimate"]=timing["finish"]
