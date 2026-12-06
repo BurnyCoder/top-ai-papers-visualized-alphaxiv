@@ -3,10 +3,10 @@ from pathlib import Path
 from shutil import copyfile
 import pyarrow.parquet as pq
 
-from .io import HUB, PACKAGE, file_hash, save_json
+from .io import HUB, PACKAGE, file_hash, read_json, save_json
 
 
-def install_site(target: Path, snapshot: str, *, base=None, revision=None, report=None, paper_table=None):
+def install_site(target: Path, snapshot: str, *, base=None, revision=None, report=None, paper_table=None, umap3d=None):
     """Local assets use relative paths. Pages reads a pinned Hub commit or the final version tag."""
     target.mkdir(parents=True,exist_ok=True)
     version=revision or f"atlas-{snapshot}"
@@ -14,6 +14,13 @@ def install_site(target: Path, snapshot: str, *, base=None, revision=None, repor
     for source in template.parent.iterdir():
         if source.is_file() and source != template:
             copyfile(source,target/source.name)
+    # Version module dependencies as well as the entry point when a returning visitor upgrades.
+    for module, dependencies in (("plot.js", ("orbit.js",)), ("explore.js", ("data.js", "plot.js"))):
+        source = target / module
+        code = source.read_text(encoding="utf-8")
+        for dependency in dependencies:
+            code = code.replace(f'"./{dependency}"', f'"./{dependency}?v={file_hash(target/dependency)[:12]}"')
+        source.write_text(code, encoding="utf-8", newline="\n")
     copyfile(PACKAGE/"web"/"atlas.css",target/"atlas.css")
     # A returning visitor may still have the previous script or styles cached.
     # https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching
@@ -27,6 +34,15 @@ def install_site(target: Path, snapshot: str, *, base=None, revision=None, repor
     (target/"progress.html").write_text(progress,encoding="utf-8",newline="\n")
     edition=dict(snapshot=snapshot,base=base or f"{HUB}/resolve/{version}/snapshots/{snapshot}/web/",
                  dataset=f"{HUB}/tree/{version}/snapshots/{snapshot}")
+    if base and "://" not in base:
+        if (target/base/"umap3d"/"manifest.json").is_file():
+            edition["umap3d"] = base.rstrip("/") + "/umap3d/manifest.json"
+    elif umap3d:
+        edition["umap3d"] = umap3d
+    elif (target/"edition.json").is_file():
+        previous = read_json(target/"edition.json")
+        if previous.get("snapshot") == snapshot and previous.get("base") == edition["base"] and previous.get("umap3d"):
+            edition["umap3d"] = previous["umap3d"]
     if paper_table is not None:
         # Only the two integer columns are needed, including for the multi-million-paper release.
         # https://arrow.apache.org/docs/python/generated/pyarrow.TableGroupBy.html

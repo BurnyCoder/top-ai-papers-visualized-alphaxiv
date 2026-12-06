@@ -3,8 +3,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Search and explore a dated semantic map of every paper on the public alphaXiv feed.">
   <title>All alphaXiv papers · Paper Atlas</title>
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6a64f2d48d1b"><link rel="stylesheet" href="full.css?v=36c71a6adf81">
-  <script type="module" src="explore.js?v=27dbcd5c2e14"></script>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6a64f2d48d1b"><link rel="stylesheet" href="full.css?v=2d51f2a3f12e">
+  <script type="module" src="explore.js?v=ce67b11a12fa"></script>
 </head><body>
   <header class="mast"><div class="wrap top"><a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
     <nav aria-label="Research resources"><select id="edition" aria-label="Atlas edition"><option value="./">All papers</option><option value="../over-10/">Over 10 likes</option><option value="../over-20/">Over 20 likes</option><option value="../over-50/">Over 50 likes</option><option value="../">Over 100 likes</option></select><a id="report" href="paper.pdf">Paper ↗</a><a id="hub" href="https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas">Dataset ↗</a></nav>
@@ -29,12 +29,16 @@
     <div class="work">
       <section class="mapcard" aria-label="Interactive paper map">
         <div class="plothead"><span id="count" role="status" aria-live="polite">Loading points…</span>
-          <label>Projection <select id="projection" disabled><option value="umap">UMAP</option><option value="pca">PCA</option><option value="shuffle">Shuffled</option></select></label></div>
-        <div class="plot" id="plot"><canvas id="canvas" tabindex="0" aria-label="Paper map. Use arrow keys to pan, plus and minus to zoom, or select papers in the results list."></canvas><canvas id="overlay" aria-hidden="true"></canvas>
+          <div class="view-controls"><label>Projection <select id="projection" disabled><option value="umap">UMAP</option><option value="pca">PCA</option><option value="shuffle">Shuffled</option></select></label>
+            <div class="dimensions" id="dimensions" role="group" aria-label="UMAP dimensions" hidden>
+              <button type="button" id="mode2" aria-pressed="true">2D</button><button type="button" id="mode3" aria-pressed="false" aria-describedby="viewHelp">3D</button>
+            </div></div></div>
+        <div class="plot" id="plot"><canvas id="canvas" data-view="2d" tabindex="0" aria-label="Paper map. Use arrow keys to pan, plus and minus to zoom, or select papers in the results list."></canvas><canvas id="overlay" aria-hidden="true"></canvas>
           <div id="tip" class="tip" hidden></div>
           <div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit the map">⛶</button></div></div>
         <div class="plotfoot"><span id="sizeKey" role="group" aria-label="Likes per paper"><span>Likes per paper</span></span><span>Color shows topic</span></div>
         <div id="layoutScore" aria-live="polite"></div>
+        <div id="viewHelp" role="status" hidden></div>
       </section>
       <aside class="side" aria-label="Explore topics and papers"><div class="tabs" role="group" aria-label="Browse by"><button id="paperTab" aria-pressed="true" disabled>Papers</button><button id="topicTab" aria-pressed="false" disabled>Topics</button></div><div class="sidebody" id="side" aria-live="polite"></div></aside>
     </div>
