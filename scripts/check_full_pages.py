@@ -68,6 +68,8 @@ def check(folder,url,*,revision=None,display_only=False):
                     expect(result).to_have_count(1,timeout=45000)
                     expect(result).to_have_attribute("data-row",str(ordinal),timeout=45000)
                     expect(result.locator("strong")).to_have_text(paper["title"],timeout=45000)
+                    like_count=paper["likes"]
+                    expect(result.locator(".paper-likes")).to_have_text(f"{like_count:,} {'like' if like_count==1 else 'likes'}")
                     result.click()
                     expect(page.locator("#side h2")).to_have_text(paper["title"],timeout=45000)
                     paper_url="https://www.alphaxiv.org/abs/"+quote(paper["paper_id"],safe="/!'()*")

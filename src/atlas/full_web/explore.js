@@ -3,6 +3,7 @@ import {Plot,radius} from "./plot.js";
 
 const el=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("en-US");
+const likeCount=n=>fmt(n)+(n===1?" like":" likes");
 function node(tag,text,cls){
   const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;
 }
@@ -84,9 +85,19 @@ async function main(){
     }
   }
   async function paperButton(i){
-    const [,pid,title,authors]=await api.paper(i);
+    let pid,title,authors,likes;
+    if(plot.live[i]){
+      [,pid,title,authors]=await api.paper(i);
+      likes=plot.likes[i];
+    }else{
+      // Topic examples and neighbors can be opened before their map tiles arrive.
+      ({paper_id:pid,title,authors,likes}=await api.paper(i,"details"));
+    }
+    const meta=node("small");
+    const byline=[authors.slice(0,2).join(", "),pid].filter(Boolean).join(" · ");
+    meta.append(node("span",likeCount(likes),"paper-likes")," · "+byline);
     const b=button("","paper-row",()=>selectPaper(i,true));
-    b.dataset.row=i;b.append(node("strong",title),node("small",authors.slice(0,2).join(", ")+" · "+pid));
+    b.dataset.row=i;b.append(node("strong",title),meta);
     return b;
   }
   async function pickTopic(g){
@@ -134,7 +145,7 @@ async function main(){
       const paper=await api.paper(i,"details");if(ticket!==renderSeq)return;
       const body=document.createDocumentFragment();
       body.append(button("← Back to results","textbutton",()=>{dismiss();renderList();}),node("h2",paper.title),
-        node("p",paper.authors.join(", "),"paper-meta"),node("p",[paper.date,fmt(paper.likes)+" likes",paper.paper_id].join(" · "),"paper-meta"),
+        node("p",paper.authors.join(", "),"paper-meta"),node("p",[paper.date,likeCount(paper.likes),paper.paper_id].join(" · "),"paper-meta"),
         link("Open on alphaXiv ↗",alphaLink(paper.paper_id)),node("p",paper.subjects.join(" · "),"paper-meta"),
         button(titleFor(paper.cluster),"textbutton",()=>pickTopic(paper.cluster)));
       if(!plot.visible[i])body.append(button("Show this paper on the map","textbutton",()=>{reset();selectPaper(i,true);}));
@@ -154,7 +165,7 @@ async function main(){
     if(i<0)return;
     hoverTimer=setTimeout(async()=>{try{
       const p=await api.paper(i);if(ticket!==hoverSeq)return;
-      tip.textContent=p[2]+" · "+fmt(plot.likes[i])+" likes";tip.hidden=false;
+      tip.textContent=p[2]+" · "+likeCount(plot.likes[i]);tip.hidden=false;
     }catch{/* The selected-paper panel provides a retryable metadata lookup. */}},120);
   }
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
