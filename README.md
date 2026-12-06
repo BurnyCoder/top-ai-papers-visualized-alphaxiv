@@ -1,4 +1,202 @@
-# Paper Atlas
+# Paper Atlas: semantic maps of alphaXiv papers
+
+[![Full-catalog paper map and display-seed comparison of UMAP, PCA and shuffled positions](reports/experiments/2026-11-30-all/seed-42/social.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/)
+
+Paper Atlas draws every paper on [alphaXiv](https://www.alphaxiv.org/about) as a dot on an interactive map. Papers whose titles and abstracts say similar things sit close together, and topics get readable names. The project also measures how far you can trust the map. For each paper it checks how many of its ten most similar papers still appear among the ten nearest dots, and it compares the map with a simpler baseline and with random positions. When you select a paper, the explorer lists its ten most similar papers computed from the full embedding rather than from the flat picture.
+
+**Maps:** [All papers](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [More than 10 likes](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [More than 20](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/) · [More than 50](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-50/) · [More than 100](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
+
+**Papers:** [All papers](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [More than 10](reports/over-10/paper.pdf) · [More than 20](reports/over-20/paper.pdf) · [More than 50](reports/over-50/paper.pdf) · [More than 100](reports/paper.pdf) · [Conference poster](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
+
+**Data:** [Hugging Face dataset](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas) · [Hugging Face collection](https://huggingface.co/collections/BurnyCoder/alphaxiv-paper-atlas-6b0813ca579f3a0893eb123a) · [Embedding downloads](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/blob/main/EMBEDDINGS.md)
+
+**Contents:** [At a glance](#at-a-glance) · [Visual summary](#visual-summary) · [Explained two ways](#explained-two-ways) · [Concrete examples](#concrete-examples-inputs-outputs-and-ground-truth) · [Results by edition](#results-by-edition) · [Methodology](#methodology) · [Run matrix](#run-matrix) · [What happens when you run it](#what-happens-when-you-run-it) · [Install and use](#install-set-up-and-use) · [Features and technologies](#features) · [Repository layout](#repository-layout) · [Study records](#study-records-and-documentation) · [Sources](#related-work-and-sources) · [To-do](#to-do)
+
+## At a glance
+
+- **What it is.** There are five dated editions: the full alphaXiv catalog and the papers above 10, 20, 50 and 100 public likes. Each edition has a searchable map, a research paper and a frozen dataset.
+- **How it works.** OpenAI [`text-embedding-3-large`](https://developers.openai.com/api/docs/models/text-embedding-3-large) turns each title and abstract into a vector. Exact cosine nearest neighbors in that vector space define each paper's ten "true" related papers. [UMAP](https://arxiv.org/pdf/1802.03426) lays the vectors out in two dimensions for the map. A separate ten-dimensional UMAP fit feeds [HDBSCAN](https://joss.theoj.org/papers/10.21105/joss.00205), which groups papers into topics, and [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) names each topic from representative papers. This follows the [UMAP clustering guide](https://umap-learn.readthedocs.io/en/latest/clustering.html).
+- **Motivation.** A flat picture cannot keep every neighborhood of a 3,072-dimensional space. Readers still treat "close on the map" as "related". The atlas measures how often that holds, so the interface can show the true related papers when the map misleads. [Literature review](reports/literature-review.md)
+- **Preregistered question.** Does two-dimensional UMAP keep more of each paper's ten original neighbors than two-dimensional PCA? The primary endpoint is the paired difference in recall@10 averaged over seeds 42–51, with a two-sided 95% Student t interval across seeds. A positive lower bound supports the hypothesis, and an upper bound at or below zero falsifies it. [Preregistration](reports/preregistration.md) · [Run matrix](reports/planned-runs.md)
+- **What this repository adds.** It replaces sampling with a census of a live public-likes feed: two independent passes plus rank certificates for tied vote counts. It then gives a preregistered, seed-replicated measurement of neighborhood retention for a public paper map. That measurement uses a PCA baseline, a shuffled-position control and a PCA-clustering ablation, and it repeats at five corpus sizes. Finally, every number regenerates offline from checksummed frozen data. The closest precedent, [Murray et al.](https://arxiv.org/html/2511.02601v1), embedded scientific titles and abstracts, clustered them and evaluated language-model labels.
+- **Positive results.** UMAP kept more original neighbors than PCA, and PCA more than shuffled positions, at every measured seed of every edition. The registered test was supported in every edition with ten seeds. Papers in the same primary topic shared an arXiv subject more often than under shuffled tags.
+- **Negative results.** In every edition most of a paper's true neighbors were *not* among its ten nearest dots, so the map alone is a poor guide to a paper's closest relatives. Retention was lower in larger editions. This is an observational trend, because each edition differs in corpus and fit. In the full catalog most papers received no topic, and the PCA-clustering ablation collapsed into a few groups that matched subjects no better than chance. The full catalog's cross-seed test is still pending.
+
+The two tables and the bullet points below them are generated from the result files by `uv run atlas readme`.
+
+<!-- overview:start -->
+
+**Projection: how many of each paper's ten closest papers stay among its ten closest dots?** Recall@10 is averaged over all measured seeds; PCA is deterministic.
+
+| Edition | Papers | Seeds | UMAP (method) | PCA (baseline) | Shuffled positions (control) | UMAP − PCA, 95% seed interval | Registered test |
+|---|---:|---:|---:|---:|---:|---|---|
+| All papers | 3,502,876 | 1 | 2.32% | 0.0161% | 0.000228% | 2.30 pp (one seed; interval deferred) | pending |
+| More than 10 likes | 100,942 | 10 | 8.99% | 0.207% | 0.00983% | 8.78 pp (8.70 to 8.86) | supported |
+| More than 20 likes | 36,276 | 10 | 12.81% | 0.492% | 0.0288% | 12.32 pp (12.27 to 12.37) | supported |
+| More than 50 likes | 10,140 | 10 | 18.69% | 1.42% | 0.0971% | 17.28 pp (17.23 to 17.33) | supported |
+| More than 100 likes | 3,703 | 10 | 26.34% | 2.86% | 0.27% | 23.49 pp (23.36 to 23.61) | supported |
+
+**Clustering at display seed 42: primary topics versus the PCA ablation.** Shared subject is the share of tagged same-topic paper pairs with at least one common arXiv category. Each clustering has its own shuffled-tag control over the same pairs.
+
+| Edition | Topics (10D UMAP + HDBSCAN) | Unassigned | Shared subject | Shuffled tags | Topics (10-PC ablation) | Unassigned | Shared subject | Shuffled tags |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| All papers | 16,711 | 60.06% | 78.01% | 4.83% | 2 | 5.20% | 4.89% | 4.84% |
+| More than 10 likes | 725 | 42.04% | 76.13% | 27.48% | 49 | 89.16% | 17.99% | 26.60% |
+| More than 20 likes | 313 | 38.01% | 79.95% | 36.83% | 21 | 86.65% | 37.19% | 36.83% |
+| More than 50 likes | 115 | 32.17% | 80.13% | 43.83% | 17 | 82.79% | 43.02% | 44.61% |
+| More than 100 likes | 56 | 33.54% | 70.36% | 48.22% | 10 | 75.21% | 68.66% | 49.08% |
+
+- UMAP kept more original neighbors than PCA at every measured seed in all 5 editions (41 seed fits).
+- PCA kept more original neighbors than shuffled positions at every measured seed in all 5 editions (41 seed fits).
+- Even with UMAP, 73.66% to 97.68% of a paper's ten original neighbors were not among its ten nearest screen points, depending on the edition.
+- UMAP recall fell at every step from the smallest edition, More than 100 likes (3,703 papers, 26.34%), to the largest, All papers (3,502,876 papers, 2.32%). The editions differ in corpus, UMAP epoch budget and coordinate system, so this is an observational trend, not a controlled scaling experiment.
+- The primary topics left fewer papers unassigned and shared subjects more often than the PCA ablation in More than 10 likes, More than 20 likes, More than 50 likes, More than 100 likes. The two clusterings assign different papers, so the agreement comparison is conditional.
+- In All papers, the ablation formed 2 topics and left 5.20% unassigned, against 60.06% for the primary topics.
+- Within primary topics, tagged pairs shared an arXiv subject 1.46 to 16.14 times as often as their shuffled-tag control. For the ablation the ratio was 0.68 to 1.40; below 1 means less often than random pairing.
+
+<!-- overview:end -->
+
+## Visual summary
+
+[![Conference poster summarizing the full-catalog study](reports/experiments/2026-11-30-all/seed-42/poster.png)](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
+
+The poster above (NeurIPS board format; click for the PDF) and the share image at the top summarize the full-catalog study. The diagram below shows the data flow, and the screenshot and walkthrough videos show the explorer.
+
+![Data flow from the likes feed to the displayed map, topics and related papers](reports/figures/architecture.png)
+
+```mermaid
+flowchart LR
+  A["alphaXiv public feed"] -->|"two independent passes"| B["Verified census: paper groups and likes"]
+  B -->|"title + abstract"| C["text-embedding-3-large vectors"]
+  C --> D["Exact cosine kNN graph"]
+  D --> E["Ten original neighbors (ground truth)"]
+  D --> F["UMAP 2D: map positions (method)"]
+  D --> G["UMAP 10D"]
+  G --> H["HDBSCAN topics"]
+  H --> I["GPT-6 Luna names with cited papers"]
+  C --> J["PCA 2D (baseline)"]
+  F --> K["Shuffled positions (control)"]
+  C --> L["PCA 10D to HDBSCAN (ablation)"]
+  E --> M["Recall@10 per seed"]
+  F --> M
+  J --> M
+  K --> M
+  H --> N["Shared arXiv subject vs shuffled tags"]
+  L --> N
+  M --> O["Explorer, paper PDF, README tables, Hugging Face data"]
+  N --> O
+  I --> O
+```
+
+[![Paper Atlas map of papers with more than 10 likes. Dot area shows likes and color shows topic. Search filters appear above the map and the topic index is on the right.](docs/images/paper-atlas-over-10.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/)
+
+[Watch the map walkthrough](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/walkthrough.mp4) (more than 10 likes) · [Watch the map walkthrough](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/walkthrough.mp4) (more than 20 likes)
+
+## Explained two ways
+
+**In plain words.** Imagine sorting millions of papers onto a table so similar ones lie side by side. A table is flat, but "similarity" has thousands of directions, so some papers that belong together inevitably end up far apart. We measured how often that happens. The UMAP map keeps far more true neighbors together than a simple flat view (PCA) or random placement. Even so, for most papers most of their closest relatives land elsewhere on the map. Use the map to browse regions. Click a paper to see its real closest relatives.
+
+**For specialists.** For each paper *i*, let $N_{10}^{\text{emb}}(i)$ be its ten nearest neighbors by cosine distance in the original embedding space, and let $N_{10}^{\text{2D}}(i)$ be its ten nearest by Euclidean distance in a layout. Both exclude *i*, and ties break by group ID. We report
+
+$$\text{Recall@10}=\frac{1}{N}\sum_{i=1}^{N}\frac{\lvert N_{10}^{\text{emb}}(i)\cap N_{10}^{\text{2D}}(i)\rvert}{10}$$
+
+for UMAP (method), centered PCA (baseline) and a per-seed random permutation of UMAP positions (control). Topics come from HDBSCAN on an independent 10D UMAP fit. They are evaluated by shared-arXiv-subject agreement over tagged within-cluster pairs, against a tag-shuffling control and a 10-principal-component clustering ablation. Seed variation is summarized with a paired t interval over seeds. It describes algorithmic variability on a frozen corpus, not sampling of papers. This is the neighborhood-preservation statistic benchmarked by [Huang et al.](https://www.nature.com/articles/s42003-022-03628-x).
+
+### Glossary
+
+| Term | Plain meaning | Technical meaning |
+|---|---|---|
+| Embedding | A list of numbers that summarizes what a text is about | `text-embedding-3-large` vector of the title, a blank line and the abstract, at the model's default 3,072 dimensions |
+| Original neighbors (ground truth) | The ten papers whose text is most similar | Ten nearest by cosine distance in the full vector space, excluding the paper itself; ties by group ID |
+| Recall@10 | Of a paper's ten most similar papers, the share that are also among its ten closest dots | The formula above, averaged over all papers |
+| UMAP | A method that flattens high-dimensional points while trying to keep neighbors together | Uniform Manifold Approximation and Projection: a weighted kNN graph with a low-dimensional layout optimized against it; cosine metric, 30 neighbors, minimum distance 0.1 in 2D and 0 in 10D ([paper](https://arxiv.org/pdf/1802.03426), [precomputed neighbors](https://umap-learn.readthedocs.io/en/latest/precomputed_k-nn.html)) |
+| PCA (baseline) | The simplest flat view: the two directions in which papers vary most | Centered principal component analysis by full SVD; deterministic; first 2 components for the map baseline, first 10 for the clustering ablation |
+| Shuffled positions (control) | The same dots dealt out to papers at random, which shows what chance gives | A seeded random permutation of the paper-to-UMAP-position mapping, one per seed |
+| HDBSCAN and "unassigned" | Groups papers that sit in dense regions; papers in sparse regions get no topic | Hierarchical density clustering with minimum cluster size 20, minimum samples 5 and excess-of-mass selection; label −1 is noise ([parameters](https://hdbscan.readthedocs.io/en/latest/parameter_selection.html)) |
+| Ablation | Swap out one component to see whether it matters | HDBSCAN on the first ten PCA components in place of 10D UMAP, all other settings equal |
+| Shared subject and shuffled-tag control | Do grouped papers carry the same arXiv category more often than chance? | Share of tagged within-cluster pairs with at least one common arXiv category; the control shuffles whole tag sets among tagged papers and keeps cluster sizes |
+| Seed and 95% seed interval | UMAP involves randomness, so it is rerun with different random starts | Seeds 42–51; two-sided Student t interval over the ten paired UMAP − PCA differences |
+| Adjusted Rand index | How similar two groupings are: 0 is chance, 1 is identical | Each seed's clustering against seed 42, over all papers and over jointly assigned papers |
+| Two-pass census | Read the whole feed twice in different page sizes and require both to agree | Independent page sizes, group deduplication, rank certificates at tied vote counts, external posts excluded |
+| Preregistration | Write down the hypothesis and test before seeing any results | Dated protocols in `reports/**/preregistration.md`, published before inference |
+| Topic naming | A language model reads typical papers of a topic and proposes a short name | GPT-6 Luna with structured output reads distinctive TF-IDF terms and the papers nearest the topic centroid (title and abstract excerpt). It returns a two-to-seven-word name and two to four cited paper IDs, validated against its inputs |
+| pp | Percentage points | The difference between two percentages |
+
+## Concrete examples: inputs, outputs and ground truth
+
+The block below is generated from the coordinates the browser downloads, so it shows exactly what a visitor sees. The input is a paper's title and abstract. The output is its map position and its topic name. The ground truth is its ten original-space neighbors.
+
+<!-- examples:start -->
+
+These examples use the 2026-11-26-over-10 map of papers with more than 10 likes (100,942 papers, display seed 42). Recomputing recall@10 from the coordinates shipped to the browser reproduces the recorded values: UMAP 8.96%, PCA 0.207%, shuffled 0.0101%. The papers are chosen by a fixed rule: the most-liked paper and the paper at the median like count. The ground truth is each paper's ten closest papers in the original embedding space. ✓ means that true neighbor is also among the paper's ten nearest dots in that 2D layout.
+
+![Selected papers and their true neighbors in the UMAP, PCA and shuffled layouts](reports/over-10/figures/neighbor-example.png)
+
+**How many true neighbors each paper keeps on screen, across all papers in this map:**
+
+| Layout | 0 of 10 | 1 of 10 | 2 of 10 | 3 of 10 | 4 of 10 | 5 of 10 | 6 of 10 | 7 of 10 | 8 of 10 | 9 of 10 | 10 of 10 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| UMAP | 50.96% | 26.09% | 12.50% | 5.90% | 2.79% | 1.15% | 0.422% | 0.134% | 0.0386% | 0.0168% | 0.00198% |
+| PCA | 98.00% | 1.93% | 0.0594% | 0.00892% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% |
+| Shuffled | 99.90% | 0.101% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% |
+
+Under UMAP, 50.96% of papers kept none of their ten true neighbors among their ten nearest dots and 1.76% kept at least half.
+
+**Most-liked paper:** [Perception Encoder: The best visual embeddings are not at the output of the network](https://www.alphaxiv.org/abs/2504.13181) · 3,395 likes
+
+| Rank | Ten closest papers in the original embedding space (ground truth) | Likes | UMAP | PCA | Shuffled |
+|---:|---|---:|:---:|:---:|:---:|
+| 1 | [Pushing the Frontier of Audiovisual Perception with Large-Scale Multimodal Correspondence Learning](https://www.alphaxiv.org/abs/2512.19687) | 33 | ✗ | ✗ | ✗ |
+| 2 | [Elevating Visual Perception in Multimodal LLMs with Visual Embedding Distillation](https://www.alphaxiv.org/abs/2412.09585) | 14 | ✗ | ✗ | ✗ |
+| 3 | [Perceptio: Perception Enhanced Vision Language Models via Spatial Token Generation](https://www.alphaxiv.org/abs/2603.18795) | 22 | ✗ | ✗ | ✗ |
+| 4 | [Advancing General Multimodal Capability of Vision-language Models with Pyramid-descent Visual Position Encoding](https://www.alphaxiv.org/abs/2501.10967) | 20 | ✗ | ✗ | ✗ |
+| 5 | [PerceptionGPT: Effectively Fusing Visual Perception into LLM](https://www.alphaxiv.org/abs/2311.06612) | 21 | ✗ | ✗ | ✗ |
+| 6 | [Efficient Universal Perception Encoder](https://www.alphaxiv.org/abs/2603.22387) | 84 | ✗ | ✗ | ✗ |
+| 7 | [PercepCap: Video Captioner with Structured Spatio-Temporal Perception](https://www.alphaxiv.org/abs/2607.20389) | 12 | ✗ | ✗ | ✗ |
+| 8 | [VideoPerceiver: Enhancing Fine-Grained Temporal Perception in Video Multimodal Large Language Models](https://www.alphaxiv.org/abs/2511.18823) | 11 | ✗ | ✗ | ✗ |
+| 9 | [Video Generation Models are General-Purpose Vision Learners](https://www.alphaxiv.org/abs/2607.09024) | 271 | ✗ | ✗ | ✗ |
+| 10 | [OneVision-Encoder: Codec-Aligned Sparsity as a Foundational Principle for Multimodal Intelligence](https://www.alphaxiv.org/abs/2602.08683) | 137 | ✗ | ✗ | ✗ |
+| | **Also among the ten nearest screen points** | | **0/10** | **0/10** | **0/10** |
+
+Nearest UMAP dots instead: [Rigel: Self-Distilled Score Adaptation for Image and Video Captioning Evaluation](https://www.alphaxiv.org/abs/2606.29997), [Polos: Multimodal Metric Learning from Human Feedback for Image Captioning](https://www.alphaxiv.org/abs/2402.18091), [Unifying Specialized Visual Encoders for Video Language Models](https://www.alphaxiv.org/abs/2501.01426).
+
+**Median-liked paper:** [Reflected Proximal Dynamics for Accelerated High-Accuracy Log-Concave Sampling](https://www.alphaxiv.org/abs/2610.16248) · 16 likes
+
+| Rank | Ten closest papers in the original embedding space (ground truth) | Likes | UMAP | PCA | Shuffled |
+|---:|---|---:|:---:|:---:|:---:|
+| 1 | [Subpolynomial-Query Proximal Sampling Beyond Log-Concavity](https://www.alphaxiv.org/abs/2611.03442) | 26 | ✗ | ✗ | ✗ |
+| 2 | [Improved sampling algorithms and functional inequalities for non-log-concave distributions](https://www.alphaxiv.org/abs/2507.11236) | 46 | ✗ | ✗ | ✗ |
+| 3 | [Gaussian Cooling and Dikin Walks: The Interior-Point Method for Logconcave Sampling](https://www.alphaxiv.org/abs/2307.12943) | 14 | ✗ | ✗ | ✗ |
+| 4 | [Sampling from a log-concave distribution with Projected Langevin Monte Carlo](https://www.alphaxiv.org/abs/1507.02564) | 12 | ✗ | ✗ | ✗ |
+| 5 | [Preconditioned Regularized Wasserstein Proximal Sampling](https://www.alphaxiv.org/abs/2509.01685) | 12 | ✗ | ✗ | ✗ |
+| 6 | [On the query complexity of sampling from non-log-concave distributions](https://www.alphaxiv.org/abs/2502.06200) | 52 | ✗ | ✗ | ✗ |
+| 7 | [Beyond Scores: Proximal Diffusion Models](https://www.alphaxiv.org/abs/2507.08956) | 12 | ✗ | ✗ | ✗ |
+| 8 | [Diffusion at Absolute Zero: Langevin Sampling using Successive Moreau Envelopes [journal paper]](https://www.alphaxiv.org/abs/2503.22258) | 26 | ✗ | ✗ | ✗ |
+| 9 | [High-accuracy sampling for diffusion models and log-concave distributions](https://www.alphaxiv.org/abs/2602.01338) | 16 | ✗ | ✗ | ✗ |
+| 10 | [Fast Score-Based Sampling via Log-Concave Reductions](https://www.alphaxiv.org/abs/2512.24152) | 22 | ✗ | ✗ | ✗ |
+| | **Also among the ten nearest screen points** | | **0/10** | **0/10** | **0/10** |
+
+Nearest UMAP dots instead: [Lipschitz continuity of probability kernels in the optimal transport framework](https://www.alphaxiv.org/abs/2010.08380), [Community Detection and Stochastic Block Models](https://www.alphaxiv.org/abs/1703.10146), [Detection of evolutionary shifts in variance under an Ornsten-Uhlenbeck model](https://www.alphaxiv.org/abs/2312.17480).
+
+**Topic naming: input and output for the three largest topics.**
+
+- **Large language models for recommendation** (1,349 papers). Input: 12 distinctive terms (`recommendation`, `item`, `recommender`, `user`, `recommender systems`, `items`, …) and 7 papers nearest the topic centroid. Output: this name, citing [Rethinking LLM-Based Recommendations: A Personalized Query-Driven Parallel Integration](https://www.alphaxiv.org/abs/2504.11889), [Harmonizing Semantic and Collaborative in LLMs: Reasoning-based Embedding Generator for Sequential Recommendation](https://www.alphaxiv.org/abs/2606.16703), [Adapting Large Language Models by Integrating Collaborative Semantics for Recommendation](https://www.alphaxiv.org/abs/2311.09049), [HLLM: Enhancing Sequential Recommendations via Hierarchical Large Language Models for Item and User Modeling](https://www.alphaxiv.org/abs/2409.12740). Reference check: `cs.IR` is tagged on 89.92% of the topic's tagged papers.
+- **LLM Agents for Software Engineering** (1,010 papers). Input: 12 distinctive terms (`code`, `swe`, `software`, `llms`, `code generation`, `agents`, …) and 7 papers nearest the topic centroid. Output: this name, citing [CodeAgent: Enhancing Code Generation with Tool-Integrated Agent Systems for Real-World Repo-level Coding Challenges](https://www.alphaxiv.org/abs/2401.07339), [Enhancing LLM Code Generation: A Systematic Evaluation of Multi-Agent Collaboration and Runtime Debugging for Improved Accuracy, Reliability, and Latency](https://www.alphaxiv.org/abs/2505.02133), [SWE-Dev: Building Software Engineering Agents with Training and Inference Scaling](https://www.alphaxiv.org/abs/2506.07636). Reference check: `cs.SE` is tagged on 84.46% of the topic's tagged papers.
+- **Vision-language models for autonomous driving** (935 papers). Input: 12 distinctive terms (`driving`, `autonomous driving`, `autonomous`, `planning`, `end autonomous`, `traffic`, …) and 7 papers nearest the topic centroid. Output: this name, citing [VDRive: Leveraging Reinforced VLA and Diffusion Policy for End-to-end Autonomous Driving](https://www.alphaxiv.org/abs/2510.15446), [DriveMind: A Dual Visual Language Model-based Reinforcement Learning Framework for Autonomous Driving](https://www.alphaxiv.org/abs/2506.00819), [DriveVLM-RL: Neuroscience-Inspired Reinforcement Learning with Vision-Language Models for Safe and Deployable Autonomous Driving](https://www.alphaxiv.org/abs/2603.18315). Reference check: `cs.CV` is tagged on 57.22% of the topic's tagged papers.
+
+<!-- examples:end -->
+
+The four panels below show the same papers in each layout and topic assignment for the more-than-10-likes edition. They are the method (UMAP with primary topics), the baseline (PCA), the control (shuffled positions) and the ablation (PCA-based topics). Gray points are unassigned. The second figure shows how each metric varies across the ten seeds.
+
+![UMAP, PCA, shuffled positions and the PCA-clustering ablation for papers with more than 10 likes](reports/over-10/figures/comparisons.png)
+
+![Seed sensitivity of recall, cluster count, unassigned share and agreement for papers with more than 10 likes](reports/over-10/figures/metrics.png)
+
+## Results by edition
+
+Each block below is written by the build for that edition (`uv run atlas build --snapshot <id>`) from its frozen results.
+
+### All papers (full catalog)
 
 <!-- results-all:start -->
 
@@ -6,17 +204,13 @@ Explore all 3,502,876 papers in the dated full-catalog atlas. Point area shows p
 
 <!-- results-all:end -->
 
-[![Full-catalog paper map and display-seed comparison of UMAP, PCA and shuffled positions](reports/experiments/2026-11-30-all/seed-42/social.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/)
-
 [Full-catalog paper](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [Results and controls](reports/experiments/2026-11-30-all/seed-42/summary.md) · [Conference poster](reports/experiments/2026-11-30-all/seed-42/poster.pdf) · [Share image](reports/experiments/2026-11-30-all/seed-42/social.png) · [Live browser checks](results/2026-11-30-all/public-display-browser-verification.json)
 
 Download the verified embedding matrices and the paper IDs for their rows from one index. [Hugging Face embedding downloads](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/blob/main/EMBEDDINGS.md)
 
+### More than 10 likes
+
 Explore all alphaXiv papers with **more than 10 likes**. Each dot’s area is proportional to the paper’s likes at collection time. Its color shows the topic assigned by a separate ten-dimensional clustering. Search by title, author or ID, inspect the ten closest papers in the original embeddings, or switch between UMAP, PCA and shuffled positions. [Open the atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [Paper](reports/over-10/paper.pdf) · [Dataset and embeddings](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/atlas-2026-11-26-over-10) · [Preregistration](reports/over-10/preregistration.md) · [Run matrix](reports/over-10/planned-runs.md)
-
-[![Paper Atlas map of papers with more than 10 likes. Dot area shows likes and color shows topic. Search filters appear above the map and the topic index is on the right.](docs/images/paper-atlas-over-10.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/)
-
-[Watch the map walkthrough](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/walkthrough.mp4)
 
 <!-- results-over-10:start -->
 
@@ -41,9 +235,9 @@ OpenAI usage receipts priced at standard rates total **USD 2.3227** for this edi
 
 <!-- results-over-10:end -->
 
-Explore all subjects in the **more than 20 likes** edition. Search by title, author or ID, then select a paper to see its ten closest neighbors in the original embedding space. The edition has a USD 50 API credit ceiling. [Interactive atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/) · [Paper](reports/over-20/paper.pdf) · [Registered protocol](reports/over-20/preregistration.md) · [Collection amendment](reports/over-20/collection-amendment.md) · [Run matrix](reports/over-20/planned-runs.md)
+### More than 20 likes
 
-[Watch the map walkthrough](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/walkthrough.mp4)
+Explore all subjects in the **more than 20 likes** edition. Search by title, author or ID, then select a paper to see its ten closest neighbors in the original embedding space. The edition has a USD 50 API credit ceiling. [Interactive atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/) · [Paper](reports/over-20/paper.pdf) · [Registered protocol](reports/over-20/preregistration.md) · [Collection amendment](reports/over-20/collection-amendment.md) · [Run matrix](reports/over-20/planned-runs.md)
 
 <!-- results-over-20:start -->
 
@@ -67,6 +261,8 @@ OpenAI usage receipts priced at standard rates total **USD 0.9687** for this edi
 [All seed results and cluster examples](reports/over-20/summary.md) · [Comparison figures](reports/over-20/figures/comparisons.png) · [Seed sensitivity](reports/over-20/figures/metrics.png)
 
 <!-- results-over-20:end -->
+
+### More than 50 likes
 
 Explore the independently fitted editions for **more than 50** and **more than 100** public likes. Both use the same search, clustering and evaluation methods. [Over 50 map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-50/) · [Over 100 map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
 
@@ -93,7 +289,7 @@ Of these papers, **6,437** had 51–100 likes. The two dated editions share 3,70
 
 <!-- results-over-50:end -->
 
-## Original edition · more than 100 likes
+### More than 100 likes (original edition)
 
 Every point is a paper. Similar titles and abstracts place papers close together, and selecting a paper reveals its nearest neighbors in the full embedding space. The project includes every subject exposed by the all-time paper feed.
 
@@ -120,22 +316,120 @@ Across 10 seeds, UMAP retained **26.34%** of the original ten nearest neighbors,
 
 <!-- results:end -->
 
-## Study
+### Where UMAP did better or worse
 
-[Research plan](reports/plan.md) · [Literature review](reports/literature-review.md) · [State of the art](reports/state-of-the-art-review.md) · [Preregistration](reports/preregistration.md) · [Planned runs and controls](reports/planned-runs.md) · [Progress](reports/progress.md)
+- **Against PCA (baseline): better.** In every edition and at every seed, UMAP kept more of each paper's true neighbors near it on screen. PCA keeps only the two directions of largest variance, so papers from many subfields overlap.
+- **Against shuffled positions (control): better.** Random placement keeps almost none of the true neighbors, so both real layouts carry real signal.
+- **Against the ground truth: worse.** Most true neighbors are missing from a paper's nearest dots, which is why the explorer lists the original-space neighbors.
+- **Across editions: worse for larger corpora.** Retention fell from the smallest to the largest edition. The corpus, the UMAP epoch budget and the coordinate system change together, so this is not a controlled scaling result.
+- **Topics against the PCA-clustering ablation: better in the four threshold editions, mixed in the full catalog.** In the full catalog the ablation assigned more papers, but into very few groups whose subject agreement matched the shuffled-tag control. The primary topics left most papers unassigned.
 
-## Run and explore
+## Methodology
+
+**Data.** The unit is one alphaXiv paper group. The threshold editions read the all-time likes feed (`public_total_votes` above the cutoff). The full catalog reads the chronological feed across all like counts. Every edition is collected in two independent passes with different page sizes and requires identical eligible group IDs. Where tied vote counts made pages overlap (the more-than-10 and more-than-20 editions), supplementary queries recovered skipped groups and rank certificates record the accounting. The full catalog certifies overlapping chronological pages instead. External blog posts are excluded. Each snapshot is frozen with a content hash. [alphaXiv API](https://api-dev.alphaxiv.org/api.json) · [Collection amendments](reports/over-20/collection-amendment.md) · [Full-catalog amendment](reports/all/collection-amendment.md)
+
+**Models (nothing is trained).** All models are pretrained and used for inference only. Embeddings come from OpenAI `text-embedding-3-large` on title and abstract, with a title-only fallback flagged in the manifest. Topic names come from GPT-6 Luna, called after cluster membership is fixed, with structured JSON output. The cited evidence IDs must belong to the topic. Prompts, responses and usage receipts are logged with timestamps. Spending runs under fixed credit ceilings with per-request reservations: USD 50 for the more-than-10 and more-than-20 editions, and USD 65 via the Batch API for the full catalog. [OpenAI embeddings](https://developers.openai.com/api/docs/guides/embeddings) · [Batch-priced full run](reports/all/planned-runs.md)
+
+**Geometry.** Exact brute-force cosine search over all papers supplies both the 30-neighbor graph that UMAP uses and each paper's ten original neighbors, which are ranked in double precision. The full catalog runs this search on the GPU. UMAP runs with 30 neighbors and cosine distance, minimum distance 0.1 in 2D and 0 in 10D, and seed 42 as the display realization. HDBSCAN runs on the 10D coordinates with minimum cluster size 20, minimum samples 5 and excess-of-mass selection. [Numerical protocol](reports/all/numerical-protocol.md) · [`geometry.py`](src/atlas/geometry.py)
+
+**Evaluation and statistics.** The primary metric is recall@10 for UMAP versus PCA, paired by seed over seeds 42–51 with a two-sided 95% Student t interval. The secondary checks are the shuffled-position control, cluster count, unassigned share, adjusted Rand agreement with seed 42, shared-subject agreement against tag shuffling, and the 10-PC clustering ablation. The full catalog has published seed 42 only. The nine repeats were deferred before any full-catalog UMAP score existed, so its interval is pending. [Scheduling decision](results/2026-11-30-all/seed-schedule.json)
+
+**Preregistered and exploratory work.** Hypotheses, metrics and falsification rules were published before inference for every edition. Collection amendments, the precision correction and the scheduling change are dated and kept separate. [Preregistration](reports/preregistration.md) · [Precision review](reports/reviews/precision.md) · [Reviews](reports/reviews/)
+
+## Run matrix
+
+| Edition | Population | Seeds | Map layouts | Topics | Ablation | Credit limit | Status |
+|---|---|---|---|---|---|---|---|
+| [More than 100 likes](reports/planned-runs.md) | All-time likes feed above 100 | 42–51 | UMAP, PCA, shuffled | 10D UMAP → HDBSCAN → Luna | 10-PC → HDBSCAN | None registered | Complete |
+| [More than 50 likes](reports/over-50/planned-runs.md) | Above 50 | 42–51 | UMAP, PCA, shuffled | Same | Same | None registered | Complete |
+| [More than 20 likes](reports/over-20/planned-runs.md) | Above 20 | 42–51 | UMAP, PCA, shuffled | Same | Same | USD 50 | Complete |
+| [More than 10 likes](reports/over-10/planned-runs.md) | Above 10 | 42–51 | UMAP, PCA, shuffled | Same | Same | USD 50 | Complete |
+| [All papers](reports/all/planned-runs.md) | Chronological feed, every like count | 42 (43–51 deferred) | UMAP, PCA, shuffled | Same, GPU graph | Same | USD 65 Batch | Display seed published; repeats pending |
+
+The editions differ only in population, census route, credit limit and, for the full catalog, the out-of-core numerical path. All other settings are shared. [Full-catalog run status](reports/all/run-status.md)
+
+## What happens when you run it
+
+1. **Collect** (`collect.py`, `full_catalog.py`). The census reads the feed in two passes, checks the boundary and ties, and freezes `manifest.json` and the paper table.
+2. **Embed** (`inference.py`, `batch_*.py`, `budget.py`). Uncached title-and-abstract inputs are priced, reserved against the credit ceiling and embedded. Vectors are checksummed.
+3. **Neighbors and layouts** (`geometry.py`, `full_geometry.py`, `pca_baseline.py`). The exact kNN graph gives the ten original neighbors. UMAP runs in 2D and 10D, PCA in 2 and 10 components, and HDBSCAN on both 10D spaces.
+4. **Name topics** (`inference.py`, `full_labels.py`). Luna names each topic from its terms and centroid-nearest papers. Every prompt and response goes to `logs/` and `label-traces.jsonl`.
+5. **Evaluate** (`geometry.py`, `full_recall.py`). Recall@10, the shuffled control, adjusted Rand, tag agreement and the paired seed interval go into `evaluation.json`.
+6. **Publish** (`publish.py`, `full_build.py`, `figures.py`, `paper.py`). The build writes the static explorer under `docs/`, the figures, the PDF paper, the per-edition README block, `summary.md` and checksums. It then refreshes the README comparison tables (`readme.py`).
+
+`uv run atlas monitor --port 0` serves a live loopback dashboard of the current stage, its progress and the counters it reports while a run is active. Every invocation writes a timestamped log under `logs/`.
+
+## Install, set up and use
 
 Run `uv sync --frozen` at the repository root. For a fresh full-feed snapshot, copy `.env.example` to `.env`, set `ALPHAXIV_API_KEY` and `OPENAI_API_KEY`, and run `uv run atlas refresh`. The full edition uses the two-pass census and the registered USD 65 Batch ceiling. The public, credential-free build reads saved results with `uv run atlas build --snapshot <id>`. To repeat a popularity-filtered study, pass `--threshold 10`, `20`, `50` or `100` to refresh. In a second terminal, `uv run atlas monitor --port 0` prints the local dashboard URL. [Install uv](https://docs.astral.sh/uv/getting-started/installation/) · [Full-edition instructions](docs/full-catalog.md)
 
 To reproduce the over-10 atlas offline, download its three tagged numerical arrays and run `uv run atlas build --snapshot 2026-11-26-over-10`. This regenerates the website, figures, tables and PDF. Run `uv run pytest` for the regression suite. [Download and rebuild commands](docs/reproduce.md#over-10-likes) · [Hugging Face collection](https://huggingface.co/collections/BurnyCoder/alphaxiv-paper-atlas-6b0813ca579f3a0893eb123a)
 
-![Data flow from the likes feed to the displayed map, topics and related papers](reports/figures/architecture.png)
+| Command | What it does |
+|---|---|
+| `uv sync --frozen` | Create `.venv` from the lock file; add `--extra cuda` for the GPU graph used by the full catalog |
+| `uv run atlas refresh [--threshold N] [--snapshot ID] [--through STAGE] [--max-api-usd X]` | Collect a new snapshot or resume one, stopping after `collect`, `embed`, `main`, `label`, `evaluate` or `build` |
+| `uv run atlas build --snapshot ID` | Rebuild the site, figures, paper and README tables from frozen files without API calls |
+| `uv run atlas readme [--results DIR]` | Regenerate only the README comparison tables and neighbor examples |
+| `uv run atlas preflight --snapshot ID` | Price every uncached full-catalog input without calling a model |
+| `uv run atlas sensitivity defer\|resume --snapshot ID` | Defer or re-enable the nine repeat seeds of a full-catalog snapshot |
+| `uv run atlas monitor --port 0` | Serve the local run dashboard |
+| `uv run pytest` | Run the regression suite |
+
+**Configuration (`.env`).** `ALPHAXIV_API_KEY` and `OPENAI_API_KEY` are needed only for new collection and inference. `ATLAS_RESULTS` points `atlas readme` at a results folder kept outside the checkout. Without it, `./results` is used. Requirements: Python 3.12–3.13, [uv](https://docs.astral.sh/uv/), and optionally an NVIDIA GPU with the `cuda` extra. Chrome and FFmpeg are needed only for recording walkthrough videos (`scripts/record_demo.py`).
+
+## Features
+
+- Interactive static explorer per edition with search by title, author or ID, filters by subject, topic, year and likes, and a selectable topic index that shows the evidence behind each Luna name
+- Original-space related papers for any selected paper, independent of map distortion
+- Switchable UMAP, PCA and shuffled layouts in the more-than-10-likes edition
+- Two-pass census with rank certificates, frozen snapshots and SHA-256 checksums
+- Credit-capped OpenAI usage with receipts and a live monitoring dashboard
+- Resumable stages and checkpoints that survive restarts, including GPU graph blocks
+- Offline rebuild of every number, figure, table and PDF paper, and of these README tables
+- Dataset releases with embeddings and coordinates on Hugging Face
+
+## Technologies
+
+[OpenAI API](https://developers.openai.com/api/docs) (embeddings, Batch, GPT-6 Luna) · [umap-learn](https://umap-learn.readthedocs.io/) · [scikit-learn](https://scikit-learn.org/) (PCA, HDBSCAN, adjusted Rand) · [hdbscan](https://hdbscan.readthedocs.io/) · [SciPy](https://scipy.org/) (exact KD-tree queries, t interval) · [NumPy](https://numpy.org/) · [CuPy](https://cupy.dev/) (GPU kNN graph) · [PyArrow](https://arrow.apache.org/docs/python/) (Parquet) · [Matplotlib](https://matplotlib.org/) and [ReportLab](https://www.reportlab.com/) (figures, paper) · [httpx](https://www.python-httpx.org/) · [tiktoken](https://github.com/openai/tiktoken) · SQLite · static HTML, JavaScript and Canvas on [GitHub Pages](https://pages.github.com/) · [Hugging Face Hub](https://huggingface.co/docs/hub) · [uv](https://docs.astral.sh/uv/) · [pytest](https://pytest.org/) and [Playwright](https://playwright.dev/python/)
 
 The browser searches titles, authors and paper IDs and filters by subject, cluster, year and likes. A paper can belong to several arXiv subjects. The selectable topic index shows the evidence behind each Luna name. UMAP, scikit-learn, SciPy and NumPy compute the projections and comparisons. The browser uses static HTML, JavaScript and Canvas. Parquet and NumPy carry the downloadable data.
 
-## Future work
+## Repository layout
 
-- Compare dated snapshots to measure movement across the eligibility boundary.
-- Evaluate label usefulness with blinded human judgments.
-- Test coverage at other popularity thresholds as separately registered studies.
+| Path | Contents |
+|---|---|
+| `src/atlas/` | Pipeline modules: census (`collect.py`, `full_catalog.py`), inference and budgets, geometry and evaluation, publication (`publish.py`, `full_*.py`), README tables (`readme.py`), CLI (`cli.py`) |
+| `src/atlas/web/`, `src/atlas/full_web/` | Explorer HTML, JavaScript and CSS |
+| `scripts/` | Release, verification, profiling and recovery tools for the full catalog |
+| `tests/` | Regression tests on synthetic fixtures |
+| `docs/` | GitHub Pages sites per edition, plus [reproduction](docs/reproduce.md) and [full-catalog](docs/full-catalog.md) guides |
+| `reports/` | Papers, summaries, figures, preregistrations, run matrices, reviews, experiment logs and learnings |
+| `results/` | Frozen per-snapshot evidence: manifests, evaluations, ledgers and audits |
+| `logs/` | Timestamped local run logs, including every model prompt and response |
+
+## Study records and documentation
+
+[Research plan](reports/plan.md) · [Literature review](reports/literature-review.md) · [State of the art](reports/state-of-the-art-review.md) · [Preregistration](reports/preregistration.md) · [Planned runs and controls](reports/planned-runs.md) · [Progress](reports/progress.md)
+
+[Experiment index](reports/experiments/experiments.md) · [Learnings](reports/experiments/learnings.md) · [Scientific reviews](reports/reviews/) · [Summary](reports/summary.md) · [Reproduce an edition](docs/reproduce.md) · [Full-catalog guide](docs/full-catalog.md) · [Contributor workflow](AGENTS.md)
+
+## Related work and sources
+
+- Murray et al., embedding, clustering and language-model labels for scientific abstracts: the closest precedent. [Paper](https://arxiv.org/html/2511.02601v1)
+- McInnes, Healy and Melville, UMAP. [Paper](https://arxiv.org/pdf/1802.03426) · [Clustering guide](https://umap-learn.readthedocs.io/en/latest/clustering.html) · [Precomputed neighbors](https://umap-learn.readthedocs.io/en/latest/precomputed_k-nn.html)
+- McInnes, Healy and Astels, HDBSCAN. [Paper](https://joss.theoj.org/papers/10.21105/joss.00205) · [Parameter guide](https://hdbscan.readthedocs.io/en/latest/parameter_selection.html)
+- Huang, Wang, Rudin and Browne, neighborhood-preservation benchmark for projections. [Paper](https://www.nature.com/articles/s42003-022-03628-x)
+- Grootendorst, BERTopic, an embedding, clustering and c-TF-IDF topic pipeline. [Paper](https://arxiv.org/pdf/2203.05794)
+- DataMapPlot's scientific-paper map example. [Docs](https://datamapplot.readthedocs.io/en/latest/selection_and_filtering.html)
+- alphaXiv API and OpenAI models. [alphaXiv API](https://api-dev.alphaxiv.org/api.json) · [OpenAI embeddings](https://developers.openai.com/api/docs/guides/embeddings) · [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna)
+- Research practice: Lones, [How to avoid machine learning pitfalls](https://arxiv.org/abs/2108.02497) · [NeurIPS paper checklist](https://neurips.cc/public/guides/PaperChecklist)
+
+## To-do
+
+- [ ] Run the deferred full-catalog seeds 43–51 and report the registered cross-seed interval and cluster stability ([scheduling](docs/full-catalog.md#scheduling-the-seed-sensitivity-runs)).
+- [ ] Compare dated snapshots to measure movement across the eligibility boundary.
+- [ ] Evaluate label usefulness with blinded human judgments.
+- [ ] Test coverage at other popularity thresholds as separately registered studies.
+- [ ] Ship PCA and shuffled control layouts in the browsers of the other editions, so their examples can be shown here too.
+- [ ] Separate the effects of corpus size and UMAP epoch budget on retention with a controlled subsampling experiment.
