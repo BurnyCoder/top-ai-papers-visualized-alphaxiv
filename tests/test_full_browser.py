@@ -14,11 +14,11 @@ from test_full_release import fixture
 
 
 @pytest.fixture(scope="module")
-def fixture_url(tmp_path_factory):
+def fixture_url(tmp_path_factory,request):
     folder=tmp_path_factory.mktemp("full-browser")
-    # Separate light shards let the search regression hold one real HTTP request in flight.
     with pytest.MonkeyPatch.context() as settings:
-        settings.setattr("atlas.full_export.LIGHT",1)
+        if hasattr(request,"param"):
+            settings.setattr("atlas.full_export.LIGHT",request.param)
         release,_=fixture(folder)
     install_site(release,folder.name,base="web/")
     install_site(release/"first",folder.name,base="../web/",report="display-map.md")
@@ -34,6 +34,8 @@ def fixture_url(tmp_path_factory):
         thread.join()
 
 
+# Give the delayed paper its own metadata request. Other browser checks use production shards.
+@pytest.mark.parametrize("fixture_url",[1],indirect=True,scope="module")
 def test_search_retires_old_rows_before_the_next_id_and_its_metadata_arrive(fixture_url):
     with sync_playwright() as pw:
         channel=os.getenv("ATLAS_BROWSER_CHANNEL","msedge" if os.name=="nt" else "chromium")
@@ -100,6 +102,8 @@ def test_browse_full_population_and_change_projection(fixture_url,mobile):
         count=page.locator("#count")
         expect(count).to_have_text("48 visible",timeout=20000)
         expect(page.locator("#projection")).to_be_enabled()
+        # Map readiness precedes the independent metadata requests for the first 20 rows.
+        expect(page.locator("#side .paper-row")).to_have_count(20,timeout=20000)
         most_liked=page.locator('#side .paper-row[data-row="4"]')
         expect(most_liked.locator(".paper-likes")).to_be_visible()
         expect(most_liked.locator("small")).to_have_text("1,600 likes · René Åström · 2611.00004")

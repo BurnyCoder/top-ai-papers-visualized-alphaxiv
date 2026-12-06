@@ -12,7 +12,15 @@ import pytest
 from atlas.batch_run import artifacts
 from atlas.full_export import write_public_data, verify_tables
 from atlas.full_search import prefix,tokens
-from atlas.io import save_json,write_census
+from atlas.full_site import install_site
+from atlas.io import file_hash,save_json,write_census
+
+
+def test_installed_page_requests_the_current_script_and_styles(tmp_path):
+    install_site(tmp_path,"fixture",base="web/")
+    page=(tmp_path/"index.html").read_text(encoding="utf-8")
+    for asset in ("atlas.css","full.css","explore.js"):
+        assert f'"{asset}?v={file_hash(tmp_path/asset)[:12]}"' in page
 
 
 def fixture(folder,n=48):
