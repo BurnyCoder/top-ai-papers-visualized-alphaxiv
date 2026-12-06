@@ -38,6 +38,8 @@
 .textbutton,.more,.topic-row { background:transparent; border:0; text-align:left; padding:5px 0; color:var(--teal); }
 .topic-row { display:block; width:100%; border-bottom:1px solid var(--rule); padding:10px 0; }
 .topic-swatch { display:inline-block; width:9px; height:9px; border-radius:100%; margin-right:8px; }
+.topic-stats { display:block; margin-top:2px; color:var(--muted); font:normal 12px/1.4 system-ui; font-variant-numeric:tabular-nums; }
+.topic-row .topic-stats { margin-left:17px; }
 .sidebody .external { display:inline-block; margin:8px 0; text-decoration:underline; color:var(--teal); }
 #note { max-width:60ch; }
 @media (max-width:850px) { .toolbar { grid-template-columns:2fr 1.2fr 1fr; } }

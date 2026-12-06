@@ -157,7 +157,7 @@ def stage_release(folder,target,report):
             if src.is_file():place(src,target/src.relative_to(root/"release"))
     for name in ("paper.pdf","summary.md"):place(report/name,target/"reports"/name)
     from .full_site import install_site
-    install_site(target/"viewer",folder.name,base="../web/")
+    install_site(target/"viewer",folder.name,base="../web/",paper_table=target/"tables/papers.parquet")
     place(report/"paper.pdf",target/"viewer"/"paper.pdf")
     for figure in (report/"figures").glob("*.png"):place(figure,target/"reports"/"figures"/figure.name)
     for doc in ("preregistration.md","planned-runs.md","collection-amendment.md","numerical-protocol.md"):

@@ -6,11 +6,15 @@ const pointLayer=document.createElement("canvas");
 let paintedView=[];
 const ids = new Map(), filters = ["cluster", "subject", "year", "likes"];
 let papers = [], clusters = {}, filtered = [], filteredSet = new Set(), selected = -1;
+let rankedTopics=[];
 let tab = "topics", rowsShown = 35, hovered = -1, scale = 1, cx = 0, cy = 0;
 let width = 1, height = 1, ready = false, drawing = false, drag = null;
 let abstractChunkSize=0;
 const abstracts=new Map();
 const number = n => n.toLocaleString("en-US");
+const likeTotal = n => number(n)+(n===1?" like":" likes");
+const paperTotal = n => number(n)+(n===1?" paper":" papers");
+const nameOrder = new Intl.Collator("en");
 function element(tag, value, cls) {
   const node = document.createElement(tag);
   if (value !== undefined) node.textContent = value;
@@ -189,10 +193,20 @@ by("plus").onclick=()=>zoomAt(1.35);by("minus").onclick=()=>zoomAt(1/1.35);by("f
 function updateFilter(){
   const q=by("query").value.trim().toLocaleLowerCase(), g=by("cluster").value;
   const s=by("subject").value, y=by("year").value, likes=Number(by("likes").value)||Number(by("likes").min);
+  const groups=new Map(Object.keys(clusters).map(key=>{
+    const id=Number(key);return [id,{id,name:topicName(id),likes:0,count:0}];
+  }));
   filtered=[];
   for(let i=0;i<papers.length;i++){const p=papers[i];
-    if(p.likes>=likes && (g===""||String(p.cluster)===g) && (!s||p.subjects.includes(s)) &&
-       (!y||p.date.slice(0,4)===y) && (!q||p.search.includes(q)))filtered.push(i);}
+    if(p.likes<likes || (s&&!p.subjects.includes(s)) || (y&&p.date.slice(0,4)!==y) || (q&&!p.search.includes(q)))continue;
+    const t=groups.get(p.cluster);t.likes+=p.likes;t.count++;
+    if(g===""||String(p.cluster)===g)filtered.push(i);
+  }
+  rankedTopics=[...groups.values()].sort((a,b)=>b.likes-a.likes||nameOrder.compare(a.name,b.name)||a.id-b.id);
+  const menu=by("cluster");
+  menu.replaceChildren(menu.options[0]);
+  for(const t of rankedTopics)option("cluster",t.id,t.name+" · "+likeTotal(t.likes));
+  menu.value=g;
   filtered.sort((a,b)=>papers[b].likes-papers[a].likes||papers[a].title.localeCompare(papers[b].title));
   filteredSet=new Set(filtered);
   by("visible").textContent=number(filtered.length)+" visible";
@@ -245,12 +259,14 @@ function renderSide(){
     for(const n of p.neighbors)b.append(paperRow(n,false));return;
   }
   if(tab==="topics"){
-    b.append(element("h2","Topic index"),element("p","Select a topic to inspect its papers and the examples behind its name."));
-    const counts=new Map();
-    for(const i of filtered){const g=papers[i].cluster;counts.set(g,(counts.get(g)||0)+1);}
-    for(const [g,count] of [...counts].sort((a,c)=>(a[0]<0)-(c[0]<0)||c[1]-a[1])){
-      const topic=groupFor(g), n=button("","row",()=>chooseCluster(g)), sw=element("span",undefined,"swatch");
-      sw.style.setProperty("--color",topic.color);n.append(sw,element("span",topicName(g)),element("span",number(count),"count"));b.append(n);
+    b.append(element("h2","Topic index"),element("p","Topics are ranked by the total likes on matching papers."));
+    const selectedTopic=by("cluster").value;
+    for(const t of rankedTopics){
+      if(!t.count||(selectedTopic!==""&&String(t.id)!==selectedTopic))continue;
+      const n=button("","row",()=>chooseCluster(t.id)),sw=element("span",undefined,"swatch");
+      const title=element("span",t.name),stats=element("span",undefined,"subline");
+      stats.append(element("span",likeTotal(t.likes),"topic-likes")," · "+paperTotal(t.count));title.append(stats);
+      sw.style.setProperty("--color",groupFor(t.id).color);n.append(sw,title);b.append(n);
     }
   }else{
     const g=by("cluster").value, topic=groupFor(g);
@@ -309,7 +325,6 @@ async function load(){
   papers.forEach((p,i)=>{ids.set(p.paper_id,i);p.search=[p.title,p.paper_id,p.id,...p.authors].join(" ").toLocaleLowerCase();
     p.radius=likeRadius(p.likes);
     p.subjects.forEach(t=>subjects.add(t));if(p.date)years.add(p.date.slice(0,4));});
-  for(const [id] of Object.entries(clusters).sort((a,b)=>a[1].name.localeCompare(b[1].name)))option("cluster",id,topicName(id));
   [...subjects].sort().forEach(s=>option("subject",s,s));[...years].sort().reverse().forEach(y=>option("year",y,y));
   by("subtitle").textContent=number(papers.length)+" papers with more than "+threshold+" likes on alphaXiv. Explore "+number(data.cluster_count)+" topic clusters.";
   by("stamp").textContent="Snapshot · "+data.date;

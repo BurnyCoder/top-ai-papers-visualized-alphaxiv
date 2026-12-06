@@ -41,7 +41,7 @@ def build_display_map(folder,progress,*,public_data=None,project=ROOT):
     progress("Render single-seed figures and paper",0,1,seed=42)
     full_figures(folder,report/"figures",config,{"seeds":[read_json(folder/"display-seed.json")["metrics"]]})
     render_report(folder,report,config,display_at=stamp,input_revision=version)
-    install_site(release,folder.name,base="web/",report="seed-42-report/paper.pdf")
+    install_site(release,folder.name,base="web/",report="seed-42-report/paper.pdf",paper_table=release/"tables/papers.parquet")
     save_id_audit(audit,folder,config,first_built_at=stamp,input_revision=version)
     release_figures(folder,report,project)
     progress("Display map built",config["count"],config["count"],seed=42)
@@ -57,12 +57,12 @@ def build_full(folder,progress,*,project=ROOT):
     progress("Generate full-catalog figures",0,1)
     full_figures(folder,report/"figures",config,read_json(folder/"evaluation.json"))
     statements=render_report(folder,report,config)
-    install_site(release,folder.name,base="web/")
-    install_site(site,folder.name)
+    install_site(release,folder.name,base="web/",paper_table=release/"tables/papers.parquet")
+    install_site(site,folder.name,paper_table=release/"tables/papers.parquet")
     from .publish import install_web_assets
     for sub in ("","over-10","over-20","over-50"):
         older=project/"docs"/sub
-        if (older/"atlas.js").is_file():install_web_assets(older,("atlas.js",))
+        if (older/"atlas.js").is_file():install_web_assets(older,("index.html","atlas.js"))
     for target in (release,site):copyfile(report/"paper.pdf",target/"paper.pdf")
     text=(f"{statements['first']} Search by title, author or ID and inspect each paper’s ten closest neighbors. "
           f"The area of a positive-like point is proportional to its likes. Zero-like papers have hollow markers. "

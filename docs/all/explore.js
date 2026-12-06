@@ -4,23 +4,31 @@ import {Plot,radius} from "./plot.js";
 const el=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("en-US");
 const likeCount=n=>fmt(n)+(n===1?" like":" likes");
+const paperCount=n=>fmt(n)+(n===1?" paper":" papers");
 function node(tag,text,cls){
   const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;
 }
 function button(label,cls,click){const b=node("button",label,cls);b.type="button";b.onclick=click;return b;}
 function link(label,url){const a=node("a",label,"external");a.href=url;a.target="_blank";a.rel="noopener";return a;}
 function option(target,label,value=label){const o=node("option",label);o.value=value;target.append(o);}
-async function json(url){const r=await fetch(url);if(!r.ok)throw Error("Could not load "+url);return r.json();}
+async function json(url,options){const r=await fetch(url,options);if(!r.ok)throw Error("Could not load "+url);return r.json();}
 async function pool(count,work) {
   let cursor=0;
   await Promise.all(Array.from({length:Math.min(5,count)},async()=>{while(cursor<count)await work(cursor++);}));
 }
 
+function topicStats(topic){
+  const stats=node("small",undefined,"topic-stats");
+  if(topic.likes===null)stats.textContent="Loading topic totals…";
+  else stats.append(node("span",likeCount(topic.likes),"topic-likes")," · "+paperCount(topic.count));
+  return stats;
+}
+
 // Keep the applied filter when browsing alternatives. Typing still filters the map immediately.
 // Keyboard and focus behavior follow https://www.w3.org/WAI/ARIA/apg/patterns/combobox/.
-function installTopicMenu(names,onChange){
+function installTopicMenu(getRanking,onChange){
   const picker=el("topicPicker"),input=el("topic"),toggle=el("topicToggle"),list=el("topicOptions");
-  const all=["",...names],label=value=>value||"All topics";
+  const clear={id:null,name:"All topics"};
   let choices=[],active=-1,browsing=false;
 
   function expand(show){
@@ -34,20 +42,24 @@ function installTopicMenu(names,onChange){
     const start=list.children.length,end=Math.min(start+100,choices.length);
     const rows=document.createDocumentFragment();
     for(let i=start;i<end;i++){
-      const row=node("div",label(choices[i]));
+      const topic=choices[i],row=node("div");
+      if(topic===clear)row.textContent=clear.name;
+      else{
+        const stats=topicStats(topic);stats.id="topic-stats-"+i;
+        row.append(node("span",topic.name,"topic-name"),stats);
+        row.setAttribute("aria-label",topic.name);row.setAttribute("aria-describedby",stats.id);
+      }
       row.id="topic-choice-"+i;row.dataset.index=i;row.setAttribute("role","option");
-      row.setAttribute("aria-selected",String(choices[i]===input.value));
+      row.setAttribute("aria-selected",String(topic===clear?!input.value:topic.name===input.value));
       row.setAttribute("aria-posinset",String(i+1));row.setAttribute("aria-setsize",String(choices.length));
       rows.append(row);
     }
     list.append(rows);
   }
   function open(text=""){
-    const query=text.trim().toLowerCase(),selected=input.value;
+    const query=text.trim().toLowerCase(),all=[clear,...getRanking().rows];
     browsing=!query;
-    if(!browsing)choices=all.filter(name=>label(name).toLowerCase().includes(query));
-    else if(selected&&names.includes(selected))choices=["",selected,...names.filter(name=>name!==selected)];
-    else choices=all;
+    choices=browsing?all:all.filter(topic=>topic.name.toLowerCase().includes(query));
     list.replaceChildren();expand(true);list.scrollTop=0;
     if(choices.length)appendPage();
     else{
@@ -56,7 +68,7 @@ function installTopicMenu(names,onChange){
     }
   }
   function choose(index){
-    input.value=choices[index];expand(false);onChange();
+    input.value=choices[index]===clear?"":choices[index].name;expand(false);onChange();
   }
   list.onscroll=()=>{
     if(!list.hidden&&list.children.length<choices.length&&list.scrollTop+list.clientHeight>=list.scrollHeight-32)appendPage();
@@ -92,18 +104,20 @@ function installTopicMenu(names,onChange){
     if(!list.hidden&&!picker.contains(e.target))expand(false);
   });
   input.disabled=false;toggle.disabled=false;
-  return ()=>expand(false);
+  return {close:()=>expand(false),refresh:()=>{if(!list.hidden)open(browsing?"":input.value);}};
 }
 
 async function main(){
-  const edition=await json("edition.json"),base=new URL(edition.base,location.href);
+  const edition=await json("edition.json",{cache:"no-cache"}),base=new URL(edition.base,location.href);
   if(edition.report){el("report").href=edition.report;el("report").textContent="Seed 42 results ↗";}
-  const info=await json(new URL("catalog.json",base)), api=new Catalog(base,info),n=info.count;
+  const [info,snapshotLikes]=await Promise.all([json(new URL("catalog.json",base)),
+    edition.topic_likes?json(new URL(edition.topic_likes,location.href)).catch(()=>null):null]);
+  const api=new Catalog(base,info),n=info.count;
   const collections=new Map(info.topics.map(t=>[t[0],t]));
-  const byPopularity=info.topics.slice().sort((a,b)=>b[2]-a[2]);
   const duplicateNames=new Map();
   for(const [,name] of info.topics)duplicateNames.set(name,(duplicateNames.get(name)||0)+1);
   const titleFor=g=>{const t=collections.get(g);return t[1]+(duplicateNames.get(t[1])>1?" · group "+g:"");};
+  const nameOrder=new Intl.Collator("en");
   el("hub").href=edition.dataset;el("csv").href=new URL("../tables/papers.csv.gz",base);
   el("stamp").textContent=info.date+" snapshot";
   el("subtitle").textContent=fmt(n)+" papers across all subjects, including papers with zero likes.";
@@ -120,24 +134,44 @@ async function main(){
   let matches=null,topicSet=null,tagSet=null,year=null,min=-Infinity,max=Infinity;
   let querySeq=0,renderSeq=0,hoverSeq=0,changeLayout=0,hoverTimer,timer;
   let queryStatus="";
-  const active=i=>(!matches||matches[i])&&(!topicSet||topicSet.has(plot.groups[i]))&&
+  const included=i=>(!matches||matches[i])&&
     (!tagSet||tagSet[plot.tags[i]])&&(year===null||plot.years[i]===year)&&plot.likes[i]>=min&&plot.likes[i]<=max;
+  const active=i=>included(i)&&(!topicSet||topicSet.has(plot.groups[i]));
+  let ranking=null;
+  function topicRanking(){
+    if(ranking)return ranking;
+    // The topic selection narrows the map; the other filters determine comparable totals for every topic choice.
+    const saved=snapshotLikes&&!matches&&!tagSet&&year===null&&min===-Infinity&&max===Infinity;
+    const pending=!saved&&plot.loaded<n;
+    const byId=new Map(info.topics.map(([id,,count,color])=>[id,{id,name:titleFor(id),color,
+      count:saved?count:0,likes:pending?null:saved?snapshotLikes[id]:0}]));
+    if(!saved&&!pending){
+      for(let i=0;i<n;i++)if(included(i)){
+        const group=byId.get(plot.groups[i]);group.likes+=plot.likes[i];group.count++;
+      }
+    }
+    const rows=[...byId.values()].sort((a,b)=>b.likes-a.likes||nameOrder.compare(a.name,b.name)||a.id-b.id);
+    ranking={rows,byId,pending};
+    return ranking;
+  }
   const tabVisual=()=>{
     el("paperTab").setAttribute("aria-pressed",String(tab==="papers"));el("topicTab").setAttribute("aria-pressed",String(tab==="topics"));
   };
   const countText=()=>{
     el("count").textContent=queryStatus || fmt(displayed)+" visible"+(plot.loaded<n?" · "+fmt(plot.loaded)+" of "+fmt(n)+" loaded":"");
   };
-  function filter(){
+  function filter(topicOnly=false){
     const q=el("topic").value.trim().toLowerCase(),s=el("subject").value, y=el("year").value;
     const exact=info.topics.find(t=>titleFor(t[0]).toLowerCase()===q);
     topicSet=q?new Set(exact?[exact[0]]:info.topics.filter(t=>titleFor(t[0]).toLowerCase().includes(q)).map(t=>t[0])):null;
     tagSet=s?info.subject_sets.map(t=>t.includes(s)):null;year=y===""?null:Number(y);
     min=el("likes").value===""?-Infinity:Number(el("likes").value);
     max=el("maxLikes").value===""?Infinity:Number(el("maxLikes").value);
+    if(!topicOnly)ranking=null;
     displayed=0;
     for(let i=0;i<n;i++){const yes=plot.live[i]&&active(i);plot.visible[i]=yes?1:0;if(yes)displayed++;}
     plot.upload("visible",plot.visible);plot.draw();countText();limit=20;renderList();
+    if(!topicOnly)topicMenu.refresh();
   }
   function dismiss(){
     // Retire buttons and in-flight details together, before another result count can become visible.
@@ -147,7 +181,7 @@ async function main(){
   function reset(){
     clearTimeout(timer);querySeq++;queryStatus="";matches=null;dismiss();
     for(const id of ["query","topic","subject","year","likes","maxLikes"])el(id).value="";
-    closeTopics();filter();
+    topicMenu.close();filter();
   }
   async function showQuery(text,ticket){
     try{
@@ -174,16 +208,17 @@ async function main(){
     return b;
   }
   async function pickTopic(g){
-    dismiss();el("topic").value=titleFor(g);closeTopics();tab="topics";tabVisual();filter();
+    dismiss();el("topic").value=titleFor(g);topicMenu.close();tab="topics";tabVisual();filter(true);
   }
   async function renderList(){
     if(sel>=0 || queryStatus)return;
     const ticket=++renderSeq,side=el("side"),body=document.createDocumentFragment();
     try{
       if(tab==="topics"){
+        const topics=topicRanking();
         const g=topicSet?.size===1?[...topicSet][0]:null;
         if(g!==null){
-          body.append(node("h2",titleFor(g)),node("p",fmt(collections.get(g)[2])+" papers in the full catalog","paper-meta"));
+          body.append(node("h2",titleFor(g)),topicStats(topics.byId.get(g)));
           if(g>=0){
             const chunk=await api.get("clusters/"+info.topic_parts[g]+".json.gz",true),topic=chunk[g];
             body.append(node("p",topic.terms.join(" · "),"paper-meta"),node("h3","Papers supporting this name"));
@@ -191,11 +226,14 @@ async function main(){
           }
           body.append(button("Browse matching papers","textbutton",()=>{tab="papers";tabVisual();renderList();}));
         }else{
-          for(const [g,,number,color] of byPopularity.filter(t=>!topicSet||topicSet.has(t[0])).slice(0,limit)){
-            const b=button("","topic-row",()=>pickTopic(g)),sw=node("i",undefined,"topic-swatch");
-            sw.style.background=color;b.append(sw,titleFor(g)+" · "+fmt(number));body.append(b);
+          const eligible=topics.rows.filter(t=>(topics.pending||t.count>0)&&(!topicSet||topicSet.has(t.id)));
+          body.append(node("h3",topics.pending?"Loading topic totals…":"Topics by total likes","sectitle"));
+          for(const t of eligible.slice(0,limit)){
+            const b=button("","topic-row",()=>pickTopic(t.id)),sw=node("i",undefined,"topic-swatch");
+            sw.style.background=t.color;b.append(sw,node("span",t.name,"topic-name"),topicStats(t));body.append(b);
           }
-          if((topicSet?.size??byPopularity.length)>limit)body.append(button("More topics","more",()=>{limit+=40;renderList();}));
+          if(!eligible.length)body.append(node("p","No topics match these filters."));
+          if(eligible.length>limit)body.append(button("More topics","more",()=>{limit+=40;renderList();}));
         }
       }else if(rank){
         const rows=[];
@@ -243,7 +281,7 @@ async function main(){
   }
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   plot=new Plot(el("canvas"),el("overlay"),info,{hover,select:selectPaper});
-  const closeTopics=installTopicMenu(byPopularity.map(t=>titleFor(t[0])),()=>{dismiss();filter();});
+  const topicMenu=installTopicMenu(topicRanking,()=>{dismiss();filter(true);});
   tabVisual();
   el("plus").onclick=()=>plot.zoom(1.5);el("minus").onclick=()=>plot.zoom(1/1.5);
   el("fit").onclick=()=>{
@@ -255,6 +293,7 @@ async function main(){
   el("reset").onclick=reset;
   el("paperTab").onclick=()=>{dismiss();tab="papers";tabVisual();renderList();};
   el("topicTab").onclick=()=>{dismiss();tab="topics";tabVisual();renderList();};
+  el("paperTab").disabled=el("topicTab").disabled=false;
   el("query").oninput=()=>{
     const ticket=++querySeq,text=el("query").value;
     clearTimeout(timer);queryStatus="Searching the catalog…";dismiss();countText();
@@ -287,7 +326,9 @@ async function main(){
     for(let i=start;i<start+b.byteLength/24;i++)displayed+=plot.visible[i];
     countText();if(++finished%5===1)renderList();
   });
-  await ordering;el("projection").disabled=false;score();countText();renderList();
+  await ordering;
+  if(ranking?.pending){ranking=null;topicMenu.refresh();}
+  el("projection").disabled=false;score();countText();renderList();
   document.documentElement.dataset.ready="true";
   const shared=location.hash.match(/^#paper=(.*)$/);
   if(shared){const hits=await api.exact(decodeURIComponent(shared[1]));if(hits.length)selectPaper(hits[0],true);}
