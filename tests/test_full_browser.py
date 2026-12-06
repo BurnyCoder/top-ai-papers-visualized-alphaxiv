@@ -16,7 +16,10 @@ from test_full_release import fixture
 @pytest.fixture(scope="module")
 def fixture_url(tmp_path_factory):
     folder=tmp_path_factory.mktemp("full-browser")
-    release,_=fixture(folder)
+    # Separate light shards let the search regression hold one real HTTP request in flight.
+    with pytest.MonkeyPatch.context() as settings:
+        settings.setattr("atlas.full_export.LIGHT",1)
+        release,_=fixture(folder)
     install_site(release,folder.name,base="web/")
     install_site(release/"first",folder.name,base="../web/",report="display-map.md")
     handler=functools.partial(SimpleHTTPRequestHandler,directory=release)
@@ -29,6 +32,38 @@ def fixture_url(tmp_path_factory):
         server.shutdown()
         server.server_close()
         thread.join()
+
+
+def test_search_retires_old_rows_before_the_next_id_and_its_metadata_arrive(fixture_url):
+    with sync_playwright() as pw:
+        channel=os.getenv("ATLAS_BROWSER_CHANNEL","msedge" if os.name=="nt" else "chromium")
+        browser=pw.chromium.launch(channel=channel)
+        try:
+            page=browser.new_page()
+            page.goto(fixture_url)
+            rows=page.locator("#side .paper-row")
+            expect(rows).to_have_count(20)
+            lookup,metadata=[],[]
+            page.route("**/web/ids/*.json.gz",lambda route:lookup.append(route))
+            page.route("**/web/light/0/0.json.gz",lambda route:metadata.append(route))
+            search=page.get_by_role("searchbox")
+            with page.expect_request("**/web/ids/*.json.gz"):
+                search.fill("group-000")
+            expect(rows).to_have_count(0)
+            with page.expect_request("**/web/light/0/0.json.gz"):
+                lookup.pop().continue_()
+            expect(page.locator("#count")).to_have_text("1 visible")
+            expect(rows).to_have_count(0)
+            page.unroute("**/web/ids/*.json.gz")
+            search.fill("group-004")
+            expect(rows).to_have_attribute("data-row","4")
+            rows.click()
+            expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
+            with page.expect_request_finished(lambda req:"/web/light/0/0.json.gz" in req.url):
+                metadata.pop().continue_()
+            expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
+        finally:
+            browser.close()
 
 
 @pytest.mark.parametrize("mobile",[False,True])

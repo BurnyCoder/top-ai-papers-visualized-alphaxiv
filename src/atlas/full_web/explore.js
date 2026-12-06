@@ -37,14 +37,15 @@ async function main(){
   for(const y of info.years.slice().reverse())option(el("year"),y<0?"Unknown":String(y),String(y));
   let plot,rank,layout="umap",baseXY=null,sel=-1,tab="papers",limit=20,displayed=0;
   let matches=null,topicSet=null,tagSet=null,year=null,min=-Infinity,max=Infinity;
-  let querySeq=0,renderSeq=0,hoverSeq=0,changeLayout=0,hoverTimer;
+  let querySeq=0,renderSeq=0,hoverSeq=0,changeLayout=0,hoverTimer,timer;
+  let queryStatus="";
   const active=i=>(!matches||matches[i])&&(!topicSet||topicSet.has(plot.groups[i]))&&
     (!tagSet||tagSet[plot.tags[i]])&&(year===null||plot.years[i]===year)&&plot.likes[i]>=min&&plot.likes[i]<=max;
   const tabVisual=()=>{
     el("paperTab").setAttribute("aria-pressed",String(tab==="papers"));el("topicTab").setAttribute("aria-pressed",String(tab==="topics"));
   };
   const countText=()=>{
-    el("count").textContent=fmt(displayed)+" visible"+(plot.loaded<n?" · "+fmt(plot.loaded)+" of "+fmt(n)+" loaded":"");
+    el("count").textContent=queryStatus || fmt(displayed)+" visible"+(plot.loaded<n?" · "+fmt(plot.loaded)+" of "+fmt(n)+" loaded":"");
   };
   function topicSuggestions(){
     const q=el("topic").value.trim().toLowerCase();
@@ -64,19 +65,23 @@ async function main(){
     for(let i=0;i<n;i++){const yes=plot.live[i]&&active(i);plot.visible[i]=yes?1:0;if(yes)displayed++;}
     plot.upload("visible",plot.visible);plot.draw();countText();limit=20;renderList();
   }
-  function dismiss(){sel=-1;plot.selected=-1;plot.highlight();}
+  function dismiss(){
+    // Retire buttons and in-flight details together, before another result count can become visible.
+    renderSeq++;sel=-1;plot.selected=-1;plot.highlight();
+    el("side").replaceChildren(node("p",queryStatus || "Loading results…"));
+  }
   function reset(){
-    querySeq++;matches=null;dismiss();
+    clearTimeout(timer);querySeq++;queryStatus="";matches=null;dismiss();
     for(const id of ["query","topic","subject","year","likes","maxLikes"])el(id).value="";
     topicSuggestions();filter();
   }
-  async function showQuery(){
-    const ticket=++querySeq,text=el("query").value;
-    el("count").textContent="Searching the catalog…";
+  async function showQuery(text,ticket){
     try{
       const result=await api.query(text);if(ticket!==querySeq)return;
-      matches=result;dismiss();tab="papers";tabVisual();filter();
-    }catch(error){if(ticket===querySeq)el("count").textContent=error.message;}
+      queryStatus="";matches=result;dismiss();tab="papers";tabVisual();filter();
+    }catch(error){
+      if(ticket===querySeq){queryStatus=error.message;dismiss();countText();}
+    }
   }
   async function paperButton(i){
     const [,pid,title,authors]=await api.paper(i);
@@ -88,7 +93,7 @@ async function main(){
     dismiss();el("topic").value=titleFor(g);topicSuggestions();tab="topics";tabVisual();filter();
   }
   async function renderList(){
-    if(sel>=0)return;
+    if(sel>=0 || queryStatus)return;
     const ticket=++renderSeq,side=el("side"),body=document.createDocumentFragment();
     try{
       if(tab==="topics"){
@@ -119,6 +124,7 @@ async function main(){
     }catch(error){if(ticket===renderSeq)side.replaceChildren(node("p",error.message));}
   }
   async function selectPaper(i,focus=false){
+    if(queryStatus)return;
     const ticket=++renderSeq;sel=i;plot.selected=i;tab="papers";tabVisual();
     if(focus&&plot.live[i]&&plot.visible[i]){
       plot.cx=plot.xy[i*2];plot.cy=plot.xy[i*2+1];plot.draw();
@@ -164,10 +170,10 @@ async function main(){
   el("reset").onclick=reset;
   el("paperTab").onclick=()=>{dismiss();tab="papers";tabVisual();renderList();};
   el("topicTab").onclick=()=>{dismiss();tab="topics";tabVisual();renderList();};
-  let timer;
   el("query").oninput=()=>{
-    querySeq++;clearTimeout(timer);el("count").textContent="Searching the catalog…";
-    timer=setTimeout(showQuery,180);
+    const ticket=++querySeq,text=el("query").value;
+    clearTimeout(timer);queryStatus="Searching the catalog…";dismiss();countText();
+    timer=setTimeout(()=>showQuery(text,ticket),180);
   };
   for(const id of ["topic","subject","year","likes","maxLikes"])el(id).oninput=()=>{dismiss();if(id==="topic")topicSuggestions();filter();};
   function score(){el("layoutScore").textContent="Seed 42 · "+(100*info.recall[layout]).toFixed(2)+"% of the original ten neighbors retained.";}
