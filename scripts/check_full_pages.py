@@ -97,4 +97,8 @@ def check(folder,url,*,revision=None,display_only=False):
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__);cli.add_argument("snapshot");cli.add_argument("--url",default=PAGES+"all/")
-    args=cli.parse_args();print(check(RESULTS/args.snapshot,args.url))
+    cli.add_argument("--display-only",action="store_true",help="Verify the pinned single-seed edition")
+    args=cli.parse_args()
+    folder=RESULTS/args.snapshot
+    revision=read_json(folder/"public-display-map-verification.json")["revision"] if args.display_only else None
+    print(check(folder,args.url,revision=revision,display_only=args.display_only))

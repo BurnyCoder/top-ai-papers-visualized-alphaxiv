@@ -1,10 +1,12 @@
 # Full-catalog status
 
-Recorded 2026-12-05T18:31:21+00:00.
+Recorded 2026-12-06T00:51:32+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **Export every paper to the full atlas** at 2026-12-05T18:30:47+00:00. It has processed 98,304 of 3,502,876 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The current worker reports **Display map published with sensitivity seeds deferred** at 2026-12-06T00:44:11+00:00. It has processed 1 of 1 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+
+The public atlas is ready. All 22,622 files matched the published revision. The desktop and mobile browsers loaded all 3,502,876 points and verified exact-ID selection and ordered original-space neighbors at 2026-12-06T00:43:55+00:00. [Open the atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Browser receipt](../../results/2026-11-30-all/public-display-browser-verification.json) · [Download the data](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all)
 
 The seed-42 10D map and density assignments are complete. HDBSCAN assigned 1,399,084 papers to **16,711 clusters** and left 2,103,792 unassigned (60.06%). Among 272,974,361 tagged within-cluster pairs, 78.01% shared a subject. After permuting the tags, 4.83% shared a subject. [Seed scores and denominators](../../results/2026-11-30-all/display-seed.json)
 
@@ -29,6 +31,8 @@ The parallel search worker reported **Search files ready** at 2026-12-04T15:41:4
 The browser search files for all 3,502,876 papers are public. All 1,631 files (345,583,418 bytes) matched the frozen index. [Download search files](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/d006d6863025f403c934718f0ccce897511bd9a2/snapshots/2026-11-30-all/web) · [Verification](../../results/2026-11-30-all/public-search-verification.json)
 
 ### Map export and publication time
+
+The full-catalog tables and map passed the ordered-ID checks by 2026-12-05T20:43:33+00:00. From that checkpoint to the verified Hub release took 131.7 minutes of wall time, including rendering, transfer, interruption and verification. The earlier projections below were recorded while the work was underway. [ID audit](../../results/2026-11-30-all/display-map-audit.json) · [Published files](../../results/2026-11-30-all/public-display-map-verification.json)
 
 At 2026-12-05T18:30:47+00:00, the full export had written 98,304 of 3,502,876 rows (2.8%). The rate between completed checkpoints in this invocation projected 2.4 more hours for row writing. Independent ID checks, upload and public browser checks follow. [Full-size timing observations](../../results/2026-11-30-all/export-timing.json)
 

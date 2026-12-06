@@ -329,6 +329,16 @@ def export_progress(folder, files):
     small,held=result["calibration"],result["held_out"]
     p,transfer=result["projection"],result["search_publication"]
     lines = ["","### Map export and publication time",""]
+    hub_file=folder/"public-display-map-verification.json"
+    if hub_file.is_file():
+        published=read_json(hub_file)
+        built=read_json(folder/"display-map-audit.json")["first_built_at"]
+        elapsed=(datetime.fromisoformat(published["verified_at"])-datetime.fromisoformat(built)).total_seconds()
+        lines += [f"The full-catalog tables and map passed the ordered-ID checks by {built}. "
+                  f"From that checkpoint to the verified Hub release took {elapsed/60:.1f} minutes of wall time, "
+                  f"including rendering, transfer, interruption and verification. The earlier projections below "
+                  f"were recorded while the work was underway. [ID audit]({files}/display-map-audit.json) · "
+                  f"[Published files]({files}/{hub_file.name})",""]
     if result.get("full_export_checkpoints"):
         observed = result["full_export_checkpoints"][-1]
         left = observed["estimated_stage_seconds_left"]
@@ -427,6 +437,20 @@ def make_report(folder):
             and not (stage == "UMAP in 10 dimensions" and (folder/"layout-timing.json").is_file())):
         lines[-1] += f" It has processed {progress['done']:,} of {progress['total']:,} units in that stage."
     lines[-1] += f" [Live progress]({PAGES}all/progress.html)"
+    browser_file=folder/"public-display-browser-verification.json"
+    if browser_file.is_file():
+        browser=read_json(browser_file)
+        published=read_json(folder/"public-display-map-verification.json")
+        if (browser["version"]!=published["revision"] or published["papers"]!=n
+                or sorted(checked["viewport"] for checked in browser["browser"])!=["desktop","mobile"]
+                or any(checked["all_points"]!=n for checked in browser["browser"])):
+            raise ValueError("The live browser and published data receipts differ")
+        viewports=" and ".join(check["viewport"] for check in browser["browser"])
+        lines += ["",f"The public atlas is ready. All {published['verified_files']:,} files matched the "
+                  f"published revision. The {viewports} browsers loaded all {n:,} points and verified exact-ID "
+                  f"selection and ordered original-space neighbors at {browser['verified_at']}. "
+                  f"[Open the atlas]({browser['url']}) · [Browser receipt]({files}/{browser_file.name}) · "
+                  f"[Download the data]({HUB}/tree/{published['revision']}/snapshots/{folder.name})"]
     lines.extend(naming_progress(folder,files))
     lines.extend(export_progress(folder,files))
     lines.extend(display_progress(folder, files))
