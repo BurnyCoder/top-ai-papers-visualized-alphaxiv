@@ -15,6 +15,29 @@ from atlas.seed_schedule import SEEDS, schedule_sensitivity, sensitivity_deferre
 from test_full_release import fixture, report_inputs
 
 
+def test_full_catalog_viewer_and_pinned_paper_on_the_dataset_card(tmp_path,monkeypatch):
+    import httpx
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]/"scripts"))
+    import run_full_study as driver
+    folder=tmp_path/"results"/"fixture"
+    save_json(folder/"manifest.json",dict(count=48))
+    save_json(folder/"display-seed.json",dict(metrics=dict(seed=42,clusters=2,unassigned_fraction=.25,
+              umap_recall=.2,pca_recall=.1,shuffled_recall=.05)))
+    output=tmp_path/"README.md"
+    old="---\nconfigs:\n- config_name: default\n---\n\n# Paper Atlas\n\nEarlier edition and its results.\n"
+    def public(url,**kwargs):
+        body=output.read_text(encoding="utf-8") if output.is_file() else old
+        return httpx.Response(200,text=body,request=httpx.Request("GET",url))
+    monkeypatch.setattr(driver.httpx,"get",public)
+    for _ in range(2):
+        driver.root_card(folder,tmp_path,display_revision="frozen")
+    card=output.read_text(encoding="utf-8")
+    assert card.count("path: snapshots/fixture/tables/papers.parquet")==1
+    assert card.count("Earlier edition and its results.")==1 and "config_name: default" in card
+    assert "/resolve/frozen/snapshots/fixture/seed-42-report/paper.pdf" in card
+    assert card.count("<!-- full-feed:open -->")==1 and "20.00%" in card
+
+
 def test_repeated_defer_and_explicit_resume(tmp_path):
     folder=tmp_path/"results"/"fixture"
     save_json(folder/"manifest.json", {"population": "all paper groups"})
@@ -157,6 +180,9 @@ def test_restart_publishes_only_first_map_and_resume_reopens_evaluation(tmp_path
     monkeypatch.setattr(driver,"Progress",lambda snapshot:lambda stage,*a,**kw:stages.append(stage))
     monkeypatch.setattr(driver,"command",lambda command:commands.append(command))
     monkeypatch.setattr(driver,"get_revision",lambda ref:"frozen-sha")
+    import httpx
+    monkeypatch.setattr(driver.httpx,"get",lambda url,**kwargs:httpx.Response(200,
+        text="---\nconfigs:\n- config_name: default\n---\n# Atlas\n",request=httpx.Request("GET",url)))
     monkeypatch.setattr(driver,"publish_git",lambda f,phase,report:commits.append(phase) or "git-sha")
 
     def tree(client,revision,prefix,*,recursive=False):
@@ -180,8 +206,9 @@ def test_restart_publishes_only_first_map_and_resume_reopens_evaluation(tmp_path
     assert stages[-1]==driver.DEFERRED_STAGE and study_finished(work)
     assert f"Explore all {ev['n']:,} papers" in (tmp_path/"README.md").read_text()
     assert not (work/"published-evaluation.json").exists() and not (work/"published-release.json").exists()
-    assert commits==["display-map","display-verification"] and len(commands)==4
-    assert commands[-1][4] == f"studies/all/presentations/{snapshot}"
+    assert commits==["display-map","display-verification"] and len(commands)==5
+    assert commands[-2][4] == f"studies/all/presentations/{snapshot}" and commands[-1][4]=="README.md"
+    published_commands, published_commits = list(commands), list(commits)
     source=stage(folder,"main")
     restored=tmp_path/"fresh"/snapshot
     restore_source(source,restored,with_vectors=False,display_only=True)
@@ -189,7 +216,7 @@ def test_restart_publishes_only_first_map_and_resume_reopens_evaluation(tmp_path
     report=Path("seed-42-report/paper.pdf")
     assert file_hash(restored_release/report)==file_hash(work/"artifacts"/"release"/report)
     driver.main()
-    assert len(commands)==3 and len(commits)==2
+    assert commands==published_commands and commits==published_commits
     schedule_sensitivity(folder,defer=False)
     assert not study_finished(work)
     def observe_resume(command):
