@@ -13,6 +13,7 @@ from .display_checkpoint import score_plane
 from .full_geometry import store_array
 from .full_recall import reference_digest
 from .full_search import gzout
+from .full_site import install_site
 from .io import LOG, RESULTS, file_hash, now, read_json, save_json
 from .umap3d_optimizer import fit_3d
 
@@ -84,14 +85,20 @@ def verified_inputs(folder, root):
     return vectors, indices, distances, identity, rows, catalog["point_chunk"]
 
 
-def export_tiles(directory, xyz, identity, score, chunk):
+def export_tiles(directory, xyz, identity, score, chunk, *, expected=None):
     """Independently read back each little-endian float32 tile before publishing its manifest."""
     if xyz.dtype != np.dtype("<f4") or xyz.shape != (identity["count"], 3) or not np.isfinite(xyz).all():
         raise ValueError("Expected one finite float32 XYZ triple per paper")
+    hits = score["matched_neighbors"]
+    if chunk <= 0 or not 0 <= hits <= len(xyz)*10 or score["mean_recall"] != hits/(len(xyz)*10):
+        raise ValueError("Invalid 3D tile size or recall counts")
     directory.mkdir(parents=True, exist_ok=True)
     hashes = []
     for start in range(0, len(xyz), chunk):
         raw = xyz[start:start+chunk].tobytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        if expected and digest != expected["tile_sha256"][start//chunk]:
+            raise ValueError(f"Rebuilt XYZ differs from the scored tile at row {start}")
         tile = directory / f"{start//chunk}.bin.gz"
         temporary = tile.with_suffix(".partial")
         with gzout(temporary) as stream:
@@ -100,13 +107,32 @@ def export_tiles(directory, xyz, identity, score, chunk):
             if stream.read() != raw:
                 raise ValueError(f"Exported XYZ differs at row {start}")
         os.replace(temporary, tile)
-        hashes.append(hashlib.sha256(raw).hexdigest())
+        hashes.append(digest)
     bounds = np.column_stack((xyz.min(axis=0), xyz.max(axis=0))).ravel().tolist()
     manifest = dict(**identity, version=1, dtype="<f4", point_chunk=chunk, bounds=bounds,
                     tile_sha256=hashes, matched_neighbors=score["matched_neighbors"],
                     possible_matches=len(xyz)*10, mean_recall=score["mean_recall"])
+    if expected and any(expected.get(key) != value for key,value in manifest.items()):
+        raise ValueError("The rebuilt 3D manifest differs from the scored release")
     save_json(directory / "manifest.json", manifest)
     return manifest
+
+
+def rebuild_tiles(folder, root, catalog):
+    """Rebuild the optional extension from published coordinates and counts in an offline atlas build."""
+    receipt = folder / "umap-3d.json"
+    if not receipt.is_file():
+        return
+    result = read_json(receipt)
+    if any(result[key] != catalog[key] for key in ("snapshot", "count", "ordered_group_sha256", "point_chunk")):
+        raise ValueError("The saved 3D result belongs to a different paper catalog")
+    path = root / "seed-42" / "xyz.npy"
+    if file_hash(path) != result["xyz_sha256"]:
+        raise ValueError("The saved 3D coordinates differ from the scored array")
+    fields = ("snapshot","count","ordered_group_sha256","vectors_sha256","indices_sha256","distances_sha256",
+              "seed","n_components","n_neighbors","min_dist","metric","compatibility_layout","umap_version")
+    export_tiles(root/"release"/"web"/"umap3d", np.load(path,mmap_mode="r"),
+                 {k:result[k] for k in fields}, result, catalog["point_chunk"], expected=result)
 
 
 def run(folder, root):
@@ -136,6 +162,9 @@ def run(folder, root):
         manifest = export_tiles(root / "release" / "web" / "umap3d", xyz, identity, score, chunk)
         result = dict(**manifest, xyz_sha256=fit["sha256"], audit=score["audit"], finished_at=now())
         save_json(folder / "umap-3d.json", result)
+        release = root/"release"
+        report = "seed-42-report/paper.pdf" if (release/"seed-42-report"/"paper.pdf").is_file() else None
+        install_site(release,folder.name,base="web/",report=report,paper_table=release/"tables"/"papers.parquet")
         LOG.info("Verified %d coordinate tiles; XYZ retained %d of %d neighbors",
                  len(manifest["tile_sha256"]), score["matched_neighbors"], manifest["possible_matches"])
         return result

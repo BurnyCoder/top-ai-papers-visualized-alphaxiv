@@ -53,7 +53,9 @@ def build_full(folder,progress,*,project=ROOT):
     full_figures(folder,report/"figures",config,read_json(folder/"evaluation.json"))
     statements=render_report(folder,report,config)
     install_site(release,folder.name,base="web/",paper_table=release/"tables/papers.parquet")
-    install_site(site,folder.name,paper_table=release/"tables/papers.parquet")
+    xyz_receipt=folder/"public-umap-3d-verification.json"
+    xyz_url=read_json(xyz_receipt)["manifest"] if xyz_receipt.is_file() else None
+    install_site(site,folder.name,paper_table=release/"tables/papers.parquet",umap3d=xyz_url)
     from .publish import install_web_assets
     for sub in ("","over-10","over-20","over-50"):
         older=project/"docs"/sub

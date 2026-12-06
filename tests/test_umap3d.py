@@ -73,7 +73,8 @@ def test_offline_command_reconciles_real_graph_score_and_paper_order(tmp_path):
     n,d=points.shape
     papers=[f"paper-{i:03d}" for i in range(n)]
     order=hashlib.sha256(("\n".join(papers)+"\n").encode()).hexdigest()
-    pq.write_table(pa.table({"id":papers}),root/"release"/"tables"/"papers.parquet")
+    table=pa.table({"id":papers,"cluster":[0]*n,"likes":list(range(n))})
+    pq.write_table(table,root/"release"/"tables"/"papers.parquet")
     save_json(root/"release"/"web"/"catalog.json",dict(snapshot=snapshot,count=n,ordered_group_sha256=order,point_chunk=17))
     digest=file_hash(root/"embeddings.npy")
     save_json(folder/"manifest.json",dict(population="all paper groups",coverage="verified",count=n,content_sha256="fixture"))
@@ -97,6 +98,12 @@ def test_offline_command_reconciles_real_graph_score_and_paper_order(tmp_path):
     result=read_json(folder/"umap-3d.json")
     assert result["matched_neighbors"]==hits and result["possible_matches"]==n*10
     assert result["audit"]["mismatched_rows"]==0 and result["ordered_group_sha256"]==order
+    assert read_json(root/"release"/"edition.json")["umap3d"]=="web/umap3d/manifest.json"
+    from atlas.umap3d import rebuild_tiles
+    web=root/"release"/"web"
+    (web/"umap3d"/"0.bin.gz").unlink()
+    rebuild_tiles(folder,root,read_json(web/"catalog.json"))
+    assert (web/"umap3d"/"0.bin.gz").is_file()
     pq.write_table(pa.table({"id":papers[::-1]}),root/"release"/"tables"/"papers.parquet")
     invalid=subprocess.run(command,cwd=tmp_path,env=env,capture_output=True,text=True)
     assert invalid.returncode and "paper order differs" in invalid.stderr
