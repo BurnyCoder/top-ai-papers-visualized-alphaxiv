@@ -95,6 +95,9 @@ def main():
     update.add_argument("--max-api-usd",type=Decimal,help="Hard cumulative reservation ceiling for this snapshot")
     rebuild = commands.add_parser("build", help="Rebuild static outputs from the frozen files without API calls")
     rebuild.add_argument("--snapshot", required=True)
+    xyz = commands.add_parser("umap-3d", help="Fit, resume and export the exploratory full-catalog 3D display offline")
+    xyz.add_argument("--snapshot", required=True)
+    xyz.add_argument("--artifacts", help="Numerical archive containing embeddings.npy and the frozen graph")
     sensitivity = commands.add_parser("sensitivity", help="Defer or re-enable only the nine repeat seeds for a full snapshot")
     sensitivity.add_argument("setting", choices=("defer", "resume"))
     sensitivity.add_argument("--snapshot", required=True)
@@ -119,6 +122,12 @@ def main():
         return
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,80}", args.snapshot):
         parser.error("Use a snapshot name made from letters, numbers, underscores and hyphens")
+    if args.action == "umap-3d":
+        from .umap3d import locations, run
+        load_dotenv(ROOT / ".env", override=False)
+        start_log(args.snapshot + "-umap-3d")
+        run(*locations(args.snapshot, args.artifacts))
+        return
     folder = RESULTS / args.snapshot
     full=full_edition(folder)
     if args.action == "sensitivity":
