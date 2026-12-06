@@ -39,8 +39,9 @@ def get_revision(revision):
     return response.json()["sha"]
 
 
-def root_card(folder,target):
-    card=httpx.get(HUB+"/resolve/main/README.md",follow_redirects=True,timeout=60)
+def root_card(folder,target,*,display_revision=None,card_revision="main"):
+    """Keep earlier configurations and describe the public paper for the edition being released."""
+    card=httpx.get(f"{HUB}/resolve/{card_revision}/README.md",follow_redirects=True,timeout=60)
     card.raise_for_status()
     header,front,body=card.text.replace("\r\n","\n").split("---",2)
     name=folder.name
@@ -49,13 +50,26 @@ def root_card(folder,target):
         if "configs:\n" not in front:raise ValueError("Unexpected Hub dataset-card configuration")
         front=front.replace("configs:\n",f"configs:\n- config_name: 'all-{name}'\n  data_files:\n{entry}\n",1)
     mark="<!-- full-feed:open -->";end="<!-- full-feed:close -->"
-    section=(f"{mark}\n\n[Explore the full alphaXiv feed]({PAGES}all/) · [Dated corpus and vectors]"
-             f"(snapshots/{name}) · [Research paper](snapshots/{name}/reports/paper.pdf)\n\n{end}")
+    if display_revision:
+        from atlas.full_report import display_scores
+        metric=read_json(folder/"display-seed.json")["metrics"]
+        rows=read_json(folder/"manifest.json")["count"]
+        base=f"{HUB}/resolve/{display_revision}/snapshots/{name}"
+        section=(f"{mark}\n\n## Full-catalog atlas\n\nThe frozen {name} edition contains {rows:,} "
+                 f"papers across all public like counts. {display_scores(metric)} HDBSCAN found "
+                 f"{metric['clusters']:,} groups and left {metric['unassigned_fraction']:.2%} of papers "
+                 f"unassigned. The cross-seed interval and cluster stability are deferred.\n\n"
+                 f"[Open the map]({PAGES}all/) · [Dated paper]({base}/seed-42-report/paper.pdf) · "
+                 f"[All embeddings]({base}/embeddings/index.json) · [Download Parquet]({base}/tables/papers.parquet) · "
+                 f"[Poster](studies/all/presentations/{name}/poster.pdf) · [Results and controls]({base}/seed-42-report/summary.md)\n\n{end}")
+    else:
+        section=(f"{mark}\n\n[Explore the full alphaXiv feed]({PAGES}all/) · [Dated corpus and vectors]"
+                 f"(snapshots/{name}) · [Research paper](snapshots/{name}/reports/paper.pdf)\n\n{end}")
     if mark in body and end in body:
         body=body.split(mark,1)[0]+section+body.split(end,1)[1]
     else:
         title,content=body.lstrip().split("\n",1)
-        body="\n\n"+title+"\n\n"+section+"\n"+content
+        body="\n\n"+title+"\n\n"+section+"\n\n## Earlier editions\n"+content
     (target/"README.md").write_text(header+"---"+front+"---"+body,encoding="utf-8",newline="\n")
 
 
@@ -268,6 +282,11 @@ def publish_display_map(folder,*,public_data=None):
         if presentation.is_dir():
             command(["hf","upload",REPO,str(presentation),f"studies/all/presentations/{folder.name}",
                      "--type","dataset","--commit-message","Publish the measured display-seed paper and figures"])
+            card=work/"display-card"
+            card.mkdir(exist_ok=True)
+            root_card(folder,card,display_revision=revision,card_revision=get_revision("main"))
+            command(["hf","upload",REPO,str(card/"README.md"),"README.md","--type","dataset",
+                     "--commit-message","Link the verified full-catalog edition from the dataset card"])
         commit=publish_git(folder,"display-verification",checkpoint(folder,"display-verification",revision))
         save_json(receipt,dict(hub=revision,github=commit,completed_at=now()))
     progress(DEFERRED_STAGE,1,1,seed=42)
