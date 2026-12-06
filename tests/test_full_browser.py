@@ -66,6 +66,28 @@ def test_search_retires_old_rows_before_the_next_id_and_its_metadata_arrive(fixt
             browser.close()
 
 
+def test_topic_examples_show_their_like_counts_before_the_map_loads(fixture_url):
+    with sync_playwright() as pw:
+        channel=os.getenv("ATLAS_BROWSER_CHANNEL","msedge" if os.name=="nt" else "chromium")
+        browser=pw.chromium.launch(channel=channel)
+        try:
+            page=browser.new_page()
+            pending=[]
+            page.route("**/web/points/*.bin.gz",lambda route:pending.append(route))
+            with page.expect_request("**/web/points/*.bin.gz"):
+                page.goto(fixture_url,wait_until="domcontentloaded")
+            page.get_by_role("button",name="Topics",exact=True).click()
+            page.locator(".topic-row",has_text="Quantum inference").click()
+            likes=page.locator("#side .paper-row .paper-likes")
+            expect(likes).to_have_text(["0 likes","1 like"])
+            for tile in pending:
+                tile.continue_()
+            expect(page.locator("#count")).to_have_text("20 visible")
+            expect(likes).to_have_text(["0 likes","1 like"])
+        finally:
+            browser.close()
+
+
 @pytest.mark.parametrize("mobile",[False,True])
 def test_browse_full_population_and_change_projection(fixture_url,mobile):
     with sync_playwright() as pw:
@@ -78,6 +100,9 @@ def test_browse_full_population_and_change_projection(fixture_url,mobile):
         count=page.locator("#count")
         expect(count).to_have_text("48 visible",timeout=20000)
         expect(page.locator("#projection")).to_be_enabled()
+        most_liked=page.locator('#side .paper-row[data-row="4"]')
+        expect(most_liked.locator(".paper-likes")).to_be_visible()
+        expect(most_liked.locator("small")).to_have_text("1,600 likes · René Åström · 2611.00004")
         expect(page.locator("#report")).to_have_attribute("href","paper.pdf")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         assert page.locator("#canvas").bounding_box()["height"]>=300
@@ -90,6 +115,7 @@ def test_browse_full_population_and_change_projection(fixture_url,mobile):
         expect(count).to_have_text("24 visible")
         page.locator("#maxLikes").fill("0")
         expect(count).to_have_text("5 visible")
+        expect(page.locator("#side .paper-likes")).to_have_text(["0 likes"]*5)
         page.locator("#year").select_option("2020")
         expect(count).to_have_text("2 visible")
         page.locator("#subject").select_option("physics.optics")
@@ -97,11 +123,13 @@ def test_browse_full_population_and_change_projection(fixture_url,mobile):
         page.get_by_role("button",name="Reset filters").click()
         search.fill("2611.00002v1")
         expect(count).to_have_text("1 visible")
+        expect(page.locator("#side .paper-likes")).to_have_text("11 likes")
         page.locator("#side .paper-row").click()
         expect(page.locator("#side h2")).to_have_text("Optical fields record 2")
         expect(page.locator("#side .abstract")).to_contain_text("Title-only")
         expect(page.locator("#side .external")).to_have_attribute("href","https://www.alphaxiv.org/abs/2611.00002")
         expect(page.locator("#side .paper-row")).to_have_count(10)
+        expect(page.locator('#side .paper-row[data-row="6"] .paper-likes')).to_have_text("1 like")
         page.locator("#side .paper-row").first.click()
         expect(page.locator("#side h2")).to_have_text("Optical fields record 3")
         page.get_by_role("button",name="Reset filters").click()

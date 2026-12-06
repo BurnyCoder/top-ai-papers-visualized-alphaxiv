@@ -15,6 +15,7 @@
 .size-example i.hollow { background:transparent; border:1px solid #446f62; }
 .sidebody .paper-row { display:block; border:0; border-bottom:1px solid var(--rule); background:transparent; color:var(--ink); text-align:left; padding:11px 0; width:100%; }
 .paper-row strong, .paper-row small { display:block; }.paper-row small,.paper-meta { color:var(--muted); font-size:12px; }
+.paper-likes { color:var(--teal); font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .paper-row:hover strong,.topic-row:hover { color:var(--teal); }
 .sidebody h2 { font:normal 25px/1.12 Georgia,serif; margin:12px 0; }
 .sidebody h3 { margin:18px 0 6px; font-size:14px; }
