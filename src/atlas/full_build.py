@@ -3,6 +3,7 @@ from shutil import copyfile
 
 from .full_export import write_public_data
 from .full_figures import full_figures
+from .full_poster import release_figures
 from .full_report import render_report
 from .full_site import install_site
 from .io import HUB, PAGES, ROOT, now, read_json, save_json
@@ -26,7 +27,7 @@ def update_readme(project,text):
                     encoding="utf-8",newline="\n")
 
 
-def build_display_map(folder,progress,*,public_data=None):
+def build_display_map(folder,progress,*,public_data=None,project=ROOT):
     """Export the registered display seed and its measured controls before cross-seed evaluation."""
     if public_data is None:
         public_data=write_public_data(folder,progress,display_only=True)
@@ -42,13 +43,14 @@ def build_display_map(folder,progress,*,public_data=None):
     render_report(folder,report,config,display_at=stamp,input_revision=version)
     install_site(release,folder.name,base="web/",report="seed-42-report/paper.pdf")
     save_id_audit(audit,folder,config,first_built_at=stamp,input_revision=version)
+    release_figures(folder,report,project)
     progress("Display map built",config["count"],config["count"],seed=42)
     return release
 
 
 def build_full(folder,progress,*,project=ROOT):
     if sensitivity_deferred(folder) and not (folder/"evaluation.json").is_file():
-        return build_display_map(folder,progress)
+        return build_display_map(folder,progress,project=project)
     release,config=write_public_data(folder,progress)
     report,site=project/"reports"/"all",project/"docs"/"all"
     report.mkdir(parents=True,exist_ok=True)

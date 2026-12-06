@@ -138,7 +138,11 @@ def publish_git(folder,phase,report):
     paths=[report,*[folder/n for n in (*METADATA,*EVIDENCE_FILES,"public-embedding-verification.json","public-hub-verification.json","public-browser-verification.json")
            if n!="papers.jsonl.gz" and (folder/n).exists() and (folder/n).stat().st_size<40_000_000]]
     if phase=="embeddings":paths.append(DOWNLOADS)
-    if phase=="display-map":paths.append(ROOT/"docs"/"all")
+    if phase=="display-map":
+        paths.append(ROOT/"docs"/"all")
+        presentation=report.parent/"seed-42"
+        if presentation.is_dir():
+            paths.append(presentation)
     if phase=="release":
         paths.extend([ROOT/"docs"/"all",ROOT/"reports"/"all"])
         paths.extend(ROOT/"docs"/d/"atlas.js" for d in ("","over-10","over-20","over-50"))
@@ -235,7 +239,7 @@ def publish_display_map(folder,*,public_data=None):
     if not receipt.is_file():
         release=artifacts(folder)/"release"
         if not (folder/"display-map-audit.json").is_file() or not (release/"seed-42-report"/"paper.pdf").is_file():
-            build_display_map(folder,progress,public_data=public_data)
+            build_display_map(folder,progress,public_data=public_data,project=ROOT)
         hub=folder/"public-display-map-verification.json"
         if not hub.is_file():
             progress("Publish and verify display map files",0,1)
@@ -260,6 +264,10 @@ def publish_display_map(folder,*,public_data=None):
         for evidence in (hub,browser):
             command(["hf","upload",REPO,str(evidence),f"studies/all/verifications/{folder.name}-{evidence.name}",
                      "--type","dataset","--commit-message","Record full-catalog display map verification"])
+        presentation=ROOT/"reports"/"experiments"/folder.name/"seed-42"
+        if presentation.is_dir():
+            command(["hf","upload",REPO,str(presentation),f"studies/all/presentations/{folder.name}",
+                     "--type","dataset","--commit-message","Publish the measured display-seed paper and figures"])
         commit=publish_git(folder,"display-verification",checkpoint(folder,"display-verification",revision))
         save_json(receipt,dict(hub=revision,github=commit,completed_at=now()))
     progress(DEFERRED_STAGE,1,1,seed=42)

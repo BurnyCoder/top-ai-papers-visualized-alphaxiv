@@ -48,6 +48,15 @@ def test_single_seed_build_validates_all_rows_and_preserves_pending_research(tmp
     assert read_json(release/"edition.json")["base"] == "web/"
     assert read_json(release/"edition.json")["report"]=="seed-42-report/paper.pdf"
     paper=PdfReader(release/"seed-42-report"/"paper.pdf")
+    from PIL import Image
+    supplement=tmp_path/"reports"/"experiments"/folder.name/"seed-42"
+    poster=PdfReader(supplement/"poster.pdf").pages[0]
+    assert float(poster.mediabox.width)==pytest.approx(140*72/2.54,abs=.01)
+    assert float(poster.mediabox.height)==pytest.approx(90*72/2.54,abs=.01)
+    assert "20.00%" in poster.extract_text() and "seed 42" in poster.extract_text().lower()
+    with Image.open(supplement/"social.png") as card:
+        assert card.size==(1600,900)
+    assert (supplement/"paper.pdf").read_bytes()==(release/"seed-42-report"/"paper.pdf").read_bytes()
     pages=" ".join(" ".join(page.extract_text().split()) for page in paper.pages)
     assert len(paper.pages)==5 and "Burian" in paper.metadata.author
     assert "Hypercurious Lab" in paper.pages[0].extract_text() and "burian.lib@gmail.com" in paper.pages[0].extract_text()
@@ -171,7 +180,8 @@ def test_restart_publishes_only_first_map_and_resume_reopens_evaluation(tmp_path
     assert stages[-1]==driver.DEFERRED_STAGE and study_finished(work)
     assert f"Explore all {ev['n']:,} papers" in (tmp_path/"README.md").read_text()
     assert not (work/"published-evaluation.json").exists() and not (work/"published-release.json").exists()
-    assert commits==["display-map","display-verification"] and len(commands)==3
+    assert commits==["display-map","display-verification"] and len(commands)==4
+    assert commands[-1][4] == f"studies/all/presentations/{snapshot}"
     source=stage(folder,"main")
     restored=tmp_path/"fresh"/snapshot
     restore_source(source,restored,with_vectors=False,display_only=True)
