@@ -90,6 +90,65 @@ def test_topic_examples_show_their_like_counts_before_the_map_loads(fixture_url)
             browser.close()
 
 
+@pytest.mark.parametrize("touch",[False,True],ids=["desktop","phone"])
+def test_topic_menu_reopens_after_a_selection_and_preserves_filters(fixture_url,touch):
+    with sync_playwright() as pw:
+        channel=os.getenv("ATLAS_BROWSER_CHANNEL","msedge" if os.name=="nt" else "chromium")
+        browser=pw.chromium.launch(channel=channel)
+        try:
+            page=browser.new_page(viewport={"width":390 if touch else 1440,"height":850},
+                                  has_touch=touch,is_mobile=touch)
+            page.goto(fixture_url)
+            count=page.locator("#count")
+            expect(count).to_have_text("48 visible",timeout=20000)
+            topic=page.get_by_role("combobox",name="Topic",exact=True)
+            page.get_by_role("button",name="Topics",exact=True).click()
+            page.locator(".topic-row",has_text="Quantum inference").click()
+            expect(topic).to_have_value("Quantum inference")
+
+            toggle=page.get_by_role("button",name="Toggle topic menu")
+            menu=page.get_by_role("listbox",name="Topic choices")
+            expect(toggle).to_be_visible()
+            def activate(control):
+                if touch:control.tap()
+                else:control.click()
+            activate(toggle)
+            expect(menu).to_be_visible()
+            expect(topic).to_have_attribute("aria-expanded","true")
+            expect(menu.get_by_role("option",name="Optical fields",exact=True)).to_be_visible()
+            expect(count).to_have_text("20 visible")
+            activate(menu.get_by_role("option",name="Unassigned",exact=True))
+            expect(menu).to_be_hidden()
+            expect(topic).to_have_value("Unassigned")
+            expect(count).to_have_text("8 visible")
+
+            activate(topic)
+            activate(menu.get_by_role("option",name="All topics",exact=True))
+            expect(count).to_have_text("48 visible")
+            topic.fill("tical")
+            expect(count).to_have_text("20 visible")
+            expect(menu.get_by_role("option")).to_have_text("Optical fields")
+            topic.press("ArrowDown")
+            topic.press("Enter")
+            expect(topic).to_have_value("Optical fields")
+            activate(toggle)
+            activate(toggle)
+            expect(menu).to_be_hidden()
+            topic.press("ArrowDown")
+            expect(menu).to_be_visible()
+            topic.press("Escape")
+            expect(menu).to_be_hidden()
+            expect(topic).to_have_value("Optical fields")
+            activate(toggle)
+            page.get_by_role("searchbox").click()
+            expect(menu).to_be_hidden()
+            page.get_by_role("button",name="Reset filters").click()
+            expect(topic).to_have_value("")
+            expect(count).to_have_text("48 visible")
+        finally:
+            browser.close()
+
+
 @pytest.mark.parametrize("mobile",[False,True])
 def test_browse_full_population_and_change_projection(fixture_url,mobile):
     with sync_playwright() as pw:

@@ -15,6 +15,86 @@ async function pool(count,work) {
   let cursor=0;
   await Promise.all(Array.from({length:Math.min(5,count)},async()=>{while(cursor<count)await work(cursor++);}));
 }
+
+// Keep the applied filter when browsing alternatives. Typing still filters the map immediately.
+// Keyboard and focus behavior follow https://www.w3.org/WAI/ARIA/apg/patterns/combobox/.
+function installTopicMenu(names,onChange){
+  const picker=el("topicPicker"),input=el("topic"),toggle=el("topicToggle"),list=el("topicOptions");
+  const all=["",...names],label=value=>value||"All topics";
+  let choices=[],active=-1,browsing=false;
+
+  function expand(show){
+    list.hidden=!show;
+    input.setAttribute("aria-expanded",String(show));
+    toggle.setAttribute("aria-expanded",String(show));
+    input.removeAttribute("aria-activedescendant");
+    active=-1;
+  }
+  function appendPage(){
+    const start=list.children.length,end=Math.min(start+100,choices.length);
+    const rows=document.createDocumentFragment();
+    for(let i=start;i<end;i++){
+      const row=node("div",label(choices[i]));
+      row.id="topic-choice-"+i;row.dataset.index=i;row.setAttribute("role","option");
+      row.setAttribute("aria-selected",String(choices[i]===input.value));
+      row.setAttribute("aria-posinset",String(i+1));row.setAttribute("aria-setsize",String(choices.length));
+      rows.append(row);
+    }
+    list.append(rows);
+  }
+  function open(text=""){
+    const query=text.trim().toLowerCase(),selected=input.value;
+    browsing=!query;
+    if(!browsing)choices=all.filter(name=>label(name).toLowerCase().includes(query));
+    else if(selected&&names.includes(selected))choices=["",selected,...names.filter(name=>name!==selected)];
+    else choices=all;
+    list.replaceChildren();expand(true);list.scrollTop=0;
+    if(choices.length)appendPage();
+    else{
+      const empty=node("div","No matching topics");
+      empty.setAttribute("role","option");empty.setAttribute("aria-disabled","true");list.append(empty);
+    }
+  }
+  function choose(index){
+    input.value=choices[index];expand(false);onChange();
+  }
+  list.onscroll=()=>{
+    if(!list.hidden&&list.children.length<choices.length&&list.scrollTop+list.clientHeight>=list.scrollHeight-32)appendPage();
+  };
+  list.onmousedown=e=>{if(e.target.closest("[data-index]"))e.preventDefault();};
+  list.onclick=e=>{
+    const row=e.target.closest("[data-index]");
+    if(row)choose(Number(row.dataset.index));
+  };
+  input.onclick=()=>{if(list.hidden)open();};
+  input.oninput=()=>{open(input.value);onChange();};
+  toggle.onclick=e=>{
+    if(list.hidden||!browsing)open();else expand(false);
+    if(e.pointerType!=="touch")input.focus({preventScroll:true});
+  };
+  input.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      e.preventDefault();if(list.hidden)open();
+      if(!choices.length)return;
+      if(active>=0)list.children[active].classList.remove("active");
+      active=Math.max(0,Math.min(choices.length-1,active+(e.key==="ArrowDown"?1:-1)));
+      if(active>=list.children.length)appendPage();
+      const row=list.children[active];row.classList.add("active");
+      input.setAttribute("aria-activedescendant",row.id);row.scrollIntoView({block:"nearest"});
+    }else if(!list.hidden&&e.key==="Enter"){
+      e.preventDefault();if(active>=0)choose(active);else expand(false);
+    }else if(!list.hidden&&(e.key==="Escape"||e.key==="Tab")){
+      if(e.key==="Escape")e.preventDefault();expand(false);
+    }
+  };
+  for(const event of ["pointerdown","focusin"])document.addEventListener(event,e=>{
+    if(!list.hidden&&!picker.contains(e.target))expand(false);
+  });
+  input.disabled=false;toggle.disabled=false;
+  return ()=>expand(false);
+}
+
 async function main(){
   const edition=await json("edition.json"),base=new URL(edition.base,location.href);
   if(edition.report){el("report").href=edition.report;el("report").textContent="Seed 42 results ↗";}
@@ -48,13 +128,6 @@ async function main(){
   const countText=()=>{
     el("count").textContent=queryStatus || fmt(displayed)+" visible"+(plot.loaded<n?" · "+fmt(plot.loaded)+" of "+fmt(n)+" loaded":"");
   };
-  function topicSuggestions(){
-    const q=el("topic").value.trim().toLowerCase();
-    el("topicOptions").replaceChildren();
-    for(const t of byPopularity.filter(t=>!q||titleFor(t[0]).toLowerCase().includes(q)).slice(0,150)){
-      option(el("topicOptions"),titleFor(t[0]));
-    }
-  }
   function filter(){
     const q=el("topic").value.trim().toLowerCase(),s=el("subject").value, y=el("year").value;
     const exact=info.topics.find(t=>titleFor(t[0]).toLowerCase()===q);
@@ -74,7 +147,7 @@ async function main(){
   function reset(){
     clearTimeout(timer);querySeq++;queryStatus="";matches=null;dismiss();
     for(const id of ["query","topic","subject","year","likes","maxLikes"])el(id).value="";
-    topicSuggestions();filter();
+    closeTopics();filter();
   }
   async function showQuery(text,ticket){
     try{
@@ -101,7 +174,7 @@ async function main(){
     return b;
   }
   async function pickTopic(g){
-    dismiss();el("topic").value=titleFor(g);topicSuggestions();tab="topics";tabVisual();filter();
+    dismiss();el("topic").value=titleFor(g);closeTopics();tab="topics";tabVisual();filter();
   }
   async function renderList(){
     if(sel>=0 || queryStatus)return;
@@ -170,7 +243,8 @@ async function main(){
   }
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   plot=new Plot(el("canvas"),el("overlay"),info,{hover,select:selectPaper});
-  topicSuggestions();tabVisual();
+  const closeTopics=installTopicMenu(byPopularity.map(t=>titleFor(t[0])),()=>{dismiss();filter();});
+  tabVisual();
   el("plus").onclick=()=>plot.zoom(1.5);el("minus").onclick=()=>plot.zoom(1/1.5);
   el("fit").onclick=()=>{
     if(!displayed||displayed===n){plot.fit();return;}
@@ -186,7 +260,7 @@ async function main(){
     clearTimeout(timer);queryStatus="Searching the catalog…";dismiss();countText();
     timer=setTimeout(()=>showQuery(text,ticket),180);
   };
-  for(const id of ["topic","subject","year","likes","maxLikes"])el(id).oninput=()=>{dismiss();if(id==="topic")topicSuggestions();filter();};
+  for(const id of ["subject","year","likes","maxLikes"])el(id).oninput=()=>{dismiss();filter();};
   function score(){el("layoutScore").textContent="Seed 42 · "+(100*info.recall[layout]).toFixed(2)+"% of the original ten neighbors retained.";}
   el("projection").onchange=async()=>{
     const which=el("projection").value,ticket=++changeLayout;

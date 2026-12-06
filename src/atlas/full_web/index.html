@@ -13,7 +13,14 @@
     <div class="heading"><div><h1>All alphaXiv <em>papers</em></h1><p id="subtitle">Loading the dated collection…</p></div><span class="snapshot" id="stamp"></span></div>
     <section class="toolbar" aria-label="Search and filters">
       <label class="search"><span>Search papers</span><input type="search" id="query" autocomplete="off" placeholder="Title, author or paper ID"></label>
-      <label>Topic<input id="topic" list="topicOptions" placeholder="All topics"><datalist id="topicOptions"></datalist></label>
+      <div id="topicPicker" class="topic-picker">
+        <label for="topic">Topic</label>
+        <div class="topic-field">
+          <input id="topic" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="topicOptions" placeholder="All topics" autocomplete="off" disabled>
+          <button type="button" id="topicToggle" aria-label="Toggle topic menu" aria-haspopup="listbox" aria-controls="topicOptions" aria-expanded="false" tabindex="-1" disabled></button>
+        </div>
+        <div id="topicOptions" role="listbox" aria-label="Topic choices" hidden></div>
+      </div>
       <label>Subject<select id="subject"><option value="">All subjects</option></select></label>
       <label>Year<select id="year"><option value="">All years</option></select></label>
       <fieldset class="like-range"><legend>Likes</legend><input id="likes" aria-label="Minimum likes" type="number" step="1" placeholder="Min"><input id="maxLikes" aria-label="Maximum likes" type="number" step="1" placeholder="Max"></fieldset>
