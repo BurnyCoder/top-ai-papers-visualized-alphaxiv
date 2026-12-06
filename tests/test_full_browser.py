@@ -100,6 +100,8 @@ def test_browse_full_population_and_change_projection(fixture_url,mobile):
         count=page.locator("#count")
         expect(count).to_have_text("48 visible",timeout=20000)
         expect(page.locator("#projection")).to_be_enabled()
+        # Map readiness precedes the independent metadata requests for the first 20 rows.
+        expect(page.locator("#side .paper-row")).to_have_count(20,timeout=20000)
         most_liked=page.locator('#side .paper-row[data-row="4"]')
         expect(most_liked.locator(".paper-likes")).to_be_visible()
         expect(most_liked.locator("small")).to_have_text("1,600 likes · René Åström · 2611.00004")
