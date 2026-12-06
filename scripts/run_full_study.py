@@ -16,7 +16,7 @@ from atlas.full_archive import EVIDENCE_FILES, METADATA
 from atlas.full_export import write_public_data
 from atlas.full_labels import full_labels
 from atlas.hub_embeddings import API,REPO
-from atlas.io import CACHE,HUB,PAGES,RESULTS,ROOT,Progress,now,read_json,save_json
+from atlas.io import CACHE,HUB,PAGES,RESULTS,ROOT,Progress,block_text,now,read_json,save_json,splice_block
 from atlas.seed_schedule import DEFERRED_STAGE, sensitivity_deferred
 from embedding_downloads import DOWNLOADS,write_downloads
 from embedding_transfer import upload_embeddings
@@ -170,9 +170,8 @@ def publish_git(folder,phase,report):
         git("add","--",*(str(p.relative_to(ROOT)) for p in paths))
         if phase in ("release","display-map"):
             previous=git("show",base+":README.md",capture=True)
-            start,end="<!-- results-all:start -->","<!-- results-all:end -->"
-            added=(ROOT/"README.md").read_text(encoding="utf-8").split(start,1)[1].split(end,1)[0]
-            merged=previous.split(start,1)[0]+start+added+end+previous.split(end,1)[1]+"\n"
+            added=block_text((ROOT/"README.md").read_text(encoding="utf-8"),"results-all")
+            merged=splice_block(previous,"results-all",added)+"\n"
             md=tmp/"README.md";md.write_text(merged,encoding="utf-8",newline="\n")
             blob=git("hash-object","-w",str(md),capture=True)
             git("update-index","--add","--cacheinfo","100644,"+blob+",README.md")

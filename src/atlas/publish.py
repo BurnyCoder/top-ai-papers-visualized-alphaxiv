@@ -19,7 +19,7 @@ from .figures import figures
 from .editions import CAPPED, PREVIOUS, above_threshold, edition_path
 from .catalog import local_catalog
 from .geometry import SEEDS, load_arrays, save_arrays
-from .io import COLLECTION, GITHUB, HUB, PACKAGE, PAGES, ROOT, RESULTS, file_hash, papers_at, read_json, save_bytes, save_json
+from .io import COLLECTION, GITHUB, HUB, PACKAGE, PAGES, ROOT, RESULTS, file_hash, papers_at, read_json, replace_block, save_bytes, save_json
 from .paper import make_paper, pct
 from .io import census_path, census_digest
 
@@ -254,13 +254,8 @@ The collection window was {manifest['started_at']} to {manifest['ended_at']}. Th
     save_bytes(report/"experiments/experiments.md",("# Experiment index\n\n"+index+"\n\nRecall measures how many original neighbors survive projection. Adjusted Rand agreement describes consistency of assignments after correcting for chance.\n").encode())
     save_bytes(report/"experiments/learnings.md",("# Learnings by snapshot\n\n"+index+"\n").encode())
     marker="results" if threshold==100 else f"results-over-{threshold}"
-    readme=ROOT/"README.md";start=f"<!-- {marker}:start -->";end=f"<!-- {marker}:end -->"
-    text=readme.read_text(encoding="utf-8")
-    if start not in text: text+=f"\n{start}\n{end}\n"
-    head,rest=text.split(start,1);_,tail=rest.split(end,1)
-    block="\n\n"+desc+"\n\n![Map and largest topics](reports/figures/atlas.png)\n\n"+scoretable()+"\n\n[All seed results and cluster examples](reports/summary.md) · [Comparison figures](reports/figures/comparisons.png) · [Seed sensitivity](reports/figures/metrics.png)\n\n"
-    block=block.replace("](reports/","]("+publication.relative_to(ROOT).as_posix()+"/")
-    save_bytes(readme,(head+start+block+end+tail).encode())
+    block=desc+"\n\n![Map and largest topics](reports/figures/atlas.png)\n\n"+scoretable()+"\n\n[All seed results and cluster examples](reports/summary.md) · [Comparison figures](reports/figures/comparisons.png) · [Seed sensitivity](reports/figures/metrics.png)"
+    replace_block(ROOT/"README.md",marker,block.replace("](reports/","]("+publication.relative_to(ROOT).as_posix()+"/"))
     return desc
 
 

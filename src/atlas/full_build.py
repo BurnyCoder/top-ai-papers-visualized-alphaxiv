@@ -6,7 +6,7 @@ from .full_figures import full_figures
 from .full_poster import release_figures
 from .full_report import render_report
 from .full_site import install_site
-from .io import HUB, PAGES, ROOT, now, read_json, save_json
+from .io import HUB, PAGES, ROOT, now, read_json, replace_block, save_json
 from .seed_schedule import sensitivity_deferred
 
 
@@ -18,13 +18,8 @@ def save_id_audit(path,folder,config,**details):
 
 
 def update_readme(project,text):
-    path=project/"README.md"
-    if not path.is_file():return
-    start,end="<!-- results-all:start -->","<!-- results-all:end -->"
-    raw=path.read_text(encoding="utf-8")
-    if start not in raw or end not in raw:raise ValueError("Full-edition README section is missing")
-    path.write_text(raw.split(start,1)[0]+start+"\n\n"+text+"\n\n"+end+raw.split(end,1)[1],
-                    encoding="utf-8",newline="\n")
+    """The full-catalog block must already exist so a release cannot silently append a second copy."""
+    if (project/"README.md").is_file():replace_block(project/"README.md","results-all",text,required=True)
 
 
 def build_display_map(folder,progress,*,public_data=None,project=ROOT):
