@@ -4,6 +4,7 @@ import gzip
 import json
 import os
 import time
+from urllib.parse import quote
 
 import httpx
 import numpy as np
@@ -60,11 +61,17 @@ def check(folder,url,*,revision=None,display_only=False):
                 if display_only:expect(link).to_have_text("Seed 42 results ↗")
                 else:expect(link).to_have_attribute("href","paper.pdf")
                 page.screenshot(path=shots/("mobile.png" if mobile else "desktop.png"),full_page=True)
-                for paper in (lowest,highest):
+                for ordinal,paper in ((int(rank[-1]),lowest),(int(rank[0]),highest)):
                     page.get_by_role("searchbox").fill(paper["id"])
                     expect(page.locator("#count")).to_have_text("1 visible",timeout=45000)
-                    page.locator("#side .paper-row").first.click()
+                    result=page.locator("#side .paper-row")
+                    expect(result).to_have_count(1,timeout=45000)
+                    expect(result).to_have_attribute("data-row",str(ordinal),timeout=45000)
+                    expect(result.locator("strong")).to_have_text(paper["title"],timeout=45000)
+                    result.click()
                     expect(page.locator("#side h2")).to_have_text(paper["title"],timeout=45000)
+                    paper_url="https://www.alphaxiv.org/abs/"+quote(paper["paper_id"],safe="/!'()*")
+                    expect(page.locator("#side a.external")).to_have_attribute("href",paper_url)
                     items=page.locator("#side .paper-row")
                     expect(items).to_have_count(10,timeout=45000)
                     actual=items.evaluate_all("es=>es.map(e=>Number(e.dataset.row))")
