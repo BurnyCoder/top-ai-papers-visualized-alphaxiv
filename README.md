@@ -6,6 +6,10 @@ Explore all 3,502,876 papers in the dated full-catalog atlas. Point area shows p
 
 <!-- results-all:end -->
 
+[![Full-catalog paper map and display-seed comparison of UMAP, PCA and shuffled positions](reports/experiments/2026-11-30-all/seed-42/social.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/)
+
+[Full-catalog paper](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [Results and controls](reports/experiments/2026-11-30-all/seed-42/summary.md) · [Conference poster](reports/experiments/2026-11-30-all/seed-42/poster.pdf) · [Share image](reports/experiments/2026-11-30-all/seed-42/social.png) · [Live browser checks](results/2026-11-30-all/public-display-browser-verification.json)
+
 Download the verified embedding matrices and the paper IDs for their rows from one index. [Hugging Face embedding downloads](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/blob/main/EMBEDDINGS.md)
 
 Explore all alphaXiv papers with **more than 10 likes**. Each dot’s area is proportional to the paper’s likes at collection time. Its color shows the topic assigned by a separate ten-dimensional clustering. Search by title, author or ID, inspect the ten closest papers in the original embeddings, or switch between UMAP, PCA and shuffled positions. [Open the atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [Paper](reports/over-10/paper.pdf) · [Dataset and embeddings](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/atlas-2026-11-26-over-10) · [Preregistration](reports/over-10/preregistration.md) · [Run matrix](reports/over-10/planned-runs.md)

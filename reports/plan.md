@@ -1,5 +1,7 @@
 # Implementation plan
 
+The full-catalog display release is complete. Its public verification covers the frozen paper identities and the desktop and mobile explorer. The remaining registered task is the cross-seed analysis when scheduling resumes. [Release evidence](experiments/2026-11-30-all/display-verification.md) · [Scheduling decision](../results/2026-11-30-all/seed-schedule.json)
+
 The all-papers extension collects the chronological feed across every like count and calculates the exact embedding cost before serving a new map. [Full-catalog protocol](all/preregistration.md) · [Full-catalog run matrix](all/planned-runs.md)
 
 The full-catalog release now publishes the seed-42 map, its controls, topic names and a single-seed paper first. Seeds 43–51 and their aggregate results await explicit resumption. [Scheduling amendment](all/planned-runs.md) · [Snapshot schedule](../results/2026-11-30-all/seed-schedule.json)

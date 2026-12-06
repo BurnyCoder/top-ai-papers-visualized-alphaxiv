@@ -1,5 +1,9 @@
 # Reproducing the full-catalog census
 
+The offline display-seed build also writes the paper, results summary, printable poster and share image under `reports/experiments/<snapshot>/seed-42/`. To redraw the poster and image from an already built snapshot, run `uv run python -m atlas.full_poster 2026-11-30-all`. The figures read the frozen coordinates, cluster assignments and measured scores. The PDF uses the NeurIPS 2026 main-conference print dimensions. [Poster instructions](https://neurips.cc/Conferences/2026/PosterInstructions) · [Measured edition](../reports/experiments/2026-11-30-all/seed-42/summary.md)
+
+After building the snapshot locally, run `uv run python scripts/check_full_pages.py 2026-11-30-all --display-only` to check the pinned public deployment against the local records. The verifier exercises desktop and mobile browser sessions. [Release review](../reports/reviews/2026-12-06-public-explorer.md)
+
 Install the project dependencies with `uv sync`. Put `ALPHAXIV_API_KEY` in the ignored local `.env`. Run the following command from the checkout to collect or resume a named snapshot.
 
 ```sh
