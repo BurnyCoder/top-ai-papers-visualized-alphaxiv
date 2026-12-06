@@ -92,6 +92,8 @@ def release_figures(folder: Path, report: Path, project: Path):
             if poster:
                 fig.savefig(output/"poster.pdf",dpi=100,metadata={"Title":"A semantic map of alphaXiv papers",
                             "Author":"Libor “Burny” Burian","CreationDate":stamp,"ModDate":stamp})
+                # A raster preview lets the README show the poster inline; GitHub does not embed PDFs in Markdown.
+                fig.savefig(output/"poster.png",dpi=30,metadata={"Software":None})
             else:
                 fig.savefig(output/"social.png",dpi=100)
             fig.clear()

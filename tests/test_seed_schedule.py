@@ -79,6 +79,8 @@ def test_single_seed_build_validates_all_rows_and_preserves_pending_research(tmp
     assert "20.00%" in poster.extract_text() and "seed 42" in poster.extract_text().lower()
     with Image.open(supplement/"social.png") as card:
         assert card.size==(1600,900)
+    with Image.open(supplement/"poster.png") as preview:
+        assert preview.size[0]/preview.size[1]==pytest.approx(140/90,abs=.01)
     assert (supplement/"paper.pdf").read_bytes()==(release/"seed-42-report"/"paper.pdf").read_bytes()
     pages=" ".join(" ".join(page.extract_text().split()) for page in paper.pages)
     assert len(paper.pages)==5 and "Burian" in paper.metadata.author

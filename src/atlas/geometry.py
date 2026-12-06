@@ -164,6 +164,16 @@ def geometry(folder, vectors, progress):
 
 
 def recall_at_ten(xy, neighbors):
+    """Mean fraction of each paper's ten original neighbors among its ten nearest screen points."""
+    return neighbor_recall(screen_neighbors(xy),neighbors)
+
+
+def neighbor_recall(near, neighbors):
+    """Average the matches over all paper-neighbor slots, as in the registered metric."""
+    return float(np.any(near[:,:,None]==np.asarray(neighbors)[:,None,:10],axis=2).mean())
+
+
+def screen_neighbors(xy):
     """Exact Euclidean tree queries with stable original row order at a distance tie."""
     points=np.asarray(xy,dtype=np.float64)
     distances,indices=cKDTree(points).query(points,k=min(12,len(points)),eps=0)
@@ -174,7 +184,7 @@ def recall_at_ten(xy, neighbors):
     for row in np.flatnonzero(sorted_dist[:,9]==sorted_dist[:,10]):
         exact=cdist(points[row:row+1],points,"sqeuclidean")[0];exact[row]=np.inf
         near[row]=np.argsort(exact,kind="stable")[:10]
-    return float(np.any(near[:,:,None]==neighbors[:,None,:10],axis=2).mean())
+    return near
 
 
 def tag_overlap(labels, masks):

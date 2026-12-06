@@ -1,5 +1,6 @@
 """The atlas entry point composes census, remote inference, analysis and offline publication."""
 import argparse
+import os
 import re
 import json
 from decimal import Decimal
@@ -101,12 +102,21 @@ def main():
     preflight.add_argument("--snapshot",required=True)
     monitor = commands.add_parser("monitor", help="Serve the local run dashboard on loopback")
     monitor.add_argument("--port", type=int, default=8765)
+    readme = commands.add_parser("readme", help="Regenerate the README comparison tables and neighbor examples from saved results")
+    readme.add_argument("--results", help="Folder holding the snapshot results; defaults to ATLAS_RESULTS in .env, then ./results")
     args = parser.parse_args()
     if args.action=="refresh" and args.threshold is not None and args.threshold < 0:
         parser.error("The exclusive vote threshold must be nonnegative")
     if args.action == "monitor":
         from .monitor import serve
         return serve(args.port)
+    if args.action == "readme":
+        # Results can live outside the checkout, so the location is local configuration rather than code.
+        load_dotenv(ROOT / ".env", override=False)
+        from .readme import write_readme
+        start_log("readme")
+        write_readme(ROOT, args.results or os.environ.get("ATLAS_RESULTS") or RESULTS)
+        return
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,80}", args.snapshot):
         parser.error("Use a snapshot name made from letters, numbers, underscores and hyphens")
     folder = RESULTS / args.snapshot
@@ -157,6 +167,10 @@ def main():
             else:
                 from .publish import build
                 build(folder, progress)
+            if args.action == "build":
+                # A rebuilt edition can change the cross-edition table; skip with a warning if another edition is absent.
+                from .readme import write_readme
+                write_readme(ROOT, RESULTS, strict=False)
         except Exception as error:
             progress("Stopped", 0, None, error=str(error))
             LOG.exception("Pipeline stopped")

@@ -58,6 +58,35 @@ def save_json(path, value, *, compact=False):
     save_bytes(path, (text + "\n").encode())
 
 
+def markers(name):
+    """HTML comments delimit README text that a generator owns; GitHub renders them invisibly."""
+    return f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+
+
+def block_text(text, name):
+    """Return the generated Markdown between one marker pair without its padding lines."""
+    start, end = markers(name)
+    return text.split(start, 1)[1].split(end, 1)[0].strip("\n")
+
+
+def splice_block(text, name, content):
+    """Put generated Markdown between a marker pair, appending the pair once if the document lacks it."""
+    start, end = markers(name)
+    if start not in text:
+        text += f"\n{start}\n{end}\n"
+    head, rest = text.split(start, 1)
+    return f"{head}{start}\n\n{content}\n\n{end}{rest.split(end, 1)[1]}"
+
+
+def replace_block(path, name, content, *, required=False):
+    """Rewrite one generated README block in place and keep every hand-written line around it."""
+    path = Path(path)
+    text = path.read_text(encoding="utf-8")
+    if required and not all(marker in text for marker in markers(name)):
+        raise ValueError(f"README block {name} is missing")
+    save_bytes(path, splice_block(text, name, content).encode())
+
+
 def read_json(path):
     """A reader woken by a Windows rename can briefly encounter a sharing violation."""
     path = Path(path)
