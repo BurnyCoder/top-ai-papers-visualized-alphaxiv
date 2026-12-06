@@ -1,5 +1,7 @@
 # Full public-feed edition
 
+The [exploratory 3D display experiment](../../all/umap-3d.md) measures original-neighbor retention in a separate three-dimensional fit of the complete frozen catalog.
+
 **Libor “Burny” Burian · 30 November 2026**
 
 The display-seed experiment is published with the PCA baseline, shuffled-position control, PCA clustering ablation and held-out subject agreement. The results table includes their denominators or definitions and identifies the deferred cross-seed endpoints. [Results table](seed-42/summary.md) · [Paper](seed-42/paper.pdf) · [Printable poster](seed-42/poster.pdf) · [Verified atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/)

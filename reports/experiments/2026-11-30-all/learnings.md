@@ -1,5 +1,7 @@
 # Full-feed engineering observations
 
+The XYZ restart test recovered the uninterrupted library coordinates by restoring the per-paper random generators and upcoming positive and negative edge samples alongside the point positions. This permits an exact restart at a completed optimizer checkpoint. [Fixture and reference fit](../../../tests/test_umap3d.py) · [Display review](../../reviews/all-umap-3d.md)
+
 The public browser initially found the right paper ID and still offered clickable rows from the preceding list while fetching the matching title. Holding the metadata download reproduced the wrong selection. The interface now removes old buttons on input, and the release check compares the actual result row, title, external link and neighbor order with the frozen records. [Release review](../../reviews/2026-12-06-public-explorer.md) · [Browser evidence](../../../results/2026-11-30-all/public-display-browser-verification.json)
 
 A mistyped DOI can invalidate an otherwise complete naming response. Repeating the text instruction to check the IDs still produced an unknown identifier. The recovery protocol lets Luna select from the same representative IDs in its response schema and checks the output independently. The offline citation audit compares every ID in each original attempt with the supplied set. [Archived comparisons](../../../results/2026-11-30-all/naming-citation-audit.json) · [Dated recovery protocol](../../all/planned-runs.md#citation-recovery-5-december)

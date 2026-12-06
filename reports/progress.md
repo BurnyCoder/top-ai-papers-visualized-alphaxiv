@@ -1,5 +1,11 @@
 # Progress
 
+<!-- umap3d-status:start -->
+
+The exploratory 3D run has started on the frozen All papers graph. A restart fixture recovered the exact uninterrupted XYZ coordinates. Desktop and touch fixtures exercised depth-aware selection, camera restoration and download retry. [Protocol](all/umap-3d.md) · [Numerical test](../tests/test_umap3d.py) · [Browser tests](../tests/test_full_browser.py)
+
+<!-- umap3d-status:end -->
+
 The full-catalog atlas is live. The frozen census, map, CSV and Parquet contain the same ordered paper IDs. Desktop and mobile checks passed after a correction that removes old search results while new metadata loads. OpenAI inference and release verification are complete. The remaining seed-sensitivity analysis is deferred. [Open the atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Results and controls](experiments/2026-11-30-all/seed-42/summary.md) · [Measured status and timing](all/run-status.md) · [Browser checks](../results/2026-11-30-all/public-display-browser-verification.json) · [Topic citation check](../results/2026-11-30-all/accepted-citation-verification.json)
 
 On 27 November 2026, the interactive maps gained a shared size legend. Circle area encodes the public like count recorded in each snapshot. Desktop browser tests measured small, medium and large dots against the legend and opened a paper by clicking near the edge of its dot in every edition. Mobile layout checks passed for each edition. [Explorer](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [Browser checks](../tests/browser_smoke.py)

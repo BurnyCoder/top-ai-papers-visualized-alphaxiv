@@ -199,6 +199,8 @@ Each block below is written by the build for that edition (`uv run atlas build -
 
 ### All papers (full catalog)
 
+Select **UMAP → 3D** to explore the independently fitted three-dimensional map. Drag to rotate, Shift-drag to pan and scroll to zoom. On touchscreens, use two fingers to pan and pinch. Selecting a dot opens the paper. Switching back to **2D** restores the previous view. The score beneath each map measures how many of the original ten nearest papers it retains. [Open All papers](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [3D method and measurement](reports/all/umap-3d.md)
+
 <!-- results-all:start -->
 
 Explore all 3,502,876 papers in the dated full-catalog atlas. Point area shows positive like counts and hollow markers show zero likes. Seed 42 supplies the layout and topic assignments. The sensitivity runs are deferred. [Open the map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Seed 42 results](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all/seed-42-report/paper.pdf) · [Download the data](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all)

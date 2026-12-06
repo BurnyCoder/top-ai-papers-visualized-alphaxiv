@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 import httpx
 import numpy as np
+from dotenv import load_dotenv
 from playwright.sync_api import expect,sync_playwright
 
 from atlas.batch_run import artifacts
@@ -15,13 +16,14 @@ from atlas.full_export import shard
 from atlas.io import PAGES,RESULTS,ROOT,now,read_json,save_json
 
 
-def wait_for_deployment(url,snapshot,version):
+def wait_for_deployment(url,snapshot,version,xyz_url=None):
     for _ in range(90):
         try:
             reply=httpx.get(url+"edition.json",params={"snapshot":snapshot,"check":int(time.time())},timeout=30)
             if reply.is_success:
                 edition=reply.json()
-                if edition["snapshot"]==snapshot and f"/resolve/{version}/" in edition["base"]:return
+                if (edition["snapshot"]==snapshot and f"/resolve/{version}/" in edition["base"] and
+                        (xyz_url is None or edition.get("umap3d")==xyz_url)):return
         except (httpx.HTTPError,ValueError,KeyError):pass
         time.sleep(15)
     raise RuntimeError("GitHub Pages has not served the expected snapshot yet")
@@ -31,11 +33,38 @@ def local_row(web,kind,size,row):
     with gzip.open(web/shard(kind,row//size),"rt",encoding="utf-8") as src:return json.load(src)[row%size]
 
 
-def check(folder,url,*,revision=None,display_only=False):
+def check_xyz(page,info,manifest,paper,mobile,shots):
+    """Open a known paper by tapping its plotted XYZ point after rotating the full public release."""
+    canvas=page.locator("#canvas")
+    expect(canvas).to_have_attribute("data-view","2d")
+    page.get_by_role("button",name="3D",exact=True).click()
+    expect(canvas).to_have_attribute("data-view","3d",timeout=300000)
+    expect(page.locator("#count")).to_have_text(f"{info['count']:,} visible")
+    expect(page.locator("#layoutScore")).to_contain_text(f"{100*manifest['mean_recall']:.2f}%")
+    canvas.press("ArrowRight")
+    page.screenshot(path=shots/("mobile-3d.png" if mobile else "desktop-3d.png"),full_page=True,timeout=90000)
+    page.get_by_role("searchbox").fill(paper["id"])
+    expect(page.locator("#count")).to_have_text("1 visible",timeout=45000)
+    page.get_by_role("button",name="Fit the map").click()
+    box=canvas.bounding_box()
+    center={"x":box["width"]/2,"y":box["height"]/2}
+    if mobile:canvas.tap(position=center,timeout=45000)
+    else:canvas.click(position=center,timeout=45000)
+    expect(page.locator("#side h2")).to_have_text(paper["title"],timeout=45000)
+    expect(page.locator("#side .paper-row")).to_have_count(10,timeout=45000)
+    page.get_by_role("button",name="2D",exact=True).click()
+    expect(canvas).to_have_attribute("data-view","2d")
+    expect(page.locator("#side h2")).to_have_text(paper["title"])
+    expect(page.locator("#count")).to_have_text("1 visible")
+    page.get_by_role("button",name="Reset filters").click()
+
+
+def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=False):
     url=url.rstrip("/")+"/"
     version=revision or "atlas-"+folder.name
-    wait_for_deployment(url,folder.name,version)
-    web=artifacts(folder)/"release"/"web"
+    xyz_receipt=read_json(folder/"public-umap-3d-verification.json") if xyz else {}
+    wait_for_deployment(url,folder.name,version,xyz_receipt.get("manifest"))
+    web=(numeric_root or artifacts(folder))/"release"/"web"
     info=read_json(web/"catalog.json")
     with gzip.open(web/"rank.bin.gz","rb") as src:rank=np.frombuffer(src.read(),dtype="<u4")
     highest=local_row(web,"details",info["detail_chunk"],int(rank[0]))
@@ -46,7 +75,7 @@ def check(folder,url,*,revision=None,display_only=False):
         channel=os.environ.get("ATLAS_BROWSER_CHANNEL","msedge" if os.name=="nt" else "chromium")
         for mobile in (False,True):
             browser=pw.chromium.launch(channel=channel)
-            page=browser.new_page(viewport={"width":390 if mobile else 1440,"height":900},device_scale_factor=1)
+            page=browser.new_page(viewport={"width":390 if mobile else 1440,"height":900},device_scale_factor=1,has_touch=mobile)
             errors=[]
             page.on("pageerror",lambda error:errors.append(str(error)))
             try:
@@ -84,6 +113,7 @@ def check(folder,url,*,revision=None,display_only=False):
                 eligible=read_json(folder/"manifest.json")["zero_likes"]
                 expect(page.locator("#count")).to_have_text(f"{eligible:,} visible",timeout=45000)
                 page.get_by_role("button",name="Reset filters").click()
+                if xyz:check_xyz(page,info,read_json(web/"umap3d"/"manifest.json"),highest,mobile,shots)
                 if not mobile:
                     for key in ("pca","shuffle","umap"):
                         page.locator("#projection").select_option(key)
@@ -93,14 +123,26 @@ def check(folder,url,*,revision=None,display_only=False):
                                      low_id=lowest["id"],high_id=highest["id"],neighbors_per_paper=10))
             finally:browser.close()
     result=dict(snapshot=folder.name,version=version,url=url,verified_at=now(),layouts=["umap","pca","shuffle"],browser=verified)
-    save_json(folder/("public-display-browser-verification.json" if display_only else "public-browser-verification.json"),result)
+    if xyz:
+        result.update(xyz_revision=xyz_receipt["revision"],layouts=[*result["layouts"],"umap-3d"])
+        save_json(folder/"public-umap-3d-browser-verification.json",result)
+    else:
+        save_json(folder/("public-display-browser-verification.json" if display_only else "public-browser-verification.json"),result)
     return result
 
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__);cli.add_argument("snapshot");cli.add_argument("--url",default=PAGES+"all/")
     cli.add_argument("--display-only",action="store_true",help="Verify the pinned single-seed edition")
+    cli.add_argument("--umap-3d",action="store_true",help="Verify the pinned 3D extension in desktop and touch browsers")
+    cli.add_argument("--artifacts",help="External numeric archive for the 3D extension")
     args=cli.parse_args()
     folder=RESULTS/args.snapshot
-    revision=read_json(folder/"public-display-map-verification.json")["revision"] if args.display_only else None
-    print(check(folder,args.url,revision=revision,display_only=args.display_only))
+    root=None
+    if args.umap_3d:
+        from atlas.umap3d import locations
+        load_dotenv(ROOT/".env",override=False)
+        folder,root=locations(args.snapshot,args.artifacts)
+    display=args.display_only or args.umap_3d
+    revision=read_json(folder/"public-display-map-verification.json")["revision"] if display else None
+    print(check(folder,args.url,revision=revision,display_only=display,numeric_root=root,xyz=args.umap_3d))

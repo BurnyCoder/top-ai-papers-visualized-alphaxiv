@@ -1,5 +1,13 @@
 # Reproducing the full-catalog census
 
+## Independent 3D UMAP
+
+`uv run atlas umap-3d --snapshot 2026-11-30-all` fits the full catalog offline from its saved embeddings and neighbor graph, measures recall in XYZ and writes browser tiles. Set `ATLAS_RESULTS` in `.env` when the frozen results live outside the checkout. The command finds the numerical files under the snapshot's `work/artifacts` or the documented external project archive. Use `--artifacts PATH` for another location. [Display protocol](../reports/all/umap-3d.md) · [Fit and export](../src/atlas/umap3d.py)
+
+Run the same command after an interruption. Optimizer checkpoints under `artifacts/umap3d` include the coordinates, random states and edge sampling clocks. The same directory contains epoch progress in `progress.json`. The fitted array is `artifacts/seed-42/xyz.npy`. The tiles and manifest are under `artifacts/release/web/umap3d`. [Checkpoint implementation](../src/atlas/umap3d_optimizer.py) · [Restart comparison](../tests/test_umap3d.py)
+
+To publish a measured release, run `uv run python scripts/publish_umap3d.py 2026-11-30-all` from the checkout with the dataset owner's Hugging Face CLI session. This verifies the remote files and installs the pinned manifest in the Pages and offline viewers. After deploying Pages, run `uv run python scripts/check_full_pages.py 2026-11-30-all --umap-3d` for the desktop and touch checks. [Publication](../scripts/publish_umap3d.py) · [Live checks](../scripts/check_full_pages.py)
+
 The [atlas](./all/) ranks topics by the sum of likes on their papers. Both the Topic menu and the Topics tab show each total and the number of papers behind it. Search, subject, year and like filters recalculate the rankings. Equal totals are ordered alphabetically.
 
 The offline display-seed build also writes the paper, results summary, printable poster and share image under `reports/experiments/<snapshot>/seed-42/`. To redraw the poster and image from an already built snapshot, run `uv run python -m atlas.full_poster 2026-11-30-all`. The figures read the frozen coordinates, cluster assignments and measured scores. The PDF uses the NeurIPS 2026 main-conference print dimensions. [Poster instructions](https://neurips.cc/Conferences/2026/PosterInstructions) · [Measured edition](../reports/experiments/2026-11-30-all/seed-42/summary.md)
