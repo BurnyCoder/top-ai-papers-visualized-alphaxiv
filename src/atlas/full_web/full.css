@@ -3,6 +3,20 @@
 .toolbar .search input { padding-left:10px; }
 .toolbar { grid-template-columns:minmax(195px,2.2fr) minmax(130px,1.4fr) minmax(110px,1fr) minmax(85px,.7fr) minmax(120px,1fr) auto; }
 .toolbar input { min-width:0; }
+.topic-picker,.topic-field { position:relative; min-width:0; }
+.toolbar .topic-picker > label { display:block; margin-bottom:3px; }
+.toolbar .topic-field input { padding-right:34px; font-weight:600; }
+#topicToggle { position:absolute; inset:0 0 0 auto; width:34px; border:0; border-radius:4px; background:transparent; color:var(--ink); }
+#topicToggle:hover { background:#edf2eb; }
+#topicToggle::after { content:""; display:inline-block; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg); }
+#topicToggle[aria-expanded="true"]::after { transform:translateY(2px) rotate(225deg); }
+#topicOptions { position:absolute; z-index:5; top:calc(100% + 4px); left:0; width:max(100%,min(22rem,calc(100vw - 40px)));
+  max-height:min(18rem,45vh); overflow:auto; overscroll-behavior:contain; background:var(--white); border:1px solid #bdc9ba;
+  border-radius:5px; box-shadow:0 5px 16px #172e2926; padding:4px; font-size:13px; }
+#topicOptions [role="option"] { padding:8px 10px; border-radius:3px; overflow-wrap:anywhere; cursor:pointer; }
+#topicOptions [aria-selected="true"] { color:var(--teal); font-weight:650; }
+#topicOptions [role="option"]:hover,#topicOptions .active { background:#edf2e8; }
+#topicOptions [aria-disabled="true"] { color:var(--muted); cursor:default; }
 .like-range { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin:0; border:0; padding:0; min-width:0; }
 .like-range legend { font:600 11px system-ui; color:var(--muted); margin-bottom:4px; }
 .like-range input { width:100%; }
@@ -28,3 +42,4 @@
 #note { max-width:60ch; }
 @media (max-width:850px) { .toolbar { grid-template-columns:2fr 1.2fr 1fr; } }
 @media (max-width:630px) { .toolbar { grid-template-columns:repeat(4,minmax(0,1fr)); }.toolbar .search { grid-column:1/4; }.toolbar .like-range { grid-column:span 2; }.top nav { gap:8px; } }
+@media (max-width:630px) { .topic-picker { grid-column:span 2; } }
