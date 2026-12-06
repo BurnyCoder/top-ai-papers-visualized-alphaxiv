@@ -20,7 +20,7 @@ def fixture_url(tmp_path_factory,request):
         if hasattr(request,"param"):
             settings.setattr("atlas.full_export.LIGHT",request.param)
         release,_=fixture(folder)
-    install_site(release,folder.name,base="web/")
+    install_site(release,folder.name,base="web/",paper_table=release/"tables/papers.parquet")
     install_site(release/"first",folder.name,base="../web/",report="display-map.md")
     handler=functools.partial(SimpleHTTPRequestHandler,directory=release)
     server=ThreadingHTTPServer(("127.0.0.1",0),handler)
@@ -75,10 +75,16 @@ def test_topic_examples_show_their_like_counts_before_the_map_loads(fixture_url)
         try:
             page=browser.new_page()
             pending=[]
+            summary=[]
+            page.route("**/topic-likes.json?*",lambda route:summary.append(route))
             page.route("**/web/points/*.bin.gz",lambda route:pending.append(route))
-            with page.expect_request("**/web/points/*.bin.gz"):
+            with page.expect_request("**/topic-likes.json?*"):
                 page.goto(fixture_url,wait_until="domcontentloaded")
+            expect(page.get_by_role("button",name="Topics",exact=True)).to_be_disabled()
+            with page.expect_request("**/web/points/*.bin.gz"):
+                summary.pop().continue_()
             page.get_by_role("button",name="Topics",exact=True).click()
+            expect(page.locator(".topic-row .topic-likes")).to_have_text(["11,713 likes","6,848 likes","6,848 likes"])
             page.locator(".topic-row",has_text="Quantum inference").click()
             likes=page.locator("#side .paper-row .paper-likes")
             expect(likes).to_have_text(["0 likes","1 like"])
@@ -127,7 +133,7 @@ def test_topic_menu_reopens_after_a_selection_and_preserves_filters(fixture_url,
             expect(count).to_have_text("48 visible")
             topic.fill("tical")
             expect(count).to_have_text("20 visible")
-            expect(menu.get_by_role("option")).to_have_text("Optical fields")
+            expect(menu.get_by_role("option").locator(".topic-name")).to_have_text("Optical fields")
             topic.press("ArrowDown")
             topic.press("Enter")
             expect(topic).to_have_value("Optical fields")
@@ -145,6 +151,41 @@ def test_topic_menu_reopens_after_a_selection_and_preserves_filters(fixture_url,
             page.get_by_role("button",name="Reset filters").click()
             expect(topic).to_have_value("")
             expect(count).to_have_text("48 visible")
+        finally:
+            browser.close()
+
+
+def test_topic_lists_rank_the_same_matching_papers_by_total_likes(fixture_url):
+    with sync_playwright() as pw:
+        channel=os.getenv("ATLAS_BROWSER_CHANNEL","msedge" if os.name=="nt" else "chromium")
+        browser=pw.chromium.launch(channel=channel)
+        try:
+            page=browser.new_page()
+            page.goto(fixture_url)
+            expect(page.locator("#count")).to_have_text("48 visible",timeout=20000)
+            page.get_by_role("button",name="Topics",exact=True).click()
+            rows=page.locator("#side .topic-row")
+            menu=page.get_by_role("listbox",name="Topic choices")
+            toggle=page.get_by_role("button",name="Toggle topic menu")
+            def check(names,totals):
+                expect(rows.locator(".topic-name")).to_have_text(names)
+                expect(rows.locator(".topic-likes")).to_have_text(totals)
+                toggle.click()
+                expect(menu.get_by_role("option").first).to_have_accessible_name("All topics")
+                expect(menu.locator(".topic-likes")).to_have_text(totals)
+                expect(menu.locator(".topic-name")).to_have_text(names)
+                toggle.click()
+            check(["Unassigned","Optical fields","Quantum inference"],["11,713 likes","6,848 likes","6,848 likes"])
+            page.locator("#year").select_option("2020")
+            check(["Quantum inference","Optical fields","Unassigned"],["3,313 likes","1,812 likes","11 likes"])
+            rows.filter(has_text="Unassigned").click()
+            toggle.click()
+            expect(menu.locator(".topic-name")).to_have_text(["Quantum inference","Optical fields","Unassigned"])
+            menu.get_by_role("option",name="All topics",exact=True).click()
+            page.locator("#maxLikes").fill("0")
+            check(["Optical fields","Quantum inference","Unassigned"],["0 likes"]*3)
+            page.get_by_role("button",name="Reset filters").click()
+            check(["Unassigned","Optical fields","Quantum inference"],["11,713 likes","6,848 likes","6,848 likes"])
         finally:
             browser.close()
 
@@ -236,5 +277,7 @@ def test_browse_full_population_and_change_projection(fixture_url,mobile):
             page.goto(fixture_url+"first/")
             expect(page.locator("#count")).to_have_text("48 visible")
             expect(page.get_by_role("link",name="Seed 42 results")).to_have_attribute("href","display-map.md")
+            page.get_by_role("button",name="Topics",exact=True).click()
+            expect(page.locator("#side .topic-likes")).to_have_text(["11,713 likes","6,848 likes","6,848 likes"])
         assert not failures,failures
         browser.close()

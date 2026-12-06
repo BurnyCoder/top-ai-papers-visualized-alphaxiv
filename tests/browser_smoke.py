@@ -1,5 +1,6 @@
 """Exercise the published site's normal controls in a real desktop and mobile Chromium browser."""
 import argparse
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path
@@ -63,6 +64,25 @@ def check_like_sizes(page, papers):
     page.get_by_role("button", name="Reset", exact=True).click()
 
 
+def check_topic_order(page,papers):
+    """Compare every menu total and visible topic row with a fresh sum of the matching records."""
+    for year in ("",max(p["date"][:4] for p in papers)):
+        page.locator("#year").select_option(year)
+        page.locator("#topicTab").click()
+        totals=Counter()
+        for paper in papers:
+            if not year or paper["date"][:4]==year:
+                totals[paper["cluster"]]+=paper["likes"]
+        options=page.locator("#cluster option").evaluate_all("opts=>opts.slice(1).map(o=>[Number(o.value),o.textContent])")
+        sums=[totals[group] for group,_ in options]
+        assert sums==sorted(totals.values(),reverse=True)+[0]*(len(options)-len(totals))
+        def text(value):
+            return f"{value:,} like" if value==1 else f"{value:,} likes"
+        assert all(label.endswith(" · "+text(totals[group])) for group,label in options)
+        assert page.locator("#sideBody .topic-likes").all_text_contents()==[text(value) for value in sums[:len(totals)]]
+    page.get_by_role("button",name="Reset",exact=True).click()
+
+
 def run(url,channel,shots):
     url=url.rstrip("/")+"/"
     data=remote_catalog(url)
@@ -84,6 +104,7 @@ def run(url,channel,shots):
         threshold=data.get("threshold_exclusive",100)
         expect(page.locator("#likes")).to_have_value(str(threshold+1))
         expect(page.locator("#subtitle")).to_contain_text(f"more than {threshold} likes")
+        check_topic_order(page,papers)
         check_like_sizes(page, papers)
         if data.get("controls"):
             for mode in ("pca","shuffled","umap"):

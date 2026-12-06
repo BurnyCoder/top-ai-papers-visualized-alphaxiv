@@ -3,8 +3,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Search and explore a dated semantic map of every paper on the public alphaXiv feed.">
   <title>All alphaXiv papers · Paper Atlas</title>
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6a64f2d48d1b"><link rel="stylesheet" href="full.css?v=d56c44f9a4b7">
-  <script type="module" src="explore.js?v=38ab5d5f1e03"></script>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6a64f2d48d1b"><link rel="stylesheet" href="full.css?v=36c71a6adf81">
+  <script type="module" src="explore.js?v=27dbcd5c2e14"></script>
 </head><body>
   <header class="mast"><div class="wrap top"><a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
     <nav aria-label="Research resources"><select id="edition" aria-label="Atlas edition"><option value="./">All papers</option><option value="../over-10/">Over 10 likes</option><option value="../over-20/">Over 20 likes</option><option value="../over-50/">Over 50 likes</option><option value="../">Over 100 likes</option></select><a id="report" href="paper.pdf">Paper ↗</a><a id="hub" href="https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas">Dataset ↗</a></nav>
@@ -36,7 +36,7 @@
         <div class="plotfoot"><span id="sizeKey" role="group" aria-label="Likes per paper"><span>Likes per paper</span></span><span>Color shows topic</span></div>
         <div id="layoutScore" aria-live="polite"></div>
       </section>
-      <aside class="side" aria-label="Explore topics and papers"><div class="tabs" role="group" aria-label="Browse by"><button id="paperTab" aria-pressed="true">Papers</button><button id="topicTab" aria-pressed="false">Topics</button></div><div class="sidebody" id="side" aria-live="polite"></div></aside>
+      <aside class="side" aria-label="Explore topics and papers"><div class="tabs" role="group" aria-label="Browse by"><button id="paperTab" aria-pressed="true" disabled>Papers</button><button id="topicTab" aria-pressed="false" disabled>Topics</button></div><div class="sidebody" id="side" aria-live="polite"></div></aside>
     </div>
     <footer><span id="note"></span><div><a id="csv">Download CSV ↓</a><a href="progress.html">Run details</a><a href="https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv">Source ↗</a></div></footer>
   </main>
