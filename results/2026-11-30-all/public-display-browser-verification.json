@@ -1,0 +1,27 @@
+{
+  "snapshot": "2026-11-30-all",
+  "version": "c43535fc61499da090ef65c9308b5ed3a9eba37d",
+  "url": "https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/",
+  "verified_at": "2026-12-06T00:43:55+00:00",
+  "layouts": [
+    "umap",
+    "pca",
+    "shuffle"
+  ],
+  "browser": [
+    {
+      "viewport": "desktop",
+      "all_points": 3502876,
+      "low_id": "01a22e87-7b7a-75e1-8253-bebe4293f65e",
+      "high_id": "019644e8-4d48-7a86-a3b9-4cf9d8eadfe1",
+      "neighbors_per_paper": 10
+    },
+    {
+      "viewport": "mobile",
+      "all_points": 3502876,
+      "low_id": "01a22e87-7b7a-75e1-8253-bebe4293f65e",
+      "high_id": "019644e8-4d48-7a86-a3b9-4cf9d8eadfe1",
+      "neighbors_per_paper": 10
+    }
+  ]
+}
