@@ -7,6 +7,8 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 
 from atlas.batch_run import artifacts
@@ -17,10 +19,15 @@ from atlas.io import file_hash,save_json,write_census
 
 
 def test_installed_page_requests_the_current_script_and_styles(tmp_path):
-    install_site(tmp_path,"fixture",base="web/")
+    table=tmp_path/"papers.parquet"
+    pq.write_table(pa.table({"cluster":[2,-1,2,4],"likes":pa.array([2**30,1,2**30,0],type=pa.int32())}),table)
+    install_site(tmp_path,"fixture",base="web/",paper_table=table)
     page=(tmp_path/"index.html").read_text(encoding="utf-8")
     for asset in ("atlas.css","full.css","explore.js"):
         assert f'"{asset}?v={file_hash(tmp_path/asset)[:12]}"' in page
+    totals=tmp_path/"topic-likes.json"
+    assert json.loads(totals.read_bytes())=={"-1":1,"2":2**31,"4":0}
+    assert json.loads((tmp_path/"edition.json").read_bytes())["topic_likes"]=="topic-likes.json?v="+file_hash(totals)[:12]
 
 
 def fixture(folder,n=48):
@@ -29,7 +36,7 @@ def fixture(folder,n=48):
              title=("Optical fields" if i<20 else "Quantum inference")+f" record {i}",
              abstract="" if i==2 else "A frozen test abstract.",title_only=i==2,
              authors=["René Åström"] if i%2==0 else ["Han Lee"],topics=["physics.optics"],subjects=["physics.optics"] if i%3 else ["cs.AI"],
-             date=f"{2020+i%3}-04-01",likes=[0,1,11,100,1600][i%5]) for i in range(n)]
+             date=f"{2020+i%3}-04-01",likes=10_000 if i==47 else [0,1,11,100,1600][i%5]) for i in range(n)]
     sha=write_census(folder,papers,compressed=True)
     save_json(folder/"manifest.json",dict(coverage="verified",population="all paper groups",count=n,ended_at="2026-11-30T10:00:00Z",content_sha256=sha))
     labels=np.array([0]*20+[1]*20+[-1]*(n-40),"i4")

@@ -29,7 +29,12 @@ def install_web_assets(destination,names=None):
     assets=PACKAGE/"web"
     paths=assets.iterdir() if names is None else (assets/name for name in names)
     for path in paths:
-        save_bytes(destination/path.name,path.read_bytes().replace(b"\r\n",b"\n"))
+        content=path.read_bytes().replace(b"\r\n",b"\n")
+        if path.name=="index.html":
+            script=(assets/"atlas.js").read_bytes().replace(b"\r\n",b"\n")
+            version=hashlib.sha256(script).hexdigest()[:12].encode("ascii")
+            content=content.replace(b'src="atlas.js"',b'src="atlas.js?v='+version+b'"')
+        save_bytes(destination/path.name,content)
 
 
 def color_for(group):

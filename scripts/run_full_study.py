@@ -159,7 +159,7 @@ def publish_git(folder,phase,report):
             paths.append(presentation)
     if phase=="release":
         paths.extend([ROOT/"docs"/"all",ROOT/"reports"/"all"])
-        paths.extend(ROOT/"docs"/d/"atlas.js" for d in ("","over-10","over-20","over-50"))
+        paths.extend(ROOT/"docs"/d/name for d in ("","over-10","over-20","over-50") for name in ("index.html","atlas.js"))
     with tempfile.TemporaryDirectory(dir=folder/"work") as directory:
         tmp=Path(directory)
         env={**os.environ,"GIT_INDEX_FILE":str(tmp/"git-index")}
@@ -263,7 +263,7 @@ def publish_display_map(folder,*,public_data=None):
         site=work/"display-pages.json"
         if not site.is_file():
             report=f"{HUB}/resolve/{revision}/snapshots/{folder.name}/seed-42-report/paper.pdf"
-            install_site(ROOT/"docs"/"all",folder.name,revision=revision,report=report)
+            install_site(ROOT/"docs"/"all",folder.name,revision=revision,report=report,paper_table=release/"tables/papers.parquet")
             update_readme(ROOT,f"Explore all {verification['papers']:,} papers in the dated full-catalog atlas. "
                           "Point area shows positive like counts and hollow markers show zero likes. "
                           "Seed 42 supplies the layout and topic assignments. The sensitivity runs are deferred. "
