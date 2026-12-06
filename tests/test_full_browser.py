@@ -71,22 +71,50 @@ def test_xyz_depth_order_camera_filters_and_lazy_loading(fixture_url,touch):
             canvas.press("ArrowRight")
         canvas.click(position=center)
         expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
+        x,y=box["x"]+center["x"],box["y"]+center["y"]
+        page.mouse.move(2,2)
+        previous_view=canvas.screenshot()
         if touch:
             session=page.context.new_cdp_session(page)
-            x,y=box["x"]+center["x"],box["y"]+center["y"]
-            original=canvas.screenshot()
-            for kind,points in (("touchStart",[(x-25,y),(x+25,y)]),
-                                ("touchMove",[(x-60,y+10),(x+60,y+10)]),("touchEnd",[])):
-                session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":[
-                    {"x":px,"y":py,"id":j+1} for j,(px,py) in enumerate(points)]})
-            assert canvas.screenshot()!=original
+            for start,end in (([(x,y)],[(x+32,y+20)]),
+                              ([(x-25,y),(x+25,y)],[(x-60,y+10),(x+60,y+10)])):
+                for kind,points in (("touchStart",start),("touchMove",end),("touchEnd",[])):
+                    session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":[
+                        {"x":px,"y":py,"id":j+1} for j,(px,py) in enumerate(points)]})
+                moved=canvas.screenshot()
+                assert moved!=previous_view
+                previous_view=moved
+        else:
+            for pan in (False,True):
+                if pan:
+                    page.keyboard.down("Shift")
+                page.mouse.move(x,y)
+                page.mouse.down()
+                page.mouse.move(x+32,y+20,steps=4)
+                page.mouse.up()
+                if pan:
+                    page.keyboard.up("Shift")
+                page.mouse.move(2,2)
+                moved=canvas.screenshot()
+                assert moved!=previous_view
+                previous_view=moved
+            page.mouse.move(x,y)
+            page.mouse.wheel(0,-320)
+            page.mouse.move(2,2)
+            assert canvas.screenshot()!=previous_view
         camera=canvas.screenshot()
         page.locator("#mode2").click()
         expect(canvas).to_have_attribute("data-view","2d")
         expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
+        canvas.press("ArrowRight")
+        canvas.press("+")
+        plane_camera=canvas.screenshot()
         page.locator("#mode3").click()
         expect(canvas).to_have_attribute("data-view","3d")
         assert canvas.screenshot()==camera and len(requests)==2
+        page.locator("#mode2").click()
+        assert canvas.screenshot()==plane_camera
+        page.locator("#mode3").click()
         page.get_by_role("searchbox").fill("group-004")
         expect(page.locator("#count")).to_have_text("1 visible")
         page.get_by_role("button",name="Fit the map").click()
