@@ -33,6 +33,10 @@ def local_row(web,kind,size,row):
     with gzip.open(web/shard(kind,row//size),"rt",encoding="utf-8") as src:return json.load(src)[row%size]
 
 
+def alpha_url(paper):
+    return "https://www.alphaxiv.org/abs/"+quote(paper["paper_id"],safe="/!'()*")
+
+
 def check_xyz(page,info,manifest,paper,mobile,shots):
     """Open a known paper by tapping its plotted XYZ point after rotating the full public release."""
     canvas=page.locator("#canvas")
@@ -41,6 +45,8 @@ def check_xyz(page,info,manifest,paper,mobile,shots):
     expect(canvas).to_have_attribute("data-view","3d",timeout=300000)
     expect(page.locator("#count")).to_have_text(f"{info['count']:,} visible")
     expect(page.locator("#layoutScore")).to_contain_text(f"{100*manifest['mean_recall']:.2f}%")
+    observation=dict(visible=page.locator("#count").inner_text(),score=page.locator("#layoutScore").inner_text(),
+                     viewer_script=page.locator('script[type="module"]').get_attribute("src"))
     canvas.press("ArrowRight")
     page.screenshot(path=shots/("mobile-3d.png" if mobile else "desktop-3d.png"),full_page=True,timeout=90000)
     page.get_by_role("searchbox").fill(paper["id"])
@@ -52,11 +58,16 @@ def check_xyz(page,info,manifest,paper,mobile,shots):
     else:canvas.click(position=center,timeout=45000)
     expect(page.locator("#side h2")).to_have_text(paper["title"],timeout=45000)
     expect(page.locator("#side .paper-row")).to_have_count(10,timeout=45000)
+    paper_url=alpha_url(paper)
+    expect(page.locator("#side a.external")).to_have_attribute("href",paper_url)
+    observation.update(selected_title=page.locator("#side h2").inner_text(),selected_url=paper_url,
+                       picked_with="tap" if mobile else "click")
     page.get_by_role("button",name="2D",exact=True).click()
     expect(canvas).to_have_attribute("data-view","2d")
     expect(page.locator("#side h2")).to_have_text(paper["title"])
     expect(page.locator("#count")).to_have_text("1 visible")
     page.get_by_role("button",name="Reset filters").click()
+    return observation
 
 
 def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=False):
@@ -101,8 +112,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                     expect(result.locator(".paper-likes")).to_have_text(f"{like_count:,} {'like' if like_count==1 else 'likes'}")
                     result.click()
                     expect(page.locator("#side h2")).to_have_text(paper["title"],timeout=45000)
-                    paper_url="https://www.alphaxiv.org/abs/"+quote(paper["paper_id"],safe="/!'()*")
-                    expect(page.locator("#side a.external")).to_have_attribute("href",paper_url)
+                    expect(page.locator("#side a.external")).to_have_attribute("href",alpha_url(paper))
                     items=page.locator("#side .paper-row")
                     expect(items).to_have_count(10,timeout=45000)
                     actual=items.evaluate_all("es=>es.map(e=>Number(e.dataset.row))")
@@ -113,14 +123,16 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                 eligible=read_json(folder/"manifest.json")["zero_likes"]
                 expect(page.locator("#count")).to_have_text(f"{eligible:,} visible",timeout=45000)
                 page.get_by_role("button",name="Reset filters").click()
-                if xyz:check_xyz(page,info,read_json(web/"umap3d"/"manifest.json"),highest,mobile,shots)
+                spatial=check_xyz(page,info,read_json(web/"umap3d"/"manifest.json"),highest,mobile,shots) if xyz else None
                 if not mobile:
                     for key in ("pca","shuffle","umap"):
                         page.locator("#projection").select_option(key)
                         expect(page.locator("#layoutScore")).to_contain_text(f"{100*info['recall'][key]:.2f}%",timeout=240000)
                 if errors:raise ValueError("Browser errors: "+" / ".join(errors))
-                verified.append(dict(viewport="mobile" if mobile else "desktop",all_points=info["count"],
-                                     low_id=lowest["id"],high_id=highest["id"],neighbors_per_paper=10))
+                observed=dict(viewport="mobile" if mobile else "desktop",all_points=info["count"],
+                              low_id=lowest["id"],high_id=highest["id"],neighbors_per_paper=10)
+                if spatial:observed["umap_3d"]=spatial
+                verified.append(observed)
             finally:browser.close()
     result=dict(snapshot=folder.name,version=version,url=url,verified_at=now(),layouts=["umap","pca","shuffle"],browser=verified)
     if xyz:
