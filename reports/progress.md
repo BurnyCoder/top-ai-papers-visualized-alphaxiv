@@ -2,7 +2,7 @@
 
 <!-- umap3d-status:start -->
 
-The exploratory 3D run has started on the frozen All papers graph. A restart fixture recovered the exact uninterrupted XYZ coordinates. Desktop and touch fixtures exercised depth-aware selection, camera restoration and download retry. [Protocol](all/umap-3d.md) · [Numerical test](../tests/test_umap3d.py) · [Browser tests](../tests/test_full_browser.py)
+The All papers 3D fit, neighbor measurement and coordinate publication are complete. [Measured results](all/umap-3d.md) · [Explorer](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/)
 
 <!-- umap3d-status:end -->
 
