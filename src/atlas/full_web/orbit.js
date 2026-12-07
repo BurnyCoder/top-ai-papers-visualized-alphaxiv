@@ -15,8 +15,10 @@ export class Orbit {
   }
   fit(bounds,width,height) {
     this.center=[0,1,2].map(axis=>(bounds[axis*2]+bounds[axis*2+1])/2);
-    const extent=Math.hypot(bounds[1]-bounds[0],bounds[3]-bounds[2],bounds[5]-bounds[4]);
-    this.scale=Math.max(.001,Math.min(1e6,(Math.min(width,height)-45)/Math.max(extent,.001)));
+    // Project the visible bounding box onto the same right and up axes used by the point shader.
+    const dx=bounds[1]-bounds[0],dy=bounds[3]-bounds[2],dz=bounds[5]-bounds[4];
+    const span=axis=>Math.abs(this.basis[axis])*dx+Math.abs(this.basis[axis+3])*dy+Math.abs(this.basis[axis+6])*dz;
+    this.scale=Math.max(.001,Math.min(1e6,(width-45)/Math.max(.001,span(0)),(height-45)/Math.max(.001,span(1))));
   }
   pan(dx,dy) {
     for(let i=0;i<3;i++)this.center[i]+=(-dx*this.basis[3*i]+dy*this.basis[3*i+1])/this.scale;

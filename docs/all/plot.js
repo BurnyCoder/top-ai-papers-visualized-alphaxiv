@@ -1,5 +1,5 @@
 // Flat typed arrays keep coordinates on screen while titles and abstracts stay in on-demand shards.
-import {Orbit,PickBuffer} from "./orbit.js?v=01407921169b";
+import {Orbit,PickBuffer} from "./orbit.js?v=c16c548d198b";
 const vertex=`#version 300 es
 precision highp float;
 in vec2 point; in vec3 xyz,color; in float likes; in float visible;

@@ -26,7 +26,7 @@ def fixture_url(tmp_path_factory,request):
     angle=np.arange(info["count"])*2*np.pi/info["count"]
     coords=np.column_stack((np.cos(angle),np.sin(angle),np.zeros_like(angle))).astype("<f4")
     # These like-sized markers coincide head-on. A half-turn reverses their depth ordering.
-    coords[4]=[0,0,-1];coords[9]=[0,0,1]
+    coords[4]=[0,0,-4];coords[9]=[0,0,4]
     identity={key:info[key] for key in ("snapshot","count","ordered_group_sha256","seed")}
     export_tiles(release/"web"/"umap3d",coords,dict(identity,n_components=3),
                  dict(matched_neighbors=120,mean_recall=.25),info["point_chunk"])
@@ -65,11 +65,23 @@ def test_xyz_depth_order_camera_filters_and_lazy_loading(fixture_url,touch):
         canvas.scroll_into_view_if_needed()
         box=canvas.bounding_box()
         center={"x":box["width"]/2,"y":box["height"]/2}
-        canvas.tap(position=center) if touch else canvas.click(position=center)
+        pick=canvas.tap if touch else canvas.click
+        # The circular XY rim fills the smaller viewport dimension. Depth initially points toward the viewer.
+        rim=(min(box["width"],box["height"])-45)/2
+        pick(position={"x":center["x"],"y":center["y"]-rim})
+        expect(page.locator("#side h2")).to_have_text("Optical fields record 12")
+        pick(position=center)
         expect(page.locator("#side h2")).to_have_text("Optical fields record 9")
-        for _ in range(12):
+        for _ in range(6):
             canvas.press("ArrowRight")
-        canvas.click(position=center)
+        # At a quarter turn the full eight-unit Z extent runs horizontally across the screen.
+        canvas.press("Home")
+        turned_scale=min((box["width"]-45)/8,(box["height"]-45)/2)
+        pick(position={"x":center["x"]+4*turned_scale,"y":center["y"]})
+        expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
+        for _ in range(6):
+            canvas.press("ArrowRight")
+        pick(position=center)
         expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
         x,y=box["x"]+center["x"],box["y"]+center["y"]
         page.mouse.move(2,2)

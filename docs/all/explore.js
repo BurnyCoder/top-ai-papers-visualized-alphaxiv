@@ -1,5 +1,5 @@
 import {Catalog,alphaLink,pool,readXYZ} from "./data.js?v=3428c2c93d12";
-import {Plot,radius} from "./plot.js?v=680376c90265";
+import {Plot,radius} from "./plot.js?v=3303c75e2b5d";
 
 const el=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("en-US");
