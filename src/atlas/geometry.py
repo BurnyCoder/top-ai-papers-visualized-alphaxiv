@@ -96,7 +96,7 @@ def original_neighbors(vectors):
 def projection(vectors, indices, distances, dim, seed):
     """The precomputed exact graph is shared, but each dimension and seed gets its own optimizer."""
     from umap import UMAP
-    reducer = UMAP(n_components=dim,n_neighbors=indices.shape[1],metric="cosine",min_dist=.1 if dim==2 else 0.,
+    reducer = UMAP(n_components=dim,n_neighbors=indices.shape[1],metric="cosine",min_dist=.1 if dim in (2,3) else 0.,
                    random_state=seed,n_jobs=1,force_approximation_algorithm=True,compatibility_layout=True,
                    precomputed_knn=(indices.copy(), distances.copy(), None))
     with warnings.catch_warnings():

@@ -4,6 +4,38 @@ export const folderKey = (kind,n) => kind+"/"+Math.floor(n/256)+"/"+n+".json.gz"
 export const alphaLink = id => "https://www.alphaxiv.org/abs/"+id.split("/").map(encodeURIComponent).join("/");
 const utf8 = new TextDecoder();
 
+export async function pool(count,work) {
+  let cursor=0,stopped=false;
+  await Promise.all(Array.from({length:Math.min(5,count)},async()=>{
+    try {while(!stopped&&cursor<count)await work(cursor++);}
+    catch(error){stopped=true;throw error;}
+  }));
+}
+
+export async function readXYZ(url,catalog) {
+  const response=await fetch(url);
+  if(!response.ok)throw Error("Could not load the 3D manifest");
+  const manifest=await response.json(),info=catalog.info,n=info.count,chunk=info.point_chunk;
+  const {bounds,tile_sha256:hashes,matched_neighbors:hits}=manifest;
+  if(manifest.version!==1||manifest.snapshot!==info.snapshot||manifest.count!==n||
+     manifest.ordered_group_sha256!==info.ordered_group_sha256||manifest.seed!==42||manifest.n_components!==3||
+     manifest.point_chunk!==chunk||manifest.dtype!=="<f4"||!Array.isArray(bounds)||bounds.length!==6||
+     !bounds.every(Number.isFinite)||[0,2,4].some(i=>bounds[i]>bounds[i+1])||
+     !Array.isArray(hashes)||hashes.length!==Math.ceil(n/chunk)||!Number.isInteger(hits)||hits<0||hits>n*10||
+     manifest.possible_matches!==n*10||manifest.mean_recall!==hits/(n*10))
+    throw Error("The 3D release does not match this paper catalog");
+  const coords=new Float32Array(3*n);
+  await pool(hashes.length,async j=>{
+    const bytes=await catalog.bytes(new URL(j+".bin.gz",url));
+    if(bytes.byteLength!==12*Math.min(chunk,n-j*chunk))throw Error("Incomplete 3D map tile");
+    const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+    const hex=Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");
+    if(hex!==hashes[j])throw Error("3D map tile checksum differs");
+    coords.set(new Float32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4),3*j*chunk);
+  });
+  return {coords,manifest};
+}
+
 function integer(bytes,cursor) {
   let result=0, factor=1;
   for (;;) {

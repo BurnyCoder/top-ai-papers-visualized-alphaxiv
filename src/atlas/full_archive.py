@@ -24,7 +24,8 @@ EVIDENCE_FILES=("raw-group-discrepancy.json","group-identity-evidence.json","ind
                 "public-display-browser-verification.json","display-checksums.json","pca-baseline-recall.json",
                 "pca-restarts.json","layout-recall.json","layout-timing.json","umap-clustering-timing.json",
                 "public-layout-verification.json","naming-recovery.json","public-search-verification.json","export-timing.json",
-                "naming-citation-audit.json","accepted-citation-verification.json")
+                "naming-citation-audit.json","accepted-citation-verification.json","umap-3d.json",
+                "public-umap-3d-verification.json","public-umap-3d-browser-verification.json")
 
 # Offline first-map builds consume measured seed-42 results, the census and the control coordinates.
 DISPLAY_INPUTS=("manifest.json","papers.jsonl.gz","display-seed.json","seed-schedule.json","display-map-audit.json",
@@ -151,6 +152,8 @@ def stage_release(folder,target,report):
     for name in EVIDENCE_FILES:
         if (folder/name).is_file():place(folder/name,target/name)
     for name in numerical_files():place(root/name,target/"numeric"/name)
+    if (folder/"umap-3d.json").is_file():
+        place(root/"seed-42"/"xyz.npy",target/"numeric"/"seed-42"/"xyz.npy")
     split_vectors(root/"embeddings.npy",target/"embeddings",read_json(folder/"embedding-info.json")["vectors_sha256"])
     for name in ("web","tables","seed-42-report"):
         for src in (root/"release"/name).rglob("*"):
@@ -180,6 +183,9 @@ def restore_source(source,folder,*,with_vectors=True,display_only=False):
     root=artifacts(folder)
     optional=[n for n in EVIDENCE_FILES if n in listing["files"]]
     required=DISPLAY_INPUTS if display_only else [*METADATA,*optional,*("numeric/"+n for n in numerical_files())]
+    if "umap-3d.json" in optional:
+        required=[*required,"numeric/seed-42/xyz.npy"]
+        if display_only:required.append("umap-3d.json")
     for name in required:
         src=source/name
         if file_hash(src)!=listing["files"][name]["sha256"]:raise ValueError(f"Frozen checksum differs for {name}")

@@ -1,4 +1,4 @@
-import {Catalog,alphaLink} from "./data.js";
+import {Catalog,alphaLink,pool,readXYZ} from "./data.js";
 import {Plot,radius} from "./plot.js";
 
 const el=id=>document.getElementById(id);
@@ -12,10 +12,6 @@ function button(label,cls,click){const b=node("button",label,cls);b.type="button
 function link(label,url){const a=node("a",label,"external");a.href=url;a.target="_blank";a.rel="noopener";return a;}
 function option(target,label,value=label){const o=node("option",label);o.value=value;target.append(o);}
 async function json(url,options){const r=await fetch(url,options);if(!r.ok)throw Error("Could not load "+url);return r.json();}
-async function pool(count,work) {
-  let cursor=0;
-  await Promise.all(Array.from({length:Math.min(5,count)},async()=>{while(cursor<count)await work(cursor++);}));
-}
 
 function topicStats(topic){
   const stats=node("small",undefined,"topic-stats");
@@ -249,7 +245,7 @@ async function main(){
     if(queryStatus)return;
     const ticket=++renderSeq;sel=i;plot.selected=i;tab="papers";tabVisual();
     if(focus&&plot.live[i]&&plot.visible[i]){
-      plot.cx=plot.xy[i*2];plot.cy=plot.xy[i*2+1];plot.draw();
+      plot.focusPaper(i);
     }else plot.highlight();
     const side=el("side");side.replaceChildren(node("p","Loading paper…"));
     try{
@@ -280,16 +276,12 @@ async function main(){
     }catch{/* The selected-paper panel provides a retryable metadata lookup. */}},120);
   }
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-  plot=new Plot(el("canvas"),el("overlay"),info,{hover,select:selectPaper});
+  const fit=()=>plot.fitVisible(displayed);
+  plot=new Plot(el("canvas"),el("overlay"),info,{hover,select:selectPaper,fit});
   const topicMenu=installTopicMenu(topicRanking,()=>{dismiss();filter(true);});
   tabVisual();
   el("plus").onclick=()=>plot.zoom(1.5);el("minus").onclick=()=>plot.zoom(1/1.5);
-  el("fit").onclick=()=>{
-    if(!displayed||displayed===n){plot.fit();return;}
-    let x=Infinity,X=-Infinity,y=Infinity,Y=-Infinity;
-    for(let i=0;i<n;i++)if(plot.visible[i]){x=Math.min(x,plot.xy[2*i]);X=Math.max(X,plot.xy[2*i]);y=Math.min(y,plot.xy[2*i+1]);Y=Math.max(Y,plot.xy[2*i+1]);}
-    plot.fit([x,X,y,Y]);
-  };
+  el("fit").onclick=fit;
   el("reset").onclick=reset;
   el("paperTab").onclick=()=>{dismiss();tab="papers";tabVisual();renderList();};
   el("topicTab").onclick=()=>{dismiss();tab="topics";tabVisual();renderList();};
@@ -300,9 +292,48 @@ async function main(){
     timer=setTimeout(()=>showQuery(text,ticket),180);
   };
   for(const id of ["subject","year","likes","maxLikes"])el(id).oninput=()=>{dismiss();filter();};
-  function score(){el("layoutScore").textContent="Seed 42 · "+(100*info.recall[layout]).toFixed(2)+"% of the original ten neighbors retained.";}
+  const dims=el("dimensions"),help=el("viewHelp"),canvas=el("canvas"),planeKeys=canvas.getAttribute("aria-label");
+  let xyzPromise,xyz,umapCamera;
+  function score(){
+    const three=Boolean(plot.spatial),value=three?xyz.manifest.mean_recall:info.recall[layout];
+    el("layoutScore").textContent=(three?"Exploratory 3D UMAP · seed 42":"Seed 42")+" · "+
+      (100*value).toFixed(2)+"% of the original ten neighbors retained"+(three?" in XYZ.":".");
+  }
+  function viewControls(){
+    const three=Boolean(plot.spatial);
+    dims.hidden=!edition.umap3d||el("projection").value!=="umap"||el("projection").disabled;
+    el("mode3").disabled=!plot.gl;
+    el("mode2").setAttribute("aria-pressed",String(!three));el("mode3").setAttribute("aria-pressed",String(three));
+    const keys="3D paper map. Arrow keys rotate, Shift and arrows pan, plus and minus zoom, Home fits visible papers.";
+    canvas.setAttribute("aria-label",three?keys:planeKeys);
+    help.textContent=dims.hidden?"":!plot.gl?"3D requires WebGL2 in this browser.":three?
+      "Drag to rotate. Shift-drag or use two fingers to pan. Scroll or pinch to zoom.":"";
+    help.hidden=!help.textContent;
+  }
+  async function setDimension(three){
+    const ticket=++changeLayout;
+    if(three){
+      help.hidden=false;help.textContent="Loading 3D coordinates…";
+      try{
+        xyzPromise??=readXYZ(new URL(edition.umap3d,location.href),api).catch(error=>{xyzPromise=null;throw error;});
+        xyz=await xyzPromise;
+      }catch(error){
+        if(ticket===changeLayout){
+          help.replaceChildren(node("span",error.message),button("Retry 3D","textbutton",()=>setDimension(true)));
+        }
+        return;
+      }
+    }
+    if(ticket!==changeLayout)return;
+    const first=three&&!plot.orbit;
+    plot.dimension(three,xyz);
+    if(first&&displayed>0&&displayed<n)plot.fitVisible(displayed);
+    score();viewControls();
+  }
+  el("mode2").onclick=()=>setDimension(false);el("mode3").onclick=()=>setDimension(true);
   el("projection").onchange=async()=>{
     const which=el("projection").value,ticket=++changeLayout;
+    viewControls();
     try {
       el("layoutScore").textContent="Loading projection…";
       if(!baseXY)baseXY=plot.xy;
@@ -311,8 +342,14 @@ async function main(){
         const b=await api.bytes(which+"/"+j+".bin.gz");coords.set(new Float32Array(b.buffer,b.byteOffset,b.byteLength/4),2*j*info.point_chunk);
       });
       if(ticket!==changeLayout)return;
-      layout=which;plot.positions(coords,info.bounds[which]);score();
-    }catch(error){if(ticket===changeLayout){el("projection").value=layout;el("layoutScore").textContent=error.message;}}
+      if(plot.spatial)plot.dimension(false);
+      if(layout!==which){
+        if(layout==="umap")umapCamera=[plot.cx,plot.cy,plot.scale];
+        plot.positions(coords,info.bounds[which]);
+        if(which==="umap"&&umapCamera){[plot.cx,plot.cy,plot.scale]=umapCamera;plot.draw();}
+      }
+      layout=which;score();viewControls();
+    }catch(error){if(ticket===changeLayout){el("projection").value=layout;el("layoutScore").textContent=error.message;viewControls();}}
   };
   const ordering=api.bytes("rank.bin.gz").then(b=>{
     rank=new Uint32Array(b.buffer,b.byteOffset,b.byteLength/4);
@@ -328,7 +365,7 @@ async function main(){
   });
   await ordering;
   if(ranking?.pending){ranking=null;topicMenu.refresh();}
-  el("projection").disabled=false;score();countText();renderList();
+  el("projection").disabled=false;score();viewControls();countText();renderList();
   document.documentElement.dataset.ready="true";
   const shared=location.hash.match(/^#paper=(.*)$/);
   if(shared){const hits=await api.exact(decodeURIComponent(shared[1]));if(hits.length)selectPaper(hits[0],true);}

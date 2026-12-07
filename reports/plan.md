@@ -1,5 +1,7 @@
 # Implementation plan
 
+The [exploratory 3D display](all/umap-3d.md) adds an independently fitted all-paper layout, its own neighbor-fidelity measurement, on-demand browser coordinates and depth-aware paper selection.
+
 The full-catalog display release is complete. Its public verification covers the frozen paper identities and the desktop and mobile explorer. The remaining registered task is the cross-seed analysis when scheduling resumes. [Release evidence](experiments/2026-11-30-all/display-verification.md) · [Scheduling decision](../results/2026-11-30-all/seed-schedule.json)
 
 The all-papers extension collects the chronological feed across every like count and calculates the exact embedding cost before serving a new map. [Full-catalog protocol](all/preregistration.md) · [Full-catalog run matrix](all/planned-runs.md)

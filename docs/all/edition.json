@@ -2,6 +2,7 @@
   "snapshot": "2026-11-30-all",
   "base": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all/web/",
   "dataset": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all",
+  "umap3d": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/bc50349a42e007fe05f4c5b7852d71b67b3398da/snapshots/2026-11-30-all/web/umap3d/manifest.json",
   "topic_likes": "topic-likes.json?v=75b1bbe7a21c",
   "report": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all/seed-42-report/paper.pdf"
 }

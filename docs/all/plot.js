@@ -1,23 +1,31 @@
 // Flat typed arrays keep coordinates on screen while titles and abstracts stay in on-demand shards.
+import {Orbit,PickBuffer} from "./orbit.js?v=01407921169b";
 const vertex=`#version 300 es
 precision highp float;
-in vec2 point; in vec3 color; in float likes; in float visible;
+in vec2 point; in vec3 xyz,color; in float likes; in float visible;
 uniform vec2 center,viewport; uniform float scale,dpi;
+uniform bool spatial; uniform mat3 basis; uniform vec3 target; uniform float depth;
+flat out highp uint paper;
 out vec3 rgb; out float radius,extent,zero;
 void main(){
-  gl_Position=visible<0.5?vec4(3.,3.,0.,1.):vec4(2.*(point-center)*scale/viewport,0.,1.);
+  vec3 q=spatial?basis*(xyz-target):vec3(point-center,0.);
+  gl_Position=visible<0.5?vec4(3.,3.,3.,1.):vec4(2.*q.xy*scale/viewport,spatial?-q.z/depth:0.,1.);
+  paper=uint(gl_VertexID)+1u;
   radius=likes<=0.?1.35:sqrt(likes/10.); zero=likes<=0.?1.:0.;
   extent=2.*(radius+1.); gl_PointSize=extent*dpi; rgb=color;
 }`;
 const fragment=`#version 300 es
 precision highp float;
+precision highp int;
+uniform bool picking; flat in highp uint paper;
 in vec3 rgb; in float radius,extent,zero; out vec4 pixel;
 void main(){
   float d=length(gl_PointCoord-vec2(.5))*extent;
   float a=1.-smoothstep(max(0.,radius-.42),radius+.42,d);
   if(zero>.5) a*=smoothstep(.35,.9,d);
   if(a<.015)discard;
-  pixel=vec4(rgb,a*.82);
+  if(picking) pixel=vec4(uvec4(paper,paper>>8u,paper>>16u,paper>>24u)&uvec4(255u))/255.;
+  else pixel=vec4(rgb,a*.82);
 }`;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const radius=likes=>likes<=0?1.35:Math.sqrt(likes/10);
@@ -50,7 +58,8 @@ export class Plot {
     gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
     gl.useProgram(p);this.program=p;
     this.buffers={};this.uniforms={};
-    for(const k of ["center","viewport","scale","dpi"])this.uniforms[k]=gl.getUniformLocation(p,k);
+    for(const k of ["center","viewport","scale","dpi","spatial","basis","target","depth","picking"])
+      this.uniforms[k]=gl.getUniformLocation(p,k);
     for(const [key,array,width,type,normal] of [
       ["point",this.xy,2,gl.FLOAT,false],["color",this.colors,3,gl.UNSIGNED_BYTE,true],
       ["likes",this.likes,1,gl.FLOAT,false],["visible",this.visible,1,gl.UNSIGNED_BYTE,false]]) {
@@ -116,17 +125,60 @@ export class Plot {
     for(let i=0;i<this.live.length;i++)if(this.live[i])this.addToGrid(i);
     this.upload("point",array);this.fit();
   }
+  dimension(three,data) {
+    if(three&&!this.orbit){
+      const gl=this.gl,loc=gl.getAttribLocation(this.program,"xyz");
+      this.xyz=data.coords;this.xyzBounds=data.manifest.bounds;
+      this.orbit=new Orbit(this.xyzBounds,this.w,this.h);
+      this.picker=new PickBuffer(gl);
+      this.buffers.xyz=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.buffers.xyz);
+      gl.bufferData(gl.ARRAY_BUFFER,this.xyz,gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0);
+    }
+    this.spatial=three;this.canvas.dataset.view=three?"3d":"2d";
+    this.events.hover(-1,0,0);this.draw();
+  }
+  focusPaper(i) {
+    if(this.spatial)this.orbit.center=Array.from(this.xyz.subarray(3*i,3*i+3));
+    else {this.cx=this.xy[i*2];this.cy=this.xy[i*2+1];}
+    this.draw();
+  }
+  fitVisible(count) {
+    const dimensions=this.spatial?3:2,coords=this.spatial?this.xyz:this.xy;
+    let bounds=this.spatial?this.xyzBounds:this.bounds;
+    if(count>0&&count<this.live.length){
+      bounds=Array.from({length:dimensions},()=>[Infinity,-Infinity]).flat();
+      for(let i=0;i<this.live.length;i++)if(this.visible[i]){
+        for(let d=0;d<dimensions;d++){
+          const value=coords[dimensions*i+d];
+          bounds[d*2]=Math.min(bounds[d*2],value);bounds[d*2+1]=Math.max(bounds[d*2+1],value);
+        }
+      }
+    }
+    if(this.spatial){this.orbit.fit(bounds,this.w,this.h);this.draw();}
+    else this.fit(bounds);
+  }
+  paintGL(picking=false) {
+    const g=this.gl,u=this.uniforms,spatial=Boolean(this.spatial);
+    if(picking){g.disable(g.BLEND);g.disable(g.DITHER);g.clearColor(0,0,0,0);}
+    else {g.enable(g.BLEND);g.enable(g.DITHER);g.clearColor(.949,.957,.929,1);}
+    if(spatial)g.enable(g.DEPTH_TEST);else g.disable(g.DEPTH_TEST);
+    g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
+    g.uniform1i(u.spatial,spatial);g.uniform1i(u.picking,picking);
+    g.uniform2f(u.center,this.cx,this.cy);g.uniform2f(u.viewport,this.w,this.h);
+    g.uniform1f(u.scale,spatial?this.orbit.scale:this.scale);g.uniform1f(u.dpi,this.dpi);
+    if(spatial){
+      g.uniform3fv(u.target,this.orbit.center);g.uniformMatrix3fv(u.basis,false,this.orbit.basis);
+      g.uniform1f(u.depth,this.orbit.depth);
+      g.drawArrays(g.POINTS,0,this.live.length);
+    }else if(this.elements)g.drawElements(g.POINTS,this.live.length,g.UNSIGNED_INT,0);
+    else g.drawArrays(g.POINTS,0,this.live.length);
+  }
   draw() {
     this.serial++;if(this.pending)return;
     this.pending=true;requestAnimationFrame(()=>{
       this.pending=false;
-      if(this.gl) {
-        const g=this.gl,u=this.uniforms;g.clear(g.COLOR_BUFFER_BIT);
-        g.uniform2f(u.center,this.cx,this.cy);g.uniform2f(u.viewport,this.w,this.h);
-        g.uniform1f(u.scale,this.scale);g.uniform1f(u.dpi,this.dpi);
-        if(this.elements)g.drawElements(g.POINTS,this.live.length,g.UNSIGNED_INT,0);
-        else g.drawArrays(g.POINTS,0,this.live.length);
-      }else this.paintCanvas(this.serial);
+      if(this.gl)this.paintGL();else this.paintCanvas(this.serial);
       this.highlight();
     });
   }
@@ -150,11 +202,13 @@ export class Plot {
   highlight() {
     const p=this.pen;p.clearRect(0,0,this.w,this.h);
     if(this.selected<0||!this.visible[this.selected])return;
-    const i=this.selected,x=this.sx(this.xy[2*i]),y=this.sy(this.xy[2*i+1]);
+    const i=this.selected,[x,y]=this.spatial?this.orbit.project(this.xyz,i,this.w,this.h):
+      [this.sx(this.xy[2*i]),this.sy(this.xy[2*i+1])];
     p.beginPath();p.arc(x,y,radius(this.likes[i])+3,0,Math.PI*2);p.lineWidth=4.5;p.strokeStyle="white";p.stroke();
     p.lineWidth=2;p.strokeStyle="#153c31";p.stroke();
   }
   nearest(px,py) {
+    if(this.spatial)return this.picker.paperAt(px,py,this);
     const wx=this.cx+(px-this.w/2)/this.scale,wy=this.cy-(py-this.h/2)/this.scale;
     const reach=(radius(this.info.likes[1])+7)/this.scale,[x,X,y,Y]=this.bounds;
     let winner=-1,best=Infinity,inside=false,score=-Infinity;
@@ -172,33 +226,61 @@ export class Plot {
   }
   controls() {
     const c=this.canvas,pos=e=>{const r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
-    let drag=null,hoverFrame=0;
+    const pointers=new Map();
+    let hoverFrame=0;
     this.zoom=(factor,x=this.w/2,y=this.h/2)=>{
+      if(this.spatial){this.orbit.zoom(factor,x,y,this.w,this.h);this.draw();return;}
       const old=this.scale;this.scale=clamp(old*factor,.001,1000000);
       this.cx+=(x-this.w/2)*(1/old-1/this.scale);this.cy-=(y-this.h/2)*(1/old-1/this.scale);this.draw();
     };
     c.onwheel=e=>{e.preventDefault();this.zoom(Math.exp(clamp(-e.deltaY*.0015,-1,1)),...pos(e));};
-    c.onpointerdown=e=>{drag={xy:pos(e),moved:false,origin:pos(e)};c.setPointerCapture(e.pointerId);};
+    c.oncontextmenu=e=>{if(this.spatial)e.preventDefault();};
+    c.onpointerdown=e=>{
+      const xy=pos(e);
+      pointers.set(e.pointerId,{xy,origin:xy,moved:false,pan:e.shiftKey||e.button===2});
+      if(pointers.size>1)for(const p of pointers.values())p.moved=true;
+      c.setPointerCapture(e.pointerId);
+    };
     c.onpointermove=e=>{
-      const [x,y]=pos(e);
+      const [x,y]=pos(e),drag=pointers.get(e.pointerId);
       if(drag){
         drag.moved ||= Math.hypot(x-drag.origin[0],y-drag.origin[1])>4;
-        if(drag.moved){this.cx-=(x-drag.xy[0])/this.scale;this.cy+=(y-drag.xy[1])/this.scale;this.draw();}
+        const [lastX,lastY]=drag.xy,dx=x-lastX,dy=y-lastY;
+        if(this.spatial&&pointers.size===2){
+          const other=[...pointers.values()].find(p=>p!==drag).xy;
+          const before=Math.hypot(lastX-other[0],lastY-other[1]),after=Math.hypot(x-other[0],y-other[1]);
+          if(before>1&&after>1)this.orbit.zoom(after/before,(lastX+other[0])/2,(lastY+other[1])/2,this.w,this.h);
+          this.orbit.pan(dx/2,dy/2);this.draw();
+        }else if(drag.moved){
+          if(!this.spatial){this.cx-=dx/this.scale;this.cy+=dy/this.scale;}
+          else if(drag.pan||e.shiftKey)this.orbit.pan(dx,dy);
+          else this.orbit.rotate(dx*.008,-dy*.008);
+          this.draw();
+        }
         drag.xy=[x,y];this.events.hover(-1,x,y);
       }else{
         cancelAnimationFrame(hoverFrame);
         hoverFrame=requestAnimationFrame(()=>this.events.hover(this.nearest(x,y),x,y));
       }
     };
-    c.onpointerup=e=>{if(drag&&!drag.moved){const p=this.nearest(...pos(e));if(p>=0)this.events.select(p);}drag=null;};
-    c.onpointercancel=()=>{drag=null;};c.onpointerleave=()=>this.events.hover(-1,0,0);
+    c.onpointerup=e=>{
+      const drag=pointers.get(e.pointerId);pointers.delete(e.pointerId);
+      if(drag&&!drag.moved&&e.button===0){const p=this.nearest(...pos(e));if(p>=0)this.events.select(p);}
+    };
+    c.onlostpointercapture=c.onpointercancel=e=>pointers.delete(e.pointerId);
+    c.onpointerleave=()=>this.events.hover(-1,0,0);
     c.onkeydown=e=>{
       if(e.key==="+"||e.key==="=")this.zoom(1.5);else if(e.key==="-")this.zoom(1/1.5);
       else if(e.key.startsWith("Arrow")){
-        if(e.key==="ArrowLeft")this.cx-=45/this.scale;if(e.key==="ArrowRight")this.cx+=45/this.scale;
-        if(e.key==="ArrowUp")this.cy+=45/this.scale;if(e.key==="ArrowDown")this.cy-=45/this.scale;
+        const dx=Number(e.key==="ArrowRight")-Number(e.key==="ArrowLeft");
+        const dy=Number(e.key==="ArrowUp")-Number(e.key==="ArrowDown");
+        if(this.spatial&&e.shiftKey)this.orbit.pan(-dx*45,dy*45);
+        else if(this.spatial)this.orbit.rotate(dx*Math.PI/12,dy*Math.PI/12);
+        else {this.cx+=dx*45/this.scale;this.cy+=dy*45/this.scale;}
         this.draw();
-      }else return;e.preventDefault();
+      }else if(e.key==="Home")this.events.fit();
+      else return;
+      e.preventDefault();
     };
   }
 }

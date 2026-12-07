@@ -1,5 +1,7 @@
 # Full-catalog run matrix
 
+The [exploratory 3D display](umap-3d.md) adds a separate seed-42 fit on the frozen graph, an XYZ neighbor-recall measurement and an interactive view.
+
 | Stage | Inputs and comparison | Completion evidence |
 |---|---|---|
 | Metadata collection | Production Recent feed, independent page sizes 200 and 197, shared first-publication upper bound | Persisted endpoint observations, rank accounting, exact differences of group IDs, frozen metadata hash |

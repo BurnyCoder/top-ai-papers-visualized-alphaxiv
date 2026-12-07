@@ -4,7 +4,9 @@ from io import BytesIO
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from threading import Thread
+from time import monotonic
 
+import numpy as np
 import pytest
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
@@ -19,7 +21,15 @@ def fixture_url(tmp_path_factory,request):
     with pytest.MonkeyPatch.context() as settings:
         if hasattr(request,"param"):
             settings.setattr("atlas.full_export.LIGHT",request.param)
-        release,_=fixture(folder)
+        release,info=fixture(folder)
+    from atlas.umap3d import export_tiles
+    angle=np.arange(info["count"])*2*np.pi/info["count"]
+    coords=np.column_stack((np.cos(angle),np.sin(angle),np.zeros_like(angle))).astype("<f4")
+    # These like-sized markers coincide head-on. A half-turn reverses their depth ordering.
+    coords[4]=[0,0,-1];coords[9]=[0,0,1]
+    identity={key:info[key] for key in ("snapshot","count","ordered_group_sha256","seed")}
+    export_tiles(release/"web"/"umap3d",coords,dict(identity,n_components=3),
+                 dict(matched_neighbors=120,mean_recall=.25),info["point_chunk"])
     install_site(release,folder.name,base="web/",paper_table=release/"tables/papers.parquet")
     install_site(release/"first",folder.name,base="../web/",report="display-map.md")
     handler=functools.partial(SimpleHTTPRequestHandler,directory=release)
@@ -32,6 +42,121 @@ def fixture_url(tmp_path_factory,request):
         server.shutdown()
         server.server_close()
         thread.join()
+
+
+@pytest.mark.parametrize("touch",[False, True])
+def test_xyz_depth_order_camera_filters_and_lazy_loading(fixture_url,touch):
+    with sync_playwright() as pw:
+        channel=os.getenv("ATLAS_BROWSER_CHANNEL","msedge" if os.name=="nt" else "chromium")
+        browser=pw.chromium.launch(channel=channel,args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+        page=browser.new_page(viewport={"width":390 if touch else 1200,"height":850},has_touch=touch)
+        requests=[];errors=[]
+        page.on("request",lambda req:requests.append(req.url) if "/umap3d/" in req.url else None)
+        page.on("pageerror",lambda error:errors.append(str(error)))
+        page.goto(fixture_url)
+        canvas=page.locator("#canvas")
+        expect(page.locator("#count")).to_have_text("48 visible")
+        expect(page.locator("#mode3")).to_be_enabled()
+        assert requests==[]
+        page.locator("#mode3").click()
+        expect(canvas).to_have_attribute("data-view","3d")
+        expect(page.locator("#layoutScore")).to_contain_text("25.00%")
+        assert len(requests)==2
+        canvas.scroll_into_view_if_needed()
+        box=canvas.bounding_box()
+        center={"x":box["width"]/2,"y":box["height"]/2}
+        canvas.tap(position=center) if touch else canvas.click(position=center)
+        expect(page.locator("#side h2")).to_have_text("Optical fields record 9")
+        for _ in range(12):
+            canvas.press("ArrowRight")
+        canvas.click(position=center)
+        expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
+        x,y=box["x"]+center["x"],box["y"]+center["y"]
+        page.mouse.move(2,2)
+        previous_view=canvas.screenshot()
+        if touch:
+            session=page.context.new_cdp_session(page)
+            for start,end in (([(x,y)],[(x+32,y+20)]),
+                              ([(x-25,y),(x+25,y)],[(x-60,y+10),(x+60,y+10)])):
+                for kind,points in (("touchStart",start),("touchMove",end),("touchEnd",[])):
+                    session.send("Input.dispatchTouchEvent",{"type":kind,"touchPoints":[
+                        {"x":px,"y":py,"id":j+1} for j,(px,py) in enumerate(points)]})
+                moved=canvas.screenshot()
+                assert moved!=previous_view
+                previous_view=moved
+        else:
+            for pan in (False,True):
+                if pan:
+                    page.keyboard.down("Shift")
+                page.mouse.move(x,y)
+                page.mouse.down()
+                page.mouse.move(x+32,y+20,steps=4)
+                page.mouse.up()
+                if pan:
+                    page.keyboard.up("Shift")
+                page.mouse.move(2,2)
+                moved=canvas.screenshot()
+                assert moved!=previous_view
+                previous_view=moved
+            page.mouse.move(x,y)
+            page.mouse.wheel(0,-320)
+            page.mouse.move(2,2)
+            assert canvas.screenshot()!=previous_view
+        camera=canvas.screenshot()
+        page.locator("#mode2").click()
+        expect(canvas).to_have_attribute("data-view","2d")
+        expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
+        canvas.press("ArrowRight")
+        canvas.press("+")
+        plane_camera=canvas.screenshot()
+        page.locator("#mode3").click()
+        expect(canvas).to_have_attribute("data-view","3d")
+        assert canvas.screenshot()==camera and len(requests)==2
+        page.locator("#mode2").click()
+        assert canvas.screenshot()==plane_camera
+        page.locator("#mode3").click()
+        page.get_by_role("searchbox").fill("group-004")
+        expect(page.locator("#count")).to_have_text("1 visible")
+        page.get_by_role("button",name="Fit the map").click()
+        canvas.click(position=center)
+        expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
+        page.locator("#projection").select_option("pca")
+        expect(page.locator("#dimensions")).to_be_hidden()
+        expect(canvas).to_have_attribute("data-view","2d")
+        expect(page.locator("#count")).to_have_text("1 visible")
+        assert not errors,errors
+        browser.close()
+
+
+def test_xyz_loading_can_be_superseded_and_retried(fixture_url):
+    with sync_playwright() as pw:
+        channel=os.getenv("ATLAS_BROWSER_CHANNEL","msedge" if os.name=="nt" else "chromium")
+        browser=pw.chromium.launch(channel=channel,args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+        page=browser.new_page()
+        pending=[]
+        page.route("**/umap3d/0.bin.gz",lambda route:pending.append(route))
+        def waiting_tile():
+            deadline=monotonic()+8
+            while not pending and monotonic()<deadline:page.wait_for_timeout(15)
+            assert pending,"The browser did not request the XYZ tile"
+            return pending.pop()
+        page.goto(fixture_url)
+        canvas=page.locator("#canvas")
+        page.locator("#mode3").click()
+        expect(page.locator("#viewHelp")).to_contain_text("Loading")
+        with page.expect_response("**/umap3d/0.bin.gz"):
+            page.locator("#mode2").click()
+            waiting_tile().fulfill(status=503,body="temporary failure")
+        expect(canvas).to_have_attribute("data-view","2d")
+        page.locator("#mode3").click()
+        waiting_tile().fulfill(status=200,body=b"truncated")
+        retry=page.get_by_role("button",name="Retry 3D")
+        expect(retry).to_be_visible()
+        expect(page.locator("#count")).to_have_text("48 visible")
+        page.unroute("**/umap3d/0.bin.gz")
+        retry.click()
+        expect(canvas).to_have_attribute("data-view","3d")
+        browser.close()
 
 
 # Give the delayed paper its own metadata request. Other browser checks use production shards.
@@ -212,6 +337,8 @@ def test_browse_full_population_and_change_projection(fixture_url,mobile):
         assert page.locator("#canvas").bounding_box()["height"]>=300
         if mobile:
             assert page.locator("#canvas").evaluate("c=>!!c.getContext('2d')")
+            expect(page.locator("#mode3")).to_be_disabled()
+            expect(page.locator("#viewHelp")).to_contain_text("WebGL2")
         search=page.get_by_role("searchbox")
         search.fill("optic fiel")
         expect(count).to_have_text("20 visible")

@@ -29,12 +29,16 @@
     <div class="work">
       <section class="mapcard" aria-label="Interactive paper map">
         <div class="plothead"><span id="count" role="status" aria-live="polite">Loading points…</span>
-          <label>Projection <select id="projection" disabled><option value="umap">UMAP</option><option value="pca">PCA</option><option value="shuffle">Shuffled</option></select></label></div>
-        <div class="plot" id="plot"><canvas id="canvas" tabindex="0" aria-label="Paper map. Use arrow keys to pan, plus and minus to zoom, or select papers in the results list."></canvas><canvas id="overlay" aria-hidden="true"></canvas>
+          <div class="view-controls"><label>Projection <select id="projection" disabled><option value="umap">UMAP</option><option value="pca">PCA</option><option value="shuffle">Shuffled</option></select></label>
+            <div class="dimensions" id="dimensions" role="group" aria-label="UMAP dimensions" hidden>
+              <button type="button" id="mode2" aria-pressed="true">2D</button><button type="button" id="mode3" aria-pressed="false" aria-describedby="viewHelp">3D</button>
+            </div></div></div>
+        <div class="plot" id="plot"><canvas id="canvas" data-view="2d" tabindex="0" aria-label="Paper map. Use arrow keys to pan, plus and minus to zoom, or select papers in the results list."></canvas><canvas id="overlay" aria-hidden="true"></canvas>
           <div id="tip" class="tip" hidden></div>
           <div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit the map">⛶</button></div></div>
         <div class="plotfoot"><span id="sizeKey" role="group" aria-label="Likes per paper"><span>Likes per paper</span></span><span>Color shows topic</span></div>
         <div id="layoutScore" aria-live="polite"></div>
+        <div id="viewHelp" role="status" hidden></div>
       </section>
       <aside class="side" aria-label="Explore topics and papers"><div class="tabs" role="group" aria-label="Browse by"><button id="paperTab" aria-pressed="true" disabled>Papers</button><button id="topicTab" aria-pressed="false" disabled>Topics</button></div><div class="sidebody" id="side" aria-live="polite"></div></aside>
     </div>

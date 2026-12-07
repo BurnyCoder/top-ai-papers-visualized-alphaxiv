@@ -160,6 +160,9 @@ def write_public_data(folder,progress,*,display_only=False):
                   ordered_group_sha256=id_digest.hexdigest(),seed=42)
     save_json(web/"catalog.json",config,compact=True)
     verify_tables(web,tables,config)
+    if (folder/"umap-3d.json").is_file():
+        from .umap3d import rebuild_tiles
+        rebuild_tiles(folder,artifacts(folder),config)
     return release,config
 
 
