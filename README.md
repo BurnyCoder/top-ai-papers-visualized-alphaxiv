@@ -1,6 +1,6 @@
 # Paper Atlas: semantic maps of alphaXiv papers
 
-[![Full-catalog paper map and display-seed comparison of UMAP, PCA and shuffled positions](reports/experiments/2026-11-30-all/seed-42/social.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/)
+[![Paper Atlas map of papers with more than 10 likes. Dot area shows likes and color shows topic. Search filters appear above the map and the topic index is on the right.](docs/images/paper-atlas-over-10.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/)
 
 Paper Atlas draws every paper on [alphaXiv](https://www.alphaxiv.org/about) as a dot on an interactive map. Papers whose titles and abstracts say similar things sit close together, and topics get readable names. The project also measures how far you can trust the map. For each paper it checks how many of its ten most similar papers still appear among the ten nearest dots, and it compares the map with a simpler baseline and with random positions. When you select a paper, the explorer lists its ten most similar papers computed from the full embedding rather than from the flat picture.
 
@@ -60,7 +60,7 @@ The two tables and the bullet points below them are generated from the result fi
 
 [![Conference poster summarizing the full-catalog study](reports/experiments/2026-11-30-all/seed-42/poster.png)](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
 
-The poster above (NeurIPS board format; click for the PDF) and the share image at the top summarize the full-catalog study. The diagram below shows the data flow, and the screenshot and walkthrough videos show the explorer.
+Click the poster for a PDF in NeurIPS board format. The diagrams below show how the map is built, the full-catalog figure compares layouts, and the walkthrough videos show the explorer in use.
 
 ![Data flow from the likes feed to the displayed map, topics and related papers](reports/figures/architecture.png)
 
@@ -88,7 +88,7 @@ flowchart LR
   I --> O
 ```
 
-[![Paper Atlas map of papers with more than 10 likes. Dot area shows likes and color shows topic. Search filters appear above the map and the topic index is on the right.](docs/images/paper-atlas-over-10.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/)
+[![Full-catalog paper map and display-seed comparison of UMAP, PCA and shuffled positions](reports/experiments/2026-11-30-all/seed-42/social.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/)
 
 [Watch the map walkthrough](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/walkthrough.mp4) (more than 10 likes) · [Watch the map walkthrough](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/walkthrough.mp4) (more than 20 likes)
 
