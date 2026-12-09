@@ -233,6 +233,116 @@ def test_topic_examples_show_their_like_counts_before_the_map_loads(fixture_url)
             browser.close()
 
 
+@pytest.mark.parametrize("mobile", [False, True], ids=["desktop", "phone"])
+def test_publication_interval_filters_the_map_and_rankings(fixture_url, mobile):
+    with sync_playwright() as pw:
+        channel = os.getenv("ATLAS_BROWSER_CHANNEL", "msedge" if os.name == "nt" else "chromium")
+        browser = pw.chromium.launch(channel=channel, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        page = browser.new_page(viewport={"width": 390 if mobile else 1200, "height": 850},
+                                has_touch=mobile, timezone_id="America/Los_Angeles" if mobile else "Asia/Tokyo")
+        requests = []
+        page.on("request", lambda req: requests.append(req.url) if "publication-days.bin.gz" in req.url else None)
+        try:
+            page.goto(fixture_url)
+            count = page.locator("#count")
+            expect(count).to_have_text("48 visible", timeout=20000)
+            year = page.get_by_label("Year", exact=True)
+            start = page.get_by_label("From", exact=True)
+            end = page.get_by_label("To", exact=True)
+            expect(start).to_be_hidden()
+            year.select_option(label="Custom date range…")
+            expect(start).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert requests == []
+            start.fill("2020-02-29")
+            expect(count).to_have_text("47 visible")
+            end.fill("2020-02-29")
+            expect(count).to_have_text("1 visible")
+            expect(page.locator("#side .paper-row")).to_have_attribute("data-row", "3")
+            start.fill("2021-12-31")
+            expect(page.locator("#dateFeedback")).to_contain_text("From")
+            expect(count).to_have_text("1 visible")
+            end.fill("2022-01-01")
+            expect(count).to_have_text("2 visible")
+            expect(page.locator("#side .paper-row strong")).to_have_text(["Optical fields record 2", "Optical fields record 1"])
+            if not mobile:
+                page.get_by_role("button", name="3D", exact=True).click()
+                expect(page.locator("#canvas")).to_have_attribute("data-view", "3d")
+                expect(count).to_have_text("2 visible")
+            page.locator("#topicTab").click()
+            expect(page.locator("#side .topic-stats")).to_have_text("12 likes · 2 papers")
+            page.locator("#query").fill("Optical")
+            page.locator("#subject").select_option("physics.optics")
+            page.locator("#likes").fill("2")
+            expect(count).to_have_text("1 visible")
+            page.locator("#topicTab").click()
+            page.locator("#side .topic-row").click()
+            expect(page.locator("#side .topic-stats")).to_have_text("11 likes · 1 paper")
+            expect(page.locator("#side .paper-row")).to_have_count(2)
+            page.get_by_text("Browse matching papers").click()
+            page.locator("#side .paper-row").click()
+            expect(page.locator("#side .paper-row")).to_have_count(10)
+            page.locator("#reset").click()
+            expect(count).to_have_text("48 visible")
+            expect(end).to_be_hidden()
+            year.select_option(label="Custom date range…")
+            expect(start).to_have_value("")
+            end.fill("2022-01-01")
+            expect(count).to_have_text("33 visible")
+            end.fill("")
+            expect(count).to_have_text("48 visible")
+            start.fill("2021-12-31")
+            expect(count).to_have_text("16 visible")
+            year.select_option("2020")
+            expect(end).to_be_hidden()
+            expect(start).to_have_value("")
+            expect(count).to_have_text("16 visible")
+            assert len(requests) == 1
+        finally:
+            browser.close()
+
+
+def test_date_download_retry_and_edits_while_loading(fixture_url):
+    with sync_playwright() as pw:
+        channel = os.getenv("ATLAS_BROWSER_CHANNEL", "msedge" if os.name == "nt" else "chromium")
+        browser = pw.chromium.launch(channel=channel)
+        try:
+            page = browser.new_page()
+            pending = []
+            page.route("**/publication-days.bin.gz?*", lambda route: pending.append(route))
+            page.goto(fixture_url)
+            count = page.locator("#count")
+            expect(count).to_have_text("48 visible", timeout=20000)
+            page.locator("#year").select_option(label="Custom date range…")
+            with page.expect_request("**/publication-days.bin.gz?*"):
+                page.get_by_label("From", exact=True).fill("2022-01-01")
+            expect(page.locator("#dateFeedback")).to_contain_text("Loading")
+            retry = page.get_by_role("button", name="Retry dates")
+            for damaged in (b"truncated", bytes(4 * 48)):
+                pending.pop().fulfill(status=200, body=damaged)
+                expect(retry).to_be_visible()
+                expect(count).to_have_text("48 visible")
+                with page.expect_request("**/publication-days.bin.gz?*"):
+                    retry.click()
+            page.get_by_label("To", exact=True).fill("2022-01-01")
+            pending.pop().continue_()
+            expect(count).to_have_text("1 visible")
+            expect(page.locator("#side .paper-row")).to_have_attribute("data-row", "2")
+            # A late response after reset must not reapply the previous request.
+            page.reload()
+            expect(count).to_have_text("48 visible")
+            page.locator("#year").select_option(label="Custom date range…")
+            with page.expect_request("**/publication-days.bin.gz?*"):
+                page.get_by_label("From", exact=True).fill("2022-01-01")
+            page.locator("#reset").click()
+            with page.expect_request_finished(lambda req: "publication-days.bin.gz" in req.url):
+                pending.pop().continue_()
+            expect(count).to_have_text("48 visible")
+            expect(page.locator("#dateRange")).to_be_hidden()
+        finally:
+            browser.close()
+
+
 @pytest.mark.parametrize("touch",[False,True],ids=["desktop","phone"])
 def test_topic_menu_reopens_after_a_selection_and_preserves_filters(fixture_url,touch):
     with sync_playwright() as pw:

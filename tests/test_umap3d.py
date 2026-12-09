@@ -98,7 +98,9 @@ def test_offline_command_reconciles_real_graph_score_and_paper_order(tmp_path):
     result=read_json(folder/"umap-3d.json")
     assert result["matched_neighbors"]==hits and result["possible_matches"]==n*10
     assert result["audit"]["mismatched_rows"]==0 and result["ordered_group_sha256"]==order
-    assert read_json(root/"release"/"edition.json")["umap3d"]=="web/umap3d/manifest.json"
+    edition=read_json(root/"release"/"edition.json")
+    assert edition["umap3d"]=="web/umap3d/manifest.json"
+    assert "publication_dates" not in edition
     from atlas.umap3d import rebuild_tiles
     web=root/"release"/"web"
     (web/"umap3d"/"0.bin.gz").unlink()

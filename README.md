@@ -393,7 +393,8 @@ To reproduce the over-10 atlas offline, download its three tagged numerical arra
 
 ## Features
 
-- Interactive static explorer per edition with search by title, author or ID, filters by subject, topic, year and likes, and a selectable topic index that shows the evidence behind each Luna name
+- All five explorers filter by first publication date. Choose **Year → Custom date range…** and enter **From**, **To**, or both. Both endpoints are included. [Explorer guide](docs/full-catalog.md#filter-by-first-publication-date)
+- Search by title, author or paper ID, combine subject, topic and like filters, and browse the evidence behind each Luna topic name
 - Original-space related papers for any selected paper, independent of map distortion
 - Switchable UMAP, PCA and shuffled layouts in the more-than-10-likes edition
 - Two-pass census with rank certificates, frozen snapshots and SHA-256 checksums
@@ -406,7 +407,7 @@ To reproduce the over-10 atlas offline, download its three tagged numerical arra
 
 [OpenAI API](https://developers.openai.com/api/docs) (embeddings, Batch, GPT-6 Luna) · [umap-learn](https://umap-learn.readthedocs.io/) · [scikit-learn](https://scikit-learn.org/) (PCA, HDBSCAN, adjusted Rand) · [hdbscan](https://hdbscan.readthedocs.io/) · [SciPy](https://scipy.org/) (exact KD-tree queries, t interval) · [NumPy](https://numpy.org/) · [CuPy](https://cupy.dev/) (GPU kNN graph) · [PyArrow](https://arrow.apache.org/docs/python/) (Parquet) · [Matplotlib](https://matplotlib.org/) and [ReportLab](https://www.reportlab.com/) (figures, paper) · [httpx](https://www.python-httpx.org/) · [tiktoken](https://github.com/openai/tiktoken) · SQLite · static HTML, JavaScript and Canvas on [GitHub Pages](https://pages.github.com/) · [Hugging Face Hub](https://huggingface.co/docs/hub) · [uv](https://docs.astral.sh/uv/) · [pytest](https://pytest.org/) and [Playwright](https://playwright.dev/python/)
 
-The browser searches titles, authors and paper IDs and filters by subject, cluster, year and likes. A paper can belong to several arXiv subjects. The selectable topic index shows the evidence behind each Luna name. UMAP, scikit-learn, SciPy and NumPy compute the projections and comparisons. The browser uses static HTML, JavaScript and Canvas. Parquet and NumPy carry the downloadable data.
+A paper can belong to several arXiv subjects. UMAP, scikit-learn, SciPy and NumPy compute the projections and comparisons. The browser uses static HTML, JavaScript and Canvas. Parquet and NumPy carry the downloadable data.
 
 ## Repository layout
 

@@ -12,6 +12,20 @@ export async function pool(count,work) {
   }));
 }
 
+async function sha256(bytes) {
+  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+  return Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+export async function readPublicationDays(edition,catalog) {
+  const index=edition.publication_dates,info=catalog.info;
+  if(edition.snapshot!==info.snapshot || index.count!==info.count ||
+     index.ordered_group_sha256!==info.ordered_group_sha256)throw Error("Publication date catalog mismatch");
+  const bytes=await catalog.bytes(new URL(index.url,location.href),{cache:"no-cache"});
+  if(bytes.byteLength!==4*info.count || await sha256(bytes)!==index.sha256)throw Error("Invalid publication date index");
+  return new Uint32Array(bytes.buffer,bytes.byteOffset,info.count);
+}
+
 export async function readXYZ(url,catalog) {
   const response=await fetch(url);
   if(!response.ok)throw Error("Could not load the 3D manifest");
@@ -28,9 +42,7 @@ export async function readXYZ(url,catalog) {
   await pool(hashes.length,async j=>{
     const bytes=await catalog.bytes(new URL(j+".bin.gz",url));
     if(bytes.byteLength!==12*Math.min(chunk,n-j*chunk))throw Error("Incomplete 3D map tile");
-    const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
-    const hex=Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");
-    if(hex!==hashes[j])throw Error("3D map tile checksum differs");
+    if(await sha256(bytes)!==hashes[j])throw Error("3D map tile checksum differs");
     coords.set(new Float32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4),3*j*chunk);
   });
   return {coords,manifest};
@@ -59,8 +71,8 @@ export class Catalog {
     this.base=base; this.info=config;
     this.cache=new Map(); this.prefixes=new Set(config.search.prefixes); this.buckets=new Set(config.search.id_buckets);
   }
-  async bytes(name) {
-    const response=await fetch(new URL(name,this.base));
+  async bytes(name,options) {
+    const response=await fetch(new URL(name,this.base),options);
     if (!response.ok) throw Error("Could not load "+name+" ("+response.status+")");
     const b=new Uint8Array(await response.arrayBuffer());
     if (b[0]!==31 || b[1]!==139) return b;

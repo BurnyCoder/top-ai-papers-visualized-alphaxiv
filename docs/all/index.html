@@ -3,8 +3,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Search and explore a dated semantic map of every paper on the public alphaXiv feed.">
   <title>All alphaXiv papers · Paper Atlas</title>
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6a64f2d48d1b"><link rel="stylesheet" href="full.css?v=2d51f2a3f12e">
-  <script type="module" src="explore.js?v=6b9befb4f139"></script>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=f93619b37215"><link rel="stylesheet" href="full.css?v=2d51f2a3f12e">
+  <script type="module" src="explore.js?v=7be311629640"></script>
 </head><body>
   <header class="mast"><div class="wrap top"><a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
     <nav aria-label="Research resources"><select id="edition" aria-label="Atlas edition"><option value="./">All papers</option><option value="../over-10/">Over 10 likes</option><option value="../over-20/">Over 20 likes</option><option value="../over-50/">Over 50 likes</option><option value="../">Over 100 likes</option></select><a id="report" href="paper.pdf">Paper ↗</a><a id="hub" href="https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas">Dataset ↗</a></nav>
@@ -22,9 +22,14 @@
         <div id="topicOptions" role="listbox" aria-label="Topic choices" hidden></div>
       </div>
       <label>Subject<select id="subject"><option value="">All subjects</option></select></label>
-      <label>Year<select id="year"><option value="">All years</option></select></label>
+      <label><span id="yearLabel">Year</span><select id="year" aria-labelledby="yearLabel"><option value="">All years</option><option value="custom" disabled>Custom date range…</option></select></label>
       <fieldset class="like-range"><legend>Likes</legend><input id="likes" aria-label="Minimum likes" type="number" step="1" placeholder="Min"><input id="maxLikes" aria-label="Maximum likes" type="number" step="1" placeholder="Max"></fieldset>
       <button type="button" class="reset" id="reset">Reset filters</button>
+      <fieldset id="dateRange" class="date-range" hidden><legend>First publication date</legend>
+        <label>From<input type="date" id="dateFrom" aria-describedby="dateFeedback"></label>
+        <label>To<input type="date" id="dateTo" aria-describedby="dateFeedback"></label>
+        <span id="dateFeedback" role="status"></span><button type="button" class="smallbtn" id="retryDates" hidden>Retry dates</button>
+      </fieldset>
     </section>
     <div class="work">
       <section class="mapcard" aria-label="Interactive paper map">

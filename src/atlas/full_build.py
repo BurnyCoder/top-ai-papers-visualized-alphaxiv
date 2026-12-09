@@ -8,6 +8,7 @@ from .full_report import render_report
 from .full_site import install_site
 from .io import HUB, PAGES, ROOT, now, read_json, replace_block, save_json
 from .seed_schedule import sensitivity_deferred
+from .web_assets import THRESHOLD_VIEWER
 
 
 def save_id_audit(path,folder,config,**details):
@@ -59,7 +60,7 @@ def build_full(folder,progress,*,project=ROOT):
     from .publish import install_web_assets
     for sub in ("","over-10","over-20","over-50"):
         older=project/"docs"/sub
-        if (older/"atlas.js").is_file():install_web_assets(older,("index.html","atlas.js"))
+        if (older/"atlas.js").is_file():install_web_assets(older,THRESHOLD_VIEWER)
     for target in (release,site):copyfile(report/"paper.pdf",target/"paper.pdf")
     text=(f"{statements['first']} Search by title, author or ID and inspect each paper’s ten closest neighbors. "
           f"The area of a positive-like point is proportional to its likes. Zero-like papers have hollow markers. "

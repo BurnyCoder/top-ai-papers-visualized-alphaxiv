@@ -1,10 +1,10 @@
-"use strict";
+import {installDateRange, paperDay} from "./date-range.js";
 // The published explorer runs entirely on frozen artifacts. Canvas uses an equal scale on both axes.
 const by = id => document.getElementById(id);
 const canvas = by("canvas"), plot = by("plot"), ctx = canvas.getContext("2d");
 const pointLayer=document.createElement("canvas");
 let paintedView=[];
-const ids = new Map(), filters = ["cluster", "subject", "year", "likes"];
+const ids = new Map(), filters = ["cluster", "subject", "likes"];
 let papers = [], clusters = {}, filtered = [], filteredSet = new Set(), selected = -1;
 let rankedTopics=[];
 let tab = "topics", rowsShown = 35, hovered = -1, scale = 1, cx = 0, cy = 0;
@@ -192,13 +192,14 @@ canvas.addEventListener("keydown",e=>{
 by("plus").onclick=()=>zoomAt(1.35);by("minus").onclick=()=>zoomAt(1/1.35);by("fit").onclick=()=>fitTo(filtered);
 function updateFilter(){
   const q=by("query").value.trim().toLocaleLowerCase(), g=by("cluster").value;
-  const s=by("subject").value, y=by("year").value, likes=Number(by("likes").value)||Number(by("likes").min);
+  const s=by("subject").value, y=dates.year, likes=Number(by("likes").value)||Number(by("likes").min);
   const groups=new Map(Object.keys(clusters).map(key=>{
     const id=Number(key);return [id,{id,name:topicName(id),likes:0,count:0}];
   }));
   filtered=[];
   for(let i=0;i<papers.length;i++){const p=papers[i];
-    if(p.likes<likes || (s&&!p.subjects.includes(s)) || (y&&p.date.slice(0,4)!==y) || (q&&!p.search.includes(q)))continue;
+    if(p.likes<likes || (s&&!p.subjects.includes(s)) || (y&&p.date.slice(0,4)!==y) ||
+       !dates.includes(p.publicationDay) || (q&&!p.search.includes(q)))continue;
     const t=groups.get(p.cluster);t.likes+=p.likes;t.count++;
     if(g===""||String(p.cluster)===g)filtered.push(i);
   }
@@ -214,7 +215,7 @@ function updateFilter(){
   rowsShown=35;hideTip();renderSide();
 }
 function clearSelection(){selected=-1;history.replaceState(null,"",location.pathname+location.search);}
-function resetFields(){by("query").value="";for(const k of filters)by(k).value=k==="likes"?by(k).min:"";}
+function resetFields(){by("query").value=by("year").value="";dates.reset();for(const k of filters)by(k).value=k==="likes"?by(k).min:"";}
 function chooseCluster(id){clearSelection();by("cluster").value=String(id);tab="papers";updateFilter();fitTo(filtered);}
 function paperRow(i,meta=true){
   const p=papers[i], n=button("","row",()=>openPaper(i)), text=element("span",p.title);
@@ -285,6 +286,7 @@ function renderSide(){
   if(!filtered.length)b.append(element("p","No papers match these filters."));
 }
 by("query").addEventListener("input",()=>{clearSelection();tab="papers";updateFilter();});
+const dates=installDateRange(()=>{clearSelection();tab="papers";updateFilter();});
 for(const k of filters){by(k).addEventListener(k==="likes"?"input":"change",()=>{clearSelection();tab="papers";updateFilter();});}
 by("reset").onclick=()=>{resetFields();clearSelection();tab="topics";updateFilter();fitTo(filtered);};
 by("topicTab").onclick=()=>{clearSelection();tab="topics";renderSide();queueDraw();};
@@ -323,6 +325,7 @@ async function load(){
   by("edition").onchange=e=>{const n=e.target.value;location.href=root+(n==="all"?"all/":n==="100"?"":"over-"+n+"/");};
   const subjects=new Set(),years=new Set();
   papers.forEach((p,i)=>{ids.set(p.paper_id,i);p.search=[p.title,p.paper_id,p.id,...p.authors].join(" ").toLocaleLowerCase();
+    p.date??="";p.publicationDay=paperDay(p.date);
     p.radius=likeRadius(p.likes);
     p.subjects.forEach(t=>subjects.add(t));if(p.date)years.add(p.date.slice(0,4));});
   [...subjects].sort().forEach(s=>option("subject",s,s));[...years].sort().reverse().forEach(y=>option("year",y,y));

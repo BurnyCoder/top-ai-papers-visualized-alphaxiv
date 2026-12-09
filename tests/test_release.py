@@ -14,12 +14,15 @@ def test_static_asset_bytes_match_git_line_endings(tmp_path,monkeypatch):
     src=tmp_path/"package"/"web";src.mkdir(parents=True)
     (src/"progress.html").write_bytes(b"<h1>Progress</h1>\r\n")
     (src/"index.html").write_bytes(b'<script defer src="atlas.js"></script>\r\n')
-    (src/"atlas.js").write_bytes(b"load();\r\n")
+    (src/"date-range.js").write_bytes(b"export const range = {};\r\n")
+    (src/"atlas.js").write_bytes(b'import {range} from "./date-range.js";\r\n')
     monkeypatch.setattr(publish,"PACKAGE",src.parent)
     dest=tmp_path/"page";dest.mkdir()
     publish.install_web_assets(dest)
     assert (dest/"progress.html").read_bytes()==b"<h1>Progress</h1>\n"
     version=hashlib.sha256((dest/"atlas.js").read_bytes()).hexdigest()[:12]
+    dependency=hashlib.sha256((dest/"date-range.js").read_bytes()).hexdigest()[:12]
+    assert (dest/"atlas.js").read_text()==f'import {{range}} from "./date-range.js?v={dependency}";\n'
     assert (dest/"index.html").read_text()==f'<script defer src="atlas.js?v={version}"></script>\n'
 
 

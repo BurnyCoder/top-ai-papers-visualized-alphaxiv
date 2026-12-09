@@ -14,3 +14,10 @@ body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,
 .size-example{gap:4px}
 .size-example i{flex:none;aspect-ratio:1;border-radius:50%;background:#446f62}
 .gesture{margin-left:auto}
+.date-range { grid-column:1 / -1; margin:0; border:0; padding:0; min-width:0; }
+.date-range:not([hidden]) { display:flex; flex-wrap:wrap; align-items:end; gap:6px 12px; }
+.date-range legend { padding:0; margin-bottom:3px; font-size:12px; font-weight:650; }
+.date-range label { width:9.5rem; max-width:calc((100% - 12px) / 2); }
+.date-range input[aria-invalid="true"] { border-color:#a03e2f; }
+#dateFeedback { color:var(--muted); font-size:12px; align-self:center; }
+.date-range [hidden] { display:none; }

@@ -8,6 +8,8 @@ from urllib.parse import quote
 
 import httpx
 import numpy as np
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
 from dotenv import load_dotenv
 from playwright.sync_api import expect,sync_playwright
 
@@ -35,6 +37,21 @@ def local_row(web,kind,size,row):
 
 def alpha_url(paper):
     return "https://www.alphaxiv.org/abs/"+quote(paper["paper_id"],safe="/!'()*")
+
+
+def check_publication_dates(page, paper_table):
+    """Compare leap-day and cross-year results with an independent filter on the frozen table."""
+    days = pq.read_table(paper_table, columns=["date"]).column("date")
+    page.get_by_label("Year", exact=True).select_option(label="Custom date range…")
+    verified = []
+    for lower, upper in (("2024-02-29", "2024-02-29"), ("2023-12-31", "2024-01-01")):
+        expected = pc.sum(pc.and_(pc.greater_equal(days, lower), pc.less_equal(days, upper))).as_py()
+        page.get_by_label("From", exact=True).fill(lower)
+        page.get_by_label("To", exact=True).fill(upper)
+        expect(page.locator("#count")).to_have_text(f"{expected:,} visible", timeout=90000)
+        verified.append(dict(first=lower, last=upper, papers=expected))
+    page.get_by_role("button", name="Reset filters").click()
+    return verified
 
 
 def check_xyz(page,info,manifest,paper,mobile,shots):
@@ -101,6 +118,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                 if display_only:expect(link).to_have_text("Seed 42 results ↗")
                 else:expect(link).to_have_attribute("href","paper.pdf")
                 page.screenshot(path=shots/("mobile.png" if mobile else "desktop.png"),full_page=True)
+                ranges = check_publication_dates(page, web.parent/"tables"/"papers.parquet")
                 for ordinal,paper in ((int(rank[-1]),lowest),(int(rank[0]),highest)):
                     page.get_by_role("searchbox").fill(paper["id"])
                     expect(page.locator("#count")).to_have_text("1 visible",timeout=45000)
@@ -130,7 +148,8 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                         expect(page.locator("#layoutScore")).to_contain_text(f"{100*info['recall'][key]:.2f}%",timeout=240000)
                 if errors:raise ValueError("Browser errors: "+" / ".join(errors))
                 observed=dict(viewport="mobile" if mobile else "desktop",all_points=info["count"],
-                              low_id=lowest["id"],high_id=highest["id"],neighbors_per_paper=10)
+                              low_id=lowest["id"],high_id=highest["id"],neighbors_per_paper=10,
+                              publication_intervals=ranges)
                 if spatial:observed["umap_3d"]=spatial
                 verified.append(observed)
             finally:browser.close()
