@@ -1,5 +1,6 @@
 """Construct a small complete offline release through the same export used for the actual catalog."""
 import gzip
+import hashlib
 import json
 import struct
 import subprocess
@@ -16,6 +17,25 @@ from atlas.full_export import write_public_data, verify_tables
 from atlas.full_search import prefix,tokens
 from atlas.full_site import install_site
 from atlas.io import file_hash,save_json,write_census
+
+
+def test_publication_dates_follow_the_verified_map_order(tmp_path):
+    from atlas.publication_dates import write_date_index
+
+    ids = ["a", "b", "c", "d", "e"]
+    dates = ["1965-12-31", "2024-02-29", "", None, "2024-02-30"]
+    catalog = dict(snapshot="fixture", count=len(ids),
+                   ordered_group_sha256=hashlib.sha256(b"a\nb\nc\nd\ne\n").hexdigest())
+    table = tmp_path / "papers.parquet"
+    pq.write_table(pa.table({"id": ids, "date": dates}), table, row_group_size=2)
+    index = write_date_index(tmp_path, table, catalog, "fixture")
+    raw = gzip.decompress((tmp_path / index["url"].split("?")[0]).read_bytes())
+    assert struct.unpack("<5I", raw) == (19651231, 20240229, 0, 0, 0)
+    assert index["sha256"] == hashlib.sha256(raw).hexdigest()
+    assert index["count"] == len(ids) and index["ordered_group_sha256"] == catalog["ordered_group_sha256"]
+    for changed in (dict(snapshot="other"), dict(count=4), dict(count=6), dict(ordered_group_sha256="wrong")):
+        with pytest.raises(ValueError):
+            write_date_index(tmp_path, table, {**catalog, **changed}, "fixture")
 
 
 def test_installed_page_requests_the_current_script_and_styles(tmp_path):

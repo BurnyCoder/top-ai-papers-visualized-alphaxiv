@@ -4,6 +4,7 @@ from shutil import copyfile
 import pyarrow.parquet as pq
 
 from .io import HUB, PACKAGE, file_hash, read_json, save_json
+from .publication_dates import write_date_index
 
 
 def install_site(target: Path, snapshot: str, *, base=None, revision=None, report=None, paper_table=None, umap3d=None):
@@ -52,6 +53,10 @@ def install_site(target: Path, snapshot: str, *, base=None, revision=None, repor
         path=target/"topic-likes.json"
         save_json(path,totals,compact=True)
         edition["topic_likes"]=f"{path.name}?v={file_hash(path)[:12]}"
+        # A standalone topic table may lack the map catalog needed to establish paper order.
+        catalog = Path(paper_table).parent.parent / "web" / "catalog.json"
+        if catalog.is_file():
+            edition["publication_dates"] = write_date_index(target, paper_table, read_json(catalog), snapshot)
     if report:
         edition["report"]=report
     save_json(target/"edition.json",edition)
