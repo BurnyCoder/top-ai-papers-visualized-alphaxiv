@@ -1,5 +1,11 @@
 # Reproducing the full-catalog census
 
+## Filter by first publication date
+
+In any edition, choose **Year → Custom date range…**. Enter the same day in **From** and **To** to see a single day, enter both dates to include every day between them, or leave one end open. Clearing both includes papers with unknown dates. A reversed range keeps the last valid selection on screen until corrected. Choosing a year or resetting the filters clears both dates. The collector records the calendar day from alphaXiv’s `first_publication_date`. [Collection code](../src/atlas/collect.py) · [Native date inputs](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/date)
+
+The map, paper list, visible count, and each topic’s paper and like totals use the same interval. Opening a paper or topic gives access to all its saved neighbors or supporting examples. The four likes-based editions use dates in their paper records. On the first bounded search, **All papers** downloads a compressed index built from the frozen Parquet table. The exporter checks the paper count and order against the map, and the browser verifies the index checksum before applying it in any projection. [Date index exporter](../src/atlas/publication_dates.py) · [Full-catalog viewer](../src/atlas/full_web/explore.js)
+
 ## Independent 3D UMAP
 
 `uv run atlas umap-3d --snapshot 2026-11-30-all` fits the full catalog offline from its saved embeddings and neighbor graph, measures recall in XYZ and writes browser tiles. Set `ATLAS_RESULTS` in `.env` when the frozen results live outside the checkout. The command finds the numerical files under the snapshot's `work/artifacts` or the documented external project archive. Use `--artifacts PATH` for another location. [Display protocol](../reports/all/umap-3d.md) · [Fit and export](../src/atlas/umap3d.py)
@@ -8,7 +14,7 @@ Run the same command after an interruption. Optimizer checkpoints under `artifac
 
 To publish a measured release, run `uv run python scripts/publish_umap3d.py 2026-11-30-all` from the checkout with the dataset owner's Hugging Face CLI session. This verifies the remote files and installs the pinned manifest in the Pages and offline viewers. After deploying Pages, run `uv run python scripts/check_full_pages.py 2026-11-30-all --umap-3d` for the desktop and touch checks. [Publication](../scripts/publish_umap3d.py) · [Live checks](../scripts/check_full_pages.py)
 
-The [atlas](./all/) ranks topics by the sum of likes on their papers. Both the Topic menu and the Topics tab show each total and the number of papers behind it. Search, subject, year and like filters recalculate the rankings. Equal totals are ordered alphabetically.
+The [atlas](./all/) ranks topics by the sum of likes on their papers. Both the Topic menu and the Topics tab show each total and the number of papers behind it. Search, subject, publication date and like filters recalculate the rankings. Equal totals are ordered alphabetically.
 
 The offline display-seed build also writes the paper, results summary, printable poster and share image under `reports/experiments/<snapshot>/seed-42/`. To redraw the poster and image from an already built snapshot, run `uv run python -m atlas.full_poster 2026-11-30-all`. The figures read the frozen coordinates, cluster assignments and measured scores. The PDF uses the NeurIPS 2026 main-conference print dimensions. [Poster instructions](https://neurips.cc/Conferences/2026/PosterInstructions) · [Measured edition](../reports/experiments/2026-11-30-all/seed-42/summary.md)
 

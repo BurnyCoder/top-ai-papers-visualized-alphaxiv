@@ -1,5 +1,7 @@
 # Progress
 
+The first-publication date filter is implemented across the five viewers. The full-catalog index matched the frozen date column row by row. [Verification and browser cases](reviews/2026-12-09-publication-dates.md)
+
 <!-- umap3d-status:start -->
 
 The All papers 3D fit, neighbor measurement and coordinate publication are complete. [Measured results](all/umap-3d.md) · [Explorer](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/)
