@@ -1,4 +1,5 @@
-import {Catalog,alphaLink,pool,readXYZ} from "./data.js";
+import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js";
+import {installDateRange} from "./date-range.js";
 import {Plot,radius} from "./plot.js";
 
 const el=id=>document.getElementById(id);
@@ -128,16 +129,18 @@ async function main(){
   for(const y of info.years.slice().reverse())option(el("year"),y<0?"Unknown":String(y),String(y));
   let plot,rank,layout="umap",baseXY=null,sel=-1,tab="papers",limit=20,displayed=0;
   let matches=null,topicSet=null,tagSet=null,year=null,min=-Infinity,max=Infinity;
+  let publicationDays;
   let querySeq=0,renderSeq=0,hoverSeq=0,changeLayout=0,hoverTimer,timer;
   let queryStatus="";
   const included=i=>(!matches||matches[i])&&
-    (!tagSet||tagSet[plot.tags[i]])&&(year===null||plot.years[i]===year)&&plot.likes[i]>=min&&plot.likes[i]<=max;
+    (!tagSet||tagSet[plot.tags[i]])&&(year===null||plot.years[i]===year)&&plot.likes[i]>=min&&plot.likes[i]<=max&&
+    (!dates.bounded||dates.includes(publicationDays[i]));
   const active=i=>included(i)&&(!topicSet||topicSet.has(plot.groups[i]));
   let ranking=null;
   function topicRanking(){
     if(ranking)return ranking;
     // The topic selection narrows the map; the other filters determine comparable totals for every topic choice.
-    const saved=snapshotLikes&&!matches&&!tagSet&&year===null&&min===-Infinity&&max===Infinity;
+    const saved=snapshotLikes&&!matches&&!tagSet&&year===null&&!dates.bounded&&min===-Infinity&&max===Infinity;
     const pending=!saved&&plot.loaded<n;
     const byId=new Map(info.topics.map(([id,,count,color])=>[id,{id,name:titleFor(id),color,
       count:saved?count:0,likes:pending?null:saved?snapshotLikes[id]:0}]));
@@ -157,7 +160,7 @@ async function main(){
     el("count").textContent=queryStatus || fmt(displayed)+" visible"+(plot.loaded<n?" · "+fmt(plot.loaded)+" of "+fmt(n)+" loaded":"");
   };
   function filter(topicOnly=false){
-    const q=el("topic").value.trim().toLowerCase(),s=el("subject").value, y=el("year").value;
+    const q=el("topic").value.trim().toLowerCase(),s=el("subject").value,y=dates.year;
     const exact=info.topics.find(t=>titleFor(t[0]).toLowerCase()===q);
     topicSet=q?new Set(exact?[exact[0]]:info.topics.filter(t=>titleFor(t[0]).toLowerCase().includes(q)).map(t=>t[0])):null;
     tagSet=s?info.subject_sets.map(t=>t.includes(s)):null;year=y===""?null:Number(y);
@@ -177,7 +180,7 @@ async function main(){
   function reset(){
     clearTimeout(timer);querySeq++;queryStatus="";matches=null;dismiss();
     for(const id of ["query","topic","subject","year","likes","maxLikes"])el(id).value="";
-    topicMenu.close();filter();
+    dates.reset();topicMenu.close();filter();
   }
   async function showQuery(text,ticket){
     try{
@@ -278,6 +281,12 @@ async function main(){
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const fit=()=>plot.fitVisible(displayed);
   plot=new Plot(el("canvas"),el("overlay"),info,{hover,select:selectPaper,fit});
+  const dates=installDateRange(()=>{dismiss();filter();},async()=>{
+    publicationDays=await readPublicationDays(edition,api);
+  });
+  const customYear=el("year").querySelector('[value="custom"]');
+  if(edition.publication_dates)customYear.disabled=false;
+  else customYear.remove();
   const topicMenu=installTopicMenu(topicRanking,()=>{dismiss();filter(true);});
   tabVisual();
   el("plus").onclick=()=>plot.zoom(1.5);el("minus").onclick=()=>plot.zoom(1/1.5);
@@ -291,7 +300,7 @@ async function main(){
     clearTimeout(timer);queryStatus="Searching the catalog…";dismiss();countText();
     timer=setTimeout(()=>showQuery(text,ticket),180);
   };
-  for(const id of ["subject","year","likes","maxLikes"])el(id).oninput=()=>{dismiss();filter();};
+  for(const id of ["subject","likes","maxLikes"])el(id).oninput=()=>{dismiss();filter();};
   const dims=el("dimensions"),help=el("viewHelp"),canvas=el("canvas"),planeKeys=canvas.getAttribute("aria-label");
   let xyzPromise,xyz,umapCamera;
   function score(){

@@ -83,6 +83,36 @@ def check_topic_order(page,papers):
     page.get_by_role("button",name="Reset",exact=True).click()
 
 
+def check_date_range(page, papers):
+    """Compare the live date controls and topic totals against the edition's frozen records."""
+    days = sorted({p["date"] for p in papers if p["date"]})
+    first, last = next((a, b) for a, b in zip(days, days[1:]) if a[:4] != b[:4])
+    year = page.get_by_label("Year", exact=True)
+    year.select_option(label="Custom date range…")
+    start, end = page.get_by_label("From", exact=True), page.get_by_label("To", exact=True)
+    count = page.locator("#visible")
+    for lower, upper in ((first, ""), (first, first), (first, last), ("", last), ("", "")):
+        start.fill(lower)
+        end.fill(upper)
+        expected = sum((not lower and not upper) or
+                       bool(p["date"] and (not lower or p["date"] >= lower) and (not upper or p["date"] <= upper))
+                       for p in papers)
+        expect(count).to_have_text(f"{expected:,} visible")
+    start.fill(first)
+    end.fill(last)
+    page.locator("#topicTab").click()
+    totals = Counter()
+    for p in papers:
+        if first <= p["date"] <= last:
+            totals[p["cluster"]] += p["likes"]
+    displayed = page.locator("#sideBody .topic-likes").all_text_contents()
+    assert [int(label.split()[0].replace(",", "")) for label in displayed] == sorted(totals.values(), reverse=True)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("button", name="Reset", exact=True).click()
+    expect(count).to_have_text(f"{len(papers):,} visible")
+    expect(start).to_be_hidden()
+
+
 def run(url,channel,shots):
     url=url.rstrip("/")+"/"
     data=remote_catalog(url)
@@ -104,6 +134,7 @@ def run(url,channel,shots):
         threshold=data.get("threshold_exclusive",100)
         expect(page.locator("#likes")).to_have_value(str(threshold+1))
         expect(page.locator("#subtitle")).to_contain_text(f"more than {threshold} likes")
+        check_date_range(page,papers)
         check_topic_order(page,papers)
         check_like_sizes(page, papers)
         if data.get("controls"):
@@ -162,6 +193,7 @@ def run(url,channel,shots):
         mobile.goto(url)
         wait_for_index(mobile)
         expect(mobile.locator("#visible")).to_have_text(f"{len(papers):,} visible")
+        check_date_range(mobile,papers)
         expect(mobile.get_by_role("group", name="Likes per paper", exact=True)).to_be_visible()
         assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         mobile.screenshot(path=str(shots/"atlas-mobile.png"),full_page=True)

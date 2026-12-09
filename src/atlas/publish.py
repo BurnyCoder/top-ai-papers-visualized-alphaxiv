@@ -22,19 +22,14 @@ from .geometry import SEEDS, load_arrays, save_arrays
 from .io import COLLECTION, GITHUB, HUB, PACKAGE, PAGES, ROOT, RESULTS, file_hash, papers_at, read_json, replace_block, save_bytes, save_json
 from .paper import make_paper, pct
 from .io import census_path, census_digest
+from .web_assets import THRESHOLD_VIEWER, install_assets
 
 
 def install_web_assets(destination,names=None):
-    """Match the repository's LF static assets on every authoring platform."""
+    """Install both inline and chunked threshold viewers from the same source assets."""
     assets=PACKAGE/"web"
     paths=assets.iterdir() if names is None else (assets/name for name in names)
-    for path in paths:
-        content=path.read_bytes().replace(b"\r\n",b"\n")
-        if path.name=="index.html":
-            script=(assets/"atlas.js").read_bytes().replace(b"\r\n",b"\n")
-            version=hashlib.sha256(script).hexdigest()[:12].encode("ascii")
-            content=content.replace(b'src="atlas.js"',b'src="atlas.js?v='+version+b'"')
-        save_bytes(destination/path.name,content)
+    install_assets(destination, sorted(paths, key=lambda p: (p.name=="index.html", p.name=="atlas.js")))
 
 
 def color_for(group):
@@ -283,7 +278,7 @@ def build(folder,progress):
         previous_id,previous_threshold=PREVIOUS[threshold]
         for other in (n for n in (100,50,20) if n>threshold):
             dest=ROOT/"docs"/edition_path(other)
-            if dest.exists():install_web_assets(dest,("index.html","atlas.js","atlas.css"))
+            if dest.exists():install_web_assets(dest,THRESHOLD_VIEWER)
         prior=RESULTS/previous_id
         if census_path(prior).exists():
             earlier={p["id"] for p in papers_at(prior)}

@@ -45,7 +45,7 @@ def test_installed_page_requests_the_current_script_and_styles(tmp_path):
     page=(tmp_path/"index.html").read_text(encoding="utf-8")
     for asset in ("atlas.css","full.css","explore.js"):
         assert f'"{asset}?v={file_hash(tmp_path/asset)[:12]}"' in page
-    for module,dependency in (("explore.js","plot.js"),("explore.js","data.js"),("plot.js","orbit.js")):
+    for module,dependency in (("explore.js","plot.js"),("explore.js","data.js"),("explore.js","date-range.js"),("plot.js","orbit.js")):
         assert f'./{dependency}?v={file_hash(tmp_path/dependency)[:12]}' in (tmp_path/module).read_text(encoding="utf-8")
     assert "umap3d" not in json.loads((tmp_path/"edition.json").read_bytes())
     totals=tmp_path/"topic-likes.json"
@@ -60,6 +60,8 @@ def fixture(folder,n=48):
              abstract="" if i==2 else "A frozen test abstract.",title_only=i==2,
              authors=["René Åström"] if i%2==0 else ["Han Lee"],topics=["physics.optics"],subjects=["physics.optics"] if i%3 else ["cs.AI"],
              date=f"{2020+i%3}-04-01",likes=10_000 if i==47 else [0,1,11,100,1600][i%5]) for i in range(n)]
+    for i, day in ((1, "2021-12-31"), (2, "2022-01-01"), (3, "2020-02-29"), (5, "")):
+        papers[i]["date"] = day
     sha=write_census(folder,papers,compressed=True)
     save_json(folder/"manifest.json",dict(coverage="verified",population="all paper groups",count=n,ended_at="2026-11-30T10:00:00Z",content_sha256=sha))
     labels=np.array([0]*20+[1]*20+[-1]*(n-40),"i4")
@@ -118,6 +120,9 @@ def test_public_offline_build_uses_frozen_data_and_generates_dated_paper(tmp_pat
     assert all((report/"figures"/(name+".png")).is_file() for name in ("atlas","comparisons","architecture","metrics"))
     local=artifacts(folder)/"release"
     assert json.loads((local/"edition.json").read_bytes())["base"]=="web/"
+    dates = json.loads((local/"edition.json").read_bytes())["publication_dates"]
+    assert dates == json.loads((tmp_path/"docs"/"all"/"edition.json").read_bytes())["publication_dates"]
+    assert dates["count"] == 48
     assert "/resolve/atlas-fixture/" in json.loads((tmp_path/"docs"/"all"/"edition.json").read_bytes())["base"]
     assert b"resolve/main/studies/all/progress.json" in (tmp_path/"docs"/"all"/"progress.html").read_bytes()
     assert json.loads((folder/"release-audit.json").read_bytes())["count"]==48
