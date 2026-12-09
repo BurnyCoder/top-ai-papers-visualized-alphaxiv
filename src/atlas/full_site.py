@@ -37,9 +37,9 @@ def install_site(target: Path, snapshot: str, *, base=None, revision=None, repor
         path=target/"topic-likes.json"
         save_json(path,totals,compact=True)
         edition["topic_likes"]=f"{path.name}?v={file_hash(path)[:12]}"
-        # A standalone topic table may lack the map catalog needed to establish paper order.
+        # A reduced table used for topic totals or 3D builds may omit publication metadata.
         catalog = Path(paper_table).parent.parent / "web" / "catalog.json"
-        if catalog.is_file():
+        if catalog.is_file() and {"id", "date"}.issubset(pq.read_schema(paper_table).names):
             edition["publication_dates"] = write_date_index(target, paper_table, read_json(catalog), snapshot)
     if report:
         edition["report"]=report

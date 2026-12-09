@@ -325,7 +325,8 @@ async function load(){
   by("edition").onchange=e=>{const n=e.target.value;location.href=root+(n==="all"?"all/":n==="100"?"":"over-"+n+"/");};
   const subjects=new Set(),years=new Set();
   papers.forEach((p,i)=>{ids.set(p.paper_id,i);p.search=[p.title,p.paper_id,p.id,...p.authors].join(" ").toLocaleLowerCase();
-    p.radius=likeRadius(p.likes);p.publicationDay=paperDay(p.date);
+    p.date??="";p.publicationDay=paperDay(p.date);
+    p.radius=likeRadius(p.likes);
     p.subjects.forEach(t=>subjects.add(t));if(p.date)years.add(p.date.slice(0,4));});
   [...subjects].sort().forEach(s=>option("subject",s,s));[...years].sort().reverse().forEach(y=>option("year",y,y));
   by("subtitle").textContent=number(papers.length)+" papers with more than "+threshold+" likes on alphaXiv. Explore "+number(data.cluster_count)+" topic clusters.";

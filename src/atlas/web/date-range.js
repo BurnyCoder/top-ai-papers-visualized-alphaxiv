@@ -39,7 +39,8 @@ export function installDateRange(onChange, prepareDates) {
     from.setAttribute("aria-invalid", String(from.validity.badInput || reversed));
     to.setAttribute("aria-invalid", String(to.validity.badInput || reversed));
     if (reversed || from.validity.badInput || to.validity.badInput) {
-      feedback.textContent = reversed ? "From must be on or before To." : "Enter a complete date.";
+      feedback.textContent = (reversed ? "From must be on or before To." : "Enter a complete date.") +
+        " Showing the last valid range.";
       return;
     }
     // Keep the applied interval while data is in flight. Only the latest valid edit may replace it.

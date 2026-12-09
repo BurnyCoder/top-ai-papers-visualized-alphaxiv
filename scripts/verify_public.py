@@ -11,6 +11,7 @@ from urllib.request import Request, urlopen
 
 from atlas.editions import edition_path
 from atlas.io import HUB, PAGES, ROOT, read_json
+from atlas.web_assets import THRESHOLD_VIEWER
 
 
 def fetch(url):
@@ -49,7 +50,7 @@ def main():
     edition=edition_path(manifest["threshold_exclusive"])
     url=PAGES if not edition.parts else PAGES+edition.as_posix()+"/"
     public=read_json(ROOT/"docs"/edition/"atlas.json")
-    assets=["index.html","atlas.js","date-range.js","atlas.css","atlas.json",public.get("csv","papers.csv"),"paper.pdf",
+    assets=[*THRESHOLD_VIEWER,"atlas.json",public.get("csv","papers.csv"),"paper.pdf",
             "progress.html","progress.json",*public.get("paper_parts",[])]
     if "controls" in public:assets.append(public["controls"]["file"])
     if (ROOT/"docs"/edition/"walkthrough.mp4").exists():assets.append("walkthrough.mp4")

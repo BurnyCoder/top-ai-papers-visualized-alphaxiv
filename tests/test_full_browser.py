@@ -317,12 +317,13 @@ def test_date_download_retry_and_edits_while_loading(fixture_url):
             with page.expect_request("**/publication-days.bin.gz?*"):
                 page.get_by_label("From", exact=True).fill("2022-01-01")
             expect(page.locator("#dateFeedback")).to_contain_text("Loading")
-            pending.pop().fulfill(status=200, body=b"truncated")
             retry = page.get_by_role("button", name="Retry dates")
-            expect(retry).to_be_visible()
-            expect(count).to_have_text("48 visible")
-            with page.expect_request("**/publication-days.bin.gz?*"):
-                retry.click()
+            for damaged in (b"truncated", bytes(4 * 48)):
+                pending.pop().fulfill(status=200, body=damaged)
+                expect(retry).to_be_visible()
+                expect(count).to_have_text("48 visible")
+                with page.expect_request("**/publication-days.bin.gz?*"):
+                    retry.click()
             page.get_by_label("To", exact=True).fill("2022-01-01")
             pending.pop().continue_()
             expect(count).to_have_text("1 visible")
