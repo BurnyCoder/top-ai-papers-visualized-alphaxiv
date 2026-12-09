@@ -1,0 +1,53 @@
+{
+  "site_revision": "923780b63ec3eaabd804832a47cb21611ad60767",
+  "browser": "Microsoft Edge",
+  "publication_days_sha256": "e6c70f74ace1849f808c22c1f5c7edc8eaa247a7801a8a1c294f3f8a54d84aab",
+  "ordered_group_sha256": "7c45a94653c4b05f714dceee2da0cdac0e06bd39787f7e471ddc7352471008da",
+  "full_catalog": {
+    "verified_at": "2026-12-09T00:56:21+00:00",
+    "url": "https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/",
+    "snapshot": "2026-11-30-all",
+    "catalog_count": 3502876,
+    "dates": [
+      {
+        "first": "2024-02-29",
+        "last": "2024-02-29",
+        "papers": 1134
+      },
+      {
+        "first": "2023-12-31",
+        "last": "2024-01-01",
+        "papers": 664
+      }
+    ],
+    "date_index_requests": 1,
+    "final_view": "3d",
+    "final_visible": "664 visible"
+  },
+  "likes_editions": {
+    "verified_at": "2026-12-09T00:56:30+00:00",
+    "url": "https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/",
+    "checks": [
+      {
+        "threshold_exclusive": 100,
+        "viewport_width": 1440,
+        "leap_day_visible": 4
+      },
+      {
+        "threshold_exclusive": 50,
+        "viewport_width": 390,
+        "leap_day_visible": 7
+      },
+      {
+        "threshold_exclusive": 20,
+        "viewport_width": 1440,
+        "leap_day_visible": 26
+      },
+      {
+        "threshold_exclusive": 10,
+        "viewport_width": 390,
+        "leap_day_visible": 79
+      }
+    ]
+  }
+}
