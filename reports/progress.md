@@ -1,5 +1,7 @@
 # Progress
 
+An independent audit ran on 18–19 December 2026, CPU-only with no API calls. It reproduced every registered number from the frozen files and found no implementation error. It corrected the metric name to Q_NX(10), the "ground truth" wording, the topic-name and TF–IDF claims, the seed figures and the paper format. It then ran four exploratory analyses that were published before they ran. t-SNE kept more embedding-space neighbors than UMAP in every edition tested. Topics in 10D UMAP space matched arXiv subjects better than PCA space at equal numbers of topics. Within one population, retention fell as the map grew. The full catalog's seeds 43–51 remain deferred. [Audit review](reviews/2026-12-18-independent-audit.md) · [Post-hoc results](experiments/2026-12-18-posthoc/experiment.md) · [Learnings](experiments/2026-12-18-posthoc/learnings.md)
+
 The first-publication date filter is implemented across the five viewers. The full-catalog index matched the frozen date column row by row. [Verification and browser cases](reviews/2026-12-09-publication-dates.md)
 
 <!-- umap3d-status:start -->

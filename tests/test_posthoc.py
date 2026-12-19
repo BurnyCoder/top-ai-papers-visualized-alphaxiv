@@ -65,7 +65,8 @@ def snapshot(folder, vectors, group, papers, names=("Graph neural networks", "La
     delta = np.array([r["difference"] for r in rows])
     radius = float(t.ppf(.975, 9) * delta.std(ddof=1) / np.sqrt(10))
     save_json(folder / "evaluation.json", dict(n=len(papers), seeds=rows, primary=dict(
-        mean_difference=float(delta.mean()), ci95=[float(delta.mean() - radius), float(delta.mean() + radius)]),
+        mean_difference=float(delta.mean()), ci95=[float(delta.mean() - radius), float(delta.mean() + radius)],
+        conclusion="supported"),
         pca_ablation=cluster_metrics(group, group, masks, 42)))
     save_arrays(folder / "geometry.npz", xy=xy, z10=pca, labels=group, knn=graph, knn_dist=distances,
                 neighbors=reference, pca=pca)
@@ -125,3 +126,27 @@ def test_corpus_size_uses_nested_subsets_and_a_fixed_epoch_budget(tmp_path, monk
     json.dumps(out, allow_nan=False)   # The result must be writable by save_json.
     order = np.random.default_rng(42).permutation(90)
     assert set(order[:45]) <= set(order[:60])
+
+
+def test_readme_block_figure_index_and_paper_section_read_saved_posthoc_files(tmp_path):
+    from atlas.paper import posthoc_section
+    from atlas.readme import edition_scores, editions_figure, experiment_index, posthoc_block
+    vectors, group, papers = blobs()
+    folder = snapshot(tmp_path / "results" / "toy", vectors, group, papers)
+    posthoc.run(folder, "stats")
+    posthoc.run(folder, "clusters")
+    rows, found = [("Toy", edition_scores(folder))], {"Toy": posthoc.load(folder)}
+    assert set(found["Toy"]) == {"stats", "clusters"}
+    text = posthoc_block(rows, found)
+    assert "| Toy | 120 |" in text and "| matches |" in text and "1 of 3 outside 2–7 words" in text
+    assert "| Toy | 3 | 100.00% |" in text   # k-means recovers the three subject-pure groups on the separated space.
+    editions_figure(rows, found, tmp_path / "editions.png")
+    assert (tmp_path / "editions.png").stat().st_size > 0
+    experiment_index(tmp_path, rows, {"Toy": "toy"})
+    index = (tmp_path / "reports" / "experiments" / "experiments.md").read_text(encoding="utf-8")
+    assert "| Toy | 120 | 10 |" in index and "Post-hoc audit (exploratory)" in index and "R_NX(10)" in index
+    written = []
+    posthoc_section(lambda value, style="Copy": written.append(value), lambda rows, widths: written.append(str(rows)),
+                    lambda url, title: title, found["Toy"], 120)
+    prose = " ".join(written)
+    assert "sign test" in prose and "matched granularity" in prose.lower() and "1 of 3 topic names" in prose

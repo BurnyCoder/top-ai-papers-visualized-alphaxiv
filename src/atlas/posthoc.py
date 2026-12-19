@@ -301,6 +301,19 @@ def subsample_size(folder, control=None, seeds=RESTARTS):
 ANALYSES = dict(stats=saved_statistics, tsne=tsne_baseline, clusters=matched_clusters, subsample=subsample_size)
 
 
+def load(folder):
+    """Saved post-hoc results for one snapshot, for the README, papers and figures; absent analyses are skipped.
+
+    The epoch control (D2) is stored with the corpus-size run of another edition, so it is found by its snapshot name.
+    """
+    found = {name: read_json(path) for name in ANALYSES if (path := folder / f"posthoc-{name}.json").is_file()}
+    for path in sorted(folder.parent.glob("*/posthoc-subsample.json")):
+        control = read_json(path)["epoch_control"]
+        if control["snapshot"] == folder.name:
+            found["epochs"] = control
+    return found
+
+
 def run(folder, analysis):
     """Write posthoc-<analysis>.json beside the frozen snapshot after hiding every CUDA device."""
     os.environ["CUDA_VISIBLE_DEVICES"] = "-1"

@@ -21,6 +21,7 @@ from .catalog import local_catalog
 from .geometry import SEEDS, load_arrays, save_arrays
 from .io import COLLECTION, GITHUB, HUB, PACKAGE, PAGES, ROOT, RESULTS, file_hash, papers_at, read_json, replace_block, save_bytes, save_json
 from .paper import make_paper, pct
+from .posthoc import load as load_posthoc
 from .io import census_path, census_digest
 from .web_assets import THRESHOLD_VIEWER, install_assets
 
@@ -128,7 +129,7 @@ def export_data(folder, docs, manifest, papers, A, labels, evaluation=None):
     return clusters
 
 
-def reports(folder,manifest,evaluation,clusters,embedding):
+def reports(folder,manifest,evaluation,clusters,embedding,new_above=None):
     """Generate numbers in prose, tables and every experiment index from archived results."""
     rows=evaluation["seeds"]; r=rows[0]; a=evaluation["pca_ablation"]; pri=evaluation["primary"]
     def mean(k):return sum(row[k] for row in rows)/len(rows)
@@ -162,6 +163,9 @@ def reports(folder,manifest,evaluation,clusters,embedding):
                f"The two dated editions share {comparison['shared']:,} paper groups. "
                f"{comparison['new_only']:,} groups appear only in the expanded edition and "
                f"{comparison['prior_only']:,} appear only in the earlier one.")
+        if new_above:
+            desc+=(f" {new_above:,} of the new groups had more than {comparison.get('previous_threshold',100)} likes "
+                   "when this edition was collected, so their like counts or feed membership changed between the two collection windows.")
         method_note=(f"UMAP's default optimization budget was {comparison['current_layout_epochs']} epochs here and "
                      f"{comparison['previous_layout_epochs']} in the earlier edition. The rule depends on corpus size. "
                      "Each edition has an independently fitted coordinate system. Cross-edition differences in recall "
@@ -196,6 +200,15 @@ def reports(folder,manifest,evaluation,clusters,embedding):
                        "| Page size | Global pages | Initially missing ranks | Supplementary pages | Unresolved ranks |\n"
                        "|---:|---:|---:|---:|---:|\n"+"\n".join(evidence)+
                        f"\n\n[First rank certificate]({data_url}/{first['rank_certificate']}) · [Second rank certificate]({data_url}/{last['rank_certificate']}) · [Collection amendment](collection-amendment.md)")
+    found=load_posthoc(folder)
+    readme_url=(ROOT/"README.md").relative_to(publication,walk_up=True).as_posix()
+    # Exploratory audit results are only pointed to here; their numbers are generated in the README and paper sections.
+    analyses=[label for key,label in (("stats","chance-rescaled R_NX(10) with independent recomputation"),("tsne","a t-SNE baseline"),
+                                      ("clusters","topic agreement at matched granularity"),("epochs","a 200-epoch UMAP control"),
+                                      ("subsample","corpus size within one population")) if key in found]
+    posthoc_note=("## Post-hoc audit (exploratory)\n\nAn independent audit added analyses after these results were public: "
+                  +(", ".join(analyses[:-1])+" and " if len(analyses)>1 else "")+analyses[-1]
+                  +f". They change no registered decision. [Results]({readme_url}#post-hoc-audit-analyses-exploratory) · [Paper, post-hoc section](paper.pdf)\n\n") if found else ""
     examples=sorted((c for g,c in clusters.items() if int(g)>=0),key=lambda c:-c["count"])[:4]
     ex="\n".join(f"- **{c['name']}** ({c['count']} papers). "+", ".join("["+i+"](https://www.alphaxiv.org/abs/"+i+")" for i in c["evidence"]) for c in examples)
     full=f"""# Snapshot summary · {folder.name}
@@ -212,15 +225,11 @@ The table describes seed {r['seed']}. The PCA and shuffled projections retain th
 
 {ex}
 
-## Coverage and provenance
+{posthoc_note}## Coverage and provenance
 
 The collection window was {manifest['started_at']} to {manifest['ended_at']}. The independent page sizes were {first['page_size']} and {last['page_size']}, taking {len(first['pages'])} and {len(last['pages'])} pages. The embedding matrix has {embedding['rows']:,} rows and {embedding['dimensions']:,} columns. The inputs contained {embedding['input_tokens']:,} tokens. {manifest['title_only']} papers used title-only input.{cache_note}
 
-{coverage_note}
-
-{method_note}
-
-[Coverage audit]({data_url}/manifest.json) · [Per-seed results]({data_url}/evaluation.json) · [Research protocol](preregistration.md) · [Published dataset]({HUB})
+{"".join(note+"\n\n" for note in (coverage_note,method_note) if note)}[Coverage audit]({data_url}/manifest.json) · [Per-seed results]({data_url}/evaluation.json) · [Research protocol](preregistration.md) · [Published dataset]({HUB})
 """
     exp=report/"experiments"/folder.name;exp.mkdir(parents=True,exist_ok=True)
     save_bytes(publication/"summary.md",full.encode())
@@ -246,10 +255,7 @@ The collection window was {manifest['started_at']} to {manifest['ended_at']}. Th
                    "would have missed them. Supplementary public queries and group-level rank accounting recovered "
                    f"the same final paper membership twice. [Coverage amendment](../../{edition.as_posix()}/collection-amendment.md)\n")
     save_bytes(exp/"learnings.md",learning.encode())
-    paths=sorted((report/"experiments").glob("*/experiment.md"))
-    index="\n".join(f"- [{p.parent.name}]({p.parent.name}/experiment.md) · [Learnings]({p.parent.name}/learnings.md)" for p in paths)
-    save_bytes(report/"experiments/experiments.md",("# Experiment index\n\n"+index+"\n\nRecall measures how many original neighbors survive projection. Adjusted Rand agreement describes consistency of assignments after correcting for chance.\n").encode())
-    save_bytes(report/"experiments/learnings.md",("# Learnings by snapshot\n\n"+index+"\n").encode())
+    # The cross-edition experiment index is generated with the README tables (readme.experiment_index).
     marker="results" if threshold==100 else f"results-over-{threshold}"
     block=desc+"\n\n![Map and largest topics](reports/figures/atlas.png)\n\n"+scoretable()+"\n\n[All seed results and cluster examples](reports/summary.md) · [Comparison figures](reports/figures/comparisons.png) · [Seed sensitivity](reports/figures/metrics.png)"
     replace_block(ROOT/"README.md",marker,block.replace("](reports/","]("+publication.relative_to(ROOT).as_posix()+"/"))
@@ -276,6 +282,7 @@ def build(folder,progress):
     progress("Offline build",0,4)
     clusters=export_data(folder,docs,manifest,papers,A,labels,evaluation)
     install_web_assets(docs)
+    new_above=None
     if threshold in PREVIOUS:
         previous_id,previous_threshold=PREVIOUS[threshold]
         for other in (n for n in (100,50,20) if n>threshold):
@@ -292,12 +299,15 @@ def build(folder,progress):
                       **({"previous_threshold":previous_threshold} if threshold in CAPPED else {}),
                       current_layout_epochs=500 if len(current)<=10000 else 200,
                       previous_layout_epochs=500 if len(earlier)<=10000 else 200))
+            # New groups already above the earlier cutoff: likes or feed membership changed between the two windows.
+            # Reported in the text only, so the checksummed comparison.json keeps its published bytes.
+            new_above=sum(p["id"] not in earlier and p["likes"]>previous_threshold for p in papers)
     save_bytes(docs/".nojekyll",b"");progress("Offline build",1,4)
     figures(figdir,A,clusters,evaluation,threshold);progress("Offline build",2,4)
-    reports(folder,manifest,evaluation,clusters,embedding)
+    reports(folder,manifest,evaluation,clusters,embedding,new_above)
     comparison=folder/"comparison.json"
     make_paper(report/"paper.pdf",manifest,evaluation,clusters,figdir,read_json(comparison) if comparison.exists() else None,
-               read_json(folder/"budget.json") if (folder/"budget.json").exists() else None)
+               read_json(folder/"budget.json") if (folder/"budget.json").exists() else None,load_posthoc(folder))
     shutil.copyfile(report/"paper.pdf",docs/"paper.pdf")
     # Publish each fitted layout so readers can recompute seed statistics without rerunning UMAP.
     archive=folder/"seed-layouts.npz"

@@ -1,0 +1,93 @@
+{
+  "analysis": "clusters",
+  "snapshot": "2026-11-26-over-50",
+  "plan": "reports/posthoc/2026-12-18-audit-analyses.md",
+  "status": "exploratory post hoc",
+  "created_at": "2026-12-19T02:22:57+00:00",
+  "device": "cpu",
+  "versions": {
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "umap-learn": "0.6.0",
+    "openTSNE": "1.0.4"
+  },
+  "parameters": {
+    "k": 115,
+    "n_init": 10,
+    "restarts": [
+      42,
+      43,
+      44
+    ],
+    "algorithm": "lloyd k-means on unscaled coordinates"
+  },
+  "papers": 10140,
+  "tagged": 10121,
+  "fits": {
+    "umap_10d": [
+      {
+        "restart": 42,
+        "shared": 0.7860939246580707,
+        "shuffled": 0.44077022206716837,
+        "ari_with_primary_topics": 0.08102048456674628,
+        "clusters": 115,
+        "seconds": 1.6
+      },
+      {
+        "restart": 43,
+        "shared": 0.7840662849339397,
+        "shuffled": 0.44041130905315073,
+        "ari_with_primary_topics": 0.08119819537468222,
+        "clusters": 115,
+        "seconds": 1.3
+      },
+      {
+        "restart": 44,
+        "shared": 0.7775319034139068,
+        "shuffled": 0.44153850921147847,
+        "ari_with_primary_topics": 0.07733113619978371,
+        "clusters": 115,
+        "seconds": 1.3
+      }
+    ],
+    "pca_10": [
+      {
+        "restart": 42,
+        "shared": 0.7458810000171001,
+        "shuffled": 0.44078216111766616,
+        "ari_with_primary_topics": 0.023477595082956652,
+        "clusters": 115,
+        "seconds": 1.5
+      },
+      {
+        "restart": 43,
+        "shared": 0.7509322023039172,
+        "shuffled": 0.4415392763632791,
+        "ari_with_primary_topics": 0.023704154440718262,
+        "clusters": 115,
+        "seconds": 1.6
+      },
+      {
+        "restart": 44,
+        "shared": 0.7519376055933951,
+        "shuffled": 0.4408007565534316,
+        "ari_with_primary_topics": 0.02305912752945551,
+        "clusters": 115,
+        "seconds": 1.4
+      }
+    ]
+  },
+  "mean_shared": {
+    "umap_10d": 0.782564037668639,
+    "pca_10": 0.7495836026381374
+  },
+  "umap_wins": 3,
+  "reading": "supported",
+  "registered_hdbscan": {
+    "primary": 0.8012548904268649,
+    "ablation": 0.4302444827303306,
+    "primary_clusters": 115,
+    "ablation_clusters": 17
+  }
+}

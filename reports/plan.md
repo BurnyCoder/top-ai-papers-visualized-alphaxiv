@@ -1,6 +1,8 @@
 # Implementation plan
 
-An independent audit on 18 December 2026 added four exploratory CPU-only analyses: chance-rescaled retention with independent recomputation, a t-SNE baseline, topic agreement at matched granularity, and corpus size within one population. They were published with their code and tests before they ran. They do not alter the registered results. [Post-hoc plan](posthoc/2026-12-18-audit-analyses.md) · [Run matrix](planned-runs.md#post-hoc-audit-analyses-exploratory-registered-18-december-2026)
+An independent audit on 18 December 2026 added four exploratory CPU-only analyses: chance-rescaled retention with independent recomputation, a t-SNE baseline, topic agreement at matched granularity, and corpus size within one population. They were published with their code and tests before they ran. They do not alter the registered results. The audit also corrected the metric name (Q_NX(10)), the "ground truth" wording, the topic-name and TF–IDF claims, the seed figures and the paper format, and rebuilt the threshold editions. [Post-hoc plan](posthoc/2026-12-18-audit-analyses.md) · [Results](experiments/2026-12-18-posthoc/experiment.md) · [Audit review](reviews/2026-12-18-independent-audit.md) · [Run matrix](planned-runs.md#post-hoc-audit-analyses-exploratory-registered-18-december-2026)
+
+Next: run the deferred full-catalog seeds 43–51 when scheduling resumes, and test embedding-space neighbors against a reference that does not come from the same model, such as shared citations or human relatedness judgments.
 
 The [exploratory 3D display](all/umap-3d.md) adds an independently fitted all-paper layout, its own neighbor-fidelity measurement, on-demand browser coordinates and depth-aware paper selection.
 

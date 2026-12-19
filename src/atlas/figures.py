@@ -60,12 +60,18 @@ def study_figures(folder,evaluation,threshold=None):
         axs[1].set_ylabel("Fraction sharing a subject")
         axs[1].set_ylim(0,1)
     else:
+        # Seeds are unordered replicates, so draw markers only (no connecting lines) and a line at each mean.
         for key,name,c in methods:
-            axs[0].plot(seeds,[r[key] for r in rows],marker="o",ms=3,label=name,color=c)
+            values=[r[key] for r in rows]
+            axs[0].plot(seeds,values,linestyle="none",marker="o",ms=4,label=name,color=c)
+            axs[0].axhline(np.mean(values),color=c,linewidth=.8,alpha=.45)
+        # Seed 42 is the reference partition; its self-comparison (1 by construction) is marked, not plotted as data.
+        others=[r for r in rows if r["seed"]!=seeds[0]]
         for key,name,c in [("ari_all","ARI incl. unassigned","#5653a4"),("jointly_assigned_fraction","Jointly assigned fraction","#087966")]:
-            axs[1].plot(seeds,[r[key] for r in rows],marker="o",ms=3,label=name,color=c)
-        axs[1].set_title("Cluster stability against seed 42");axs[1].set_ylim(-.03,1.05)
-        for ax in axs:ax.legend(fontsize=8,frameon=False);ax.set_xlabel("UMAP seed")
+            axs[1].plot([r["seed"] for r in others],[r[key] for r in others],linestyle="none",marker="o",ms=4,label=name,color=c)
+        axs[1].plot(seeds[0],1,linestyle="none",marker="o",ms=6,mfc="white",mec="#6d7280",label=f"Seed {seeds[0]}: reference")
+        axs[1].set_title(f"Cluster stability against seed {seeds[0]}");axs[1].set_ylim(-.03,1.05)
+        for ax in axs:ax.legend(fontsize=8,frameon=False);ax.set_xlabel("UMAP seed");ax.set_xticks(seeds)
     axs[0].set_title("Original neighbors retained");axs[0].set_ylabel("Mean recall at 10");axs[0].set_ylim(bottom=0)
     for ax in axs:ax.grid(axis="y",alpha=.18)
     save(fig,"metrics.png")
