@@ -20,7 +20,7 @@ from .umap3d_optimizer import fit_3d
 
 def locations(snapshot, artifact_path):
     """Support the ordinary snapshot work directory and the documented external project archive."""
-    folder = Path(os.environ.get("ATLAS_RESULTS") or RESULTS) / snapshot
+    folder = RESULTS / snapshot
     if artifact_path or os.environ.get("ATLAS_ARTIFACTS"):
         root = Path(artifact_path or os.environ["ATLAS_ARTIFACTS"])
     else:

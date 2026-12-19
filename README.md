@@ -389,7 +389,7 @@ To reproduce the over-10 atlas offline, download its three tagged numerical arra
 | `uv run atlas monitor --port 0` | Serve the local run dashboard |
 | `uv run pytest` | Run the regression suite |
 
-**Configuration (`.env`).** `ALPHAXIV_API_KEY` and `OPENAI_API_KEY` are needed only for new collection and inference. `ATLAS_RESULTS` points `atlas readme` at a results folder kept outside the checkout. Without it, `./results` is used. Requirements: Python 3.12–3.13, [uv](https://docs.astral.sh/uv/), and optionally an NVIDIA GPU with the `cuda` extra. Chrome and FFmpeg are needed only for recording walkthrough videos (`scripts/record_demo.py`).
+**Configuration (`.env`).** `ALPHAXIV_API_KEY` and `OPENAI_API_KEY` are needed only for new collection and inference. `ATLAS_RESULTS` points every `atlas` command at a results folder kept outside the checkout, for example on a data disk. Without it, `./results` is used. Published reports always link to the tracked `results/<snapshot>/` files on GitHub. Requirements: Python 3.12–3.13, [uv](https://docs.astral.sh/uv/), and optionally an NVIDIA GPU with the `cuda` extra. Chrome and FFmpeg are needed only for recording walkthrough videos (`scripts/record_demo.py`).
 
 ## Features
 

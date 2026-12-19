@@ -6,6 +6,18 @@ from scipy.spatial.distance import cdist
 from atlas.full_neighbors import build_graph
 
 
+def require_cuda():
+    """Skip GPU-only checks when CuPy is absent or no device is visible (e.g. CUDA_VISIBLE_DEVICES=-1).
+
+    CuPy raises CUDARuntimeError, a RuntimeError, instead of returning zero when every device is hidden.
+    """
+    cp = pytest.importorskip("cupy")
+    try:
+        if not cp.cuda.runtime.getDeviceCount():pytest.skip("No CUDA GPU")
+    except RuntimeError:pytest.skip("No usable CUDA runtime")
+    return cp
+
+
 def population():
     rng = np.random.default_rng(31)
     x = rng.normal(size=(75,32)).astype("<f4")
@@ -26,10 +38,7 @@ def expected(x,k):
 @pytest.mark.parametrize("device", ["cpu","cuda"])
 def test_graph_stable_against_full_enumeration(tmp_path,device):
     if device=="cuda":
-        cp = pytest.importorskip("cupy")
-        try:
-            if not cp.cuda.runtime.getDeviceCount():pytest.skip("No CUDA GPU")
-        except RuntimeError:pytest.skip("No usable CUDA runtime")
+        require_cuda()
     x = population()
     ids,dist = build_graph(x,tmp_path,"fixture",lambda *a,**kw:None,count=7,device=device,
                            query_block=23,catalog_block=17,micro_block=11)
@@ -59,9 +68,7 @@ def test_graph_resume_and_hash(tmp_path):
 
 def test_query_transfers_bound_host_staging_and_preserve_both_precisions(monkeypatch):
     from atlas import full_neighbors as search
-    cp = pytest.importorskip("cupy")
-    if not cp.cuda.runtime.getDeviceCount():
-        pytest.skip("No CUDA device")
+    cp = require_cuda()
     x = population()
     original = search.normalized
     expected64 = original(x, cp)
@@ -77,8 +84,7 @@ def test_query_transfers_bound_host_staging_and_preserve_both_precisions(monkeyp
 
 def test_gpu_memory_pressure_retries_the_uncommitted_rows_and_preserves_exact_neighbors(tmp_path,monkeypatch):
     from atlas import full_neighbors as search
-    cp=pytest.importorskip("cupy")
-    if not cp.cuda.runtime.getDeviceCount():pytest.skip("No CUDA device")
+    cp=require_cuda()
     original=search.gpu_search
     tripped=[]
     def pressured(cp,kernel,q,q32,base,base32,offset,start,best_ids,best_scores):
