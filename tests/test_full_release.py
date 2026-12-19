@@ -114,7 +114,9 @@ def test_public_offline_build_uses_frozen_data_and_generates_dated_paper(tmp_pat
     subprocess.run([sys.executable,"-m","atlas.cli","build","--snapshot","fixture"],cwd=tmp_path,check=True,capture_output=True)
     report=tmp_path/"reports"/"all"
     paper=PdfReader(report/"paper.pdf")
-    assert len(paper.pages)==5 and "Burian" in paper.metadata.author
+    text=" ".join(" ".join(page.extract_text().split()) for page in paper.pages)
+    assert len(paper.pages)>=5 and "Burian" in paper.metadata.author
+    assert "Related work" in text and "References" in text and "Hypercurious Lab" in text
     assert "Human cleanup and rewriting are in progress." in " ".join(paper.pages[-1].extract_text().split())
     assert "Codex wrote" not in (tmp_path/"README.md").read_text(encoding="utf-8")
     assert all((report/"figures"/(name+".png")).is_file() for name in ("atlas","comparisons","architecture","metrics"))

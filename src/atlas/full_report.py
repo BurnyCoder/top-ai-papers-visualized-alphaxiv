@@ -6,7 +6,9 @@ from xml.sax.saxutils import escape
 from reportlab.platypus import PageBreak
 
 from .io import GITHUB, HUB, read_json
-from .paper import paper_layout, pct as standard_pct, write_document
+from .paper import (ai_statement, audit_date, byline as author_line, paper_layout, pct as standard_pct, posthoc_section,
+                    references, related_work, write_document)
+from .posthoc import load as load_posthoc
 
 METHODS={
     "alphaXiv feed":"https://api-dev.alphaxiv.org/api.json",
@@ -15,8 +17,8 @@ METHODS={
     "Clustering with UMAP":"https://umap-learn.readthedocs.io/en/latest/clustering.html",
     "HDBSCAN":"https://doi.org/10.21105/joss.00205",
     "Minimum-samples convention":"https://scikit-learn.org/stable/modules/generated/sklearn.cluster.HDBSCAN.html",
-    "Neighborhood fidelity":"https://www.nature.com/articles/s42003-022-03628-x",
-    "Cluster naming":"https://arxiv.org/html/2511.02601v1",
+    "Neighborhood fidelity":"https://doi.org/10.1016/j.neucom.2008.12.017",
+    "Cluster naming":"https://arxiv.org/abs/2511.02601",
     "GPT-6 Luna":"https://developers.openai.com/api/docs/models/gpt-6-luna",
 }
 
@@ -51,6 +53,8 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     cost=read_json(folder/"cost-preflight.json")
     audit=read_json(folder/"neighbor-audit.json")
     names=read_json(folder/"labels.json")
+    found=load_posthoc(folder)
+    audited=audit_date(found)
     rows=e["seeds"]
     r,alt=rows[0],e["pca_ablation"]
     if [s["seed"] for s in rows]!=([42] if display_at else list(range(42,52))):
@@ -59,7 +63,7 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     data=f"{HUB}/tree/{version}/snapshots/{folder.name}"
     protocol=f"{GITHUB}/blob/main/reports/all/preregistration.md"
     date=datetime.fromisoformat(e["evaluated_at"]).strftime("%d %B %Y")
-    byline=f"Libor “Burny” Burian · Hypercurious Lab · burian.lib@gmail.com · {date}"
+    byline=author_line(date,audited)
     title="A semantic atlas of the full alphaXiv paper feed"
     pp=lambda x:f"{100*x:.2f}"
     first=(f"The verified feed contained {m['count']:,} distinct paper groups, including {m['zero_likes']:,} "
@@ -108,6 +112,7 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     p("Abstract","Sub");p(first+" "+result+" "+limits)
     p("Motivation and contribution","Sub")
     p("A popularity ranking makes frequently liked papers easy to find. The full-feed atlas also locates papers that have received no likes. This work contributes a dated, independently checked collection, original-space recommendations and an evaluation of what survives projection to a screen. "+link(data,"Frozen observations")+" · "+link(protocol,"Registered analysis"))
+    related_work(p,link)
     image("atlas.png",85)
     p("Figure 1. Every paper contributes to a spatial bin. Color averages the colors of its topic assignments. Opacity increases with the log of the bin count. The interactive map draws individual papers with area proportional to positive likes and a hollow mark for zero.","CaptionText")
     story.append(PageBreak())
@@ -128,7 +133,7 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     p("Projection fidelity","SectionTitle");p(result+" "+link(protocol,"Preregistered decision rule")+" · "+refs("Neighborhood fidelity"))
     table(display,[46,30,25,29,30]);image("comparisons.png",111)
     p("Figure 3. All four panels use all paper identities. The shuffled panel permutes locations while preserving their distribution. The fourth panel replaces the clustering representation with ten principal components.","CaptionText")
-    p("We measured the fraction of each paper’s ten original neighbors that also appeared among its ten neighbors in the displayed Euclidean plane. The population mean gives each paper equal weight. The registered analysis uses a two-sided Student interval over the paired seed differences.")
+    p("We measured the fraction of each paper’s ten original neighbors that also appeared among its ten neighbors in the displayed Euclidean plane. This is Lee and Verleysen’s Q_NX(10) [3]. The original neighbors describe relatedness as the embedding model measures it, not an external ground truth. The population mean gives each paper equal weight. The registered analysis uses a two-sided Student interval over the paired seed differences.")
     story.append(PageBreak())
     p("Topics, stability and interpretation","SectionTitle")
     p(f"At seed 42 the density model returned {r['clusters']:,} groups. Available arXiv subject tags covered {e['tagged']:,} papers. Among tagged within-cluster pairs, {pct(r['tag_agreement']['fraction'])} shared at least one subject. Permuting the available tags among tagged papers yielded {pct(r['shuffled_tag_agreement']['fraction'])}. Larger groups contribute more pairs to this statistic.")
@@ -137,7 +142,7 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
            "The right compares each seed with seed 42. Its reference point is a self-comparison.")
     p("Figure 4. The left panel measures original neighbors recovered. "+right,"CaptionText")
     p("Inspecting Luna’s labels","Sub")
-    p("For each cluster, Luna received up to seven papers nearest its original-space mean, abstract excerpts and up to twelve distinctive phrases. The phrase vocabulary came from a fixed random sample, with counts calculated on every assigned paper. The returned evidence IDs had to belong to the prompt. "+refs("GPT-6 Luna","Cluster naming"))
+    p("For each cluster, Luna received up to seven papers nearest its original-space mean, abstract excerpts and up to twelve distinctive phrases. The phrase vocabulary came from a fixed random sample, with counts calculated on every assigned paper and weighted by a cluster-level TF–IDF with scikit-learn’s smoothed inverse document frequency, which resembles but is not BERTopic’s class-based TF–IDF [11]. Luna was asked for two to seven words; the validator checks that returned evidence IDs belong to the prompt and that names have at most 100 characters, not word counts or uniqueness. "+refs("GPT-6 Luna","Cluster naming"))
     constrained = sum(label.get("evidence_schema") == "representative_ids" for label in names.values())
     if constrained:
         unit = "topic" if constrained == 1 else "topics"
@@ -147,6 +152,7 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     for group,name,size,_ in sorted((t for t in config["topics"] if t[0]>=0),key=lambda t:-t[2])[:3]:
         support=names[str(group)]["evidence"][:2]
         p(escape(name)+f" ({size:,} papers). "+" · ".join(link("https://www.alphaxiv.org/abs/"+i,i) for i in support),"CaptionText")
+    posthoc_section(p,table,link,found,m["count"])
     p("Limits and conclusion","Sub")
     p("This is a transductive, descriptive study of public feed records. Subject tags are incomplete and cross-listed, and language models can misname topics. Ages and exposure can affect likes. The released source-space neighbors let readers inspect relationships that disappear in the screen projection.")
     story.append(PageBreak())
@@ -155,7 +161,8 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     p(pending if display_at else "The appendix reports every planned seed. Joint ARI conditions on assignment in both partitions. The full evaluation also preserves joint coverage, shuffled-tag agreement and pair counts for each seed.")
     p("Cost and reproducibility","Sub");p(spending)
     p("Restore the version-pinned release into the project checkout and run the offline atlas build. Archived group IDs align the ordered input corpus, embeddings, neighbor indices, coordinates and table rows. "+link(data,"Dataset and checksums")+" · "+link(GITHUB+"/blob/main/docs/full-catalog.md","Reproduction instructions")+" · "+link(protocol,"Preregistration"))
+    references(p,link)
     p("AI statement","Sub")
-    p("A human provided the exact specification. Codex wrote the codebase and this paper to execute it. Human cleanup and rewriting are in progress.","CaptionText")
+    p(ai_statement(audited),"CaptionText")
     write_document(out/"paper.pdf",title,folder.name,story)
     return dict(first=first,result=result,limits=limits,spending=spending,table=markdown_table(display),sources=sources)
