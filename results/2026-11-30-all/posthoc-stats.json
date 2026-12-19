@@ -1,0 +1,73 @@
+{
+  "analysis": "stats",
+  "snapshot": "2026-11-30-all",
+  "plan": "reports/posthoc/2026-12-18-audit-analyses.md",
+  "status": "exploratory post hoc",
+  "created_at": "2026-12-19T02:22:02+00:00",
+  "device": "cpu",
+  "versions": {
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "umap-learn": "0.6.0",
+    "openTSNE": "1.0.4"
+  },
+  "parameters": {
+    "k": 10
+  },
+  "papers": 3502876,
+  "seeds": [
+    42
+  ],
+  "chance_q_nx": 2.8547978446276273e-06,
+  "umap": {
+    "q_nx": [
+      0.02316790545825773
+    ],
+    "r_nx": [
+      0.02316511679213859
+    ],
+    "mean_q_nx": 0.02316790545825773,
+    "mean_r_nx": 0.02316511679213859
+  },
+  "pca": {
+    "q_nx": [
+      0.00016066797682818347
+    ],
+    "r_nx": [
+      0.00015781362950956525
+    ],
+    "mean_q_nx": 0.00016066797682818347,
+    "mean_r_nx": 0.00015781362950956525
+  },
+  "shuffled": {
+    "q_nx": [
+      2.2838376237126294e-06
+    ],
+    "r_nx": [
+      -5.709618508956591e-07
+    ],
+    "mean_q_nx": 2.2838376237126294e-06,
+    "mean_r_nx": -5.709618508956591e-07
+  },
+  "shuffled_against_chance": {
+    "matched": 80,
+    "slots": 35028760,
+    "expected": 100.00002854797845,
+    "z": -2.000005424125338,
+    "p_two_sided": 0.045318208945202686
+  },
+  "names": {
+    "topics": 16711,
+    "outside_2_to_7_words": 267,
+    "outside_examples": [
+      "GAPS searches for dark matter with cosmic-ray antinuclei",
+      "Bled workshops on physics beyond the Standard Model",
+      "Plasma-activated water for seed germination and plant growth",
+      "Climate change impacts on agriculture and food security",
+      "Computational modeling of respiratory airflow and aerosol deposition"
+    ],
+    "repeated_names": 52,
+    "topics_sharing_a_name": 107
+  }
+}
