@@ -1,6 +1,6 @@
 # Snapshot summary · 2026-11-26
 
-The 2026-11-26 snapshot contains **3,703 unique papers** and **56 named topics**. Both passes found the same papers. Of 3,723 entries above the threshold, 20 were marked as external posts. The public map shows all 1,242 unassigned papers in gray.
+The 2026-11-26 snapshot contains **3,703 unique papers** above 100 likes and **56 named clusters**. The two accepted passes found the same papers. Of 3,723 entries above the threshold, 20 were marked as external posts. The public map shows all 1,242 unassigned papers in gray.
 
 Across 10 seeds, UMAP retained **26.34%** of the original ten nearest neighbors, compared with **2.86%** under PCA. The gain was 23.49 percentage points (95% seed interval 23.36 to 23.61). Even with UMAP, 73.66% of those neighbors fell outside a paper’s ten closest screen points. Select a paper to recover its original-space recommendations.
 
@@ -21,6 +21,10 @@ The table describes seed 42. The PCA and shuffled projections retain the primary
 - **Efficient attention for LLM inference** (132 papers). [2505.21487](https://www.alphaxiv.org/abs/2505.21487), [2504.06319](https://www.alphaxiv.org/abs/2504.06319), [2410.10819](https://www.alphaxiv.org/abs/2410.10819)
 - **Adversarial attacks on LLM safety** (87 papers). [2503.21598](https://www.alphaxiv.org/abs/2503.21598), [2504.00218](https://www.alphaxiv.org/abs/2504.00218), [2307.15043](https://www.alphaxiv.org/abs/2307.15043)
 - **Reinforcement learning for LLM reasoning** (85 papers). [2506.14245](https://www.alphaxiv.org/abs/2506.14245), [2503.16219](https://www.alphaxiv.org/abs/2503.16219), [2501.12948](https://www.alphaxiv.org/abs/2501.12948)
+
+## Post-hoc audit (exploratory)
+
+An independent audit added analyses after these results were public: chance-rescaled R_NX(10) with independent recomputation, a t-SNE baseline, topic agreement at matched granularity and a 200-epoch UMAP control. They change no registered decision. [Results](../README.md#post-hoc-audit-analyses-exploratory) · [Paper, post-hoc section](paper.pdf)
 
 ## Coverage and provenance
 

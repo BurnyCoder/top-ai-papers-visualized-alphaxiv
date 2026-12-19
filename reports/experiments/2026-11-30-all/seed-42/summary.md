@@ -1,6 +1,6 @@
 # Full alphaXiv paper atlas
 
-Libor “Burny” Burian · Hypercurious Lab · burian.lib@gmail.com · 05 December 2026
+Libor “Burny” Burian · Hypercurious Lab · burian.lib@gmail.com · 05 December 2026 · revised after an independent audit, 19 December 2026
 
 The verified feed contained 3,502,876 distinct paper groups, including 2,503,236 with zero public likes and 0 represented by their titles alone.
 

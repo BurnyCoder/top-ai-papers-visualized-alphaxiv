@@ -24,6 +24,10 @@ The table describes seed 42. The PCA and shuffled projections retain the primary
 - **Vision-language-action models for robotic manipulation** (229 papers). [2505.18719](https://www.alphaxiv.org/abs/2505.18719), [2601.02456](https://www.alphaxiv.org/abs/2601.02456), [2406.09246](https://www.alphaxiv.org/abs/2406.09246)
 - **Retrieval-augmented generation for large language models** (192 papers). [2005.11401](https://www.alphaxiv.org/abs/2005.11401), [2312.10997](https://www.alphaxiv.org/abs/2312.10997), [2502.01142](https://www.alphaxiv.org/abs/2502.01142)
 
+## Post-hoc audit (exploratory)
+
+An independent audit added analyses after these results were public: chance-rescaled R_NX(10) with independent recomputation, a t-SNE baseline and topic agreement at matched granularity. They change no registered decision. [Results](../../README.md#post-hoc-audit-analyses-exploratory) · [Paper, post-hoc section](paper.pdf)
+
 ## Coverage and provenance
 
 The collection window was 2026-11-26T11:52:26+00:00 to 2026-11-26T11:55:41+00:00. The independent page sizes were 100 and 50, taking 103 and 205 pages. The embedding matrix has 10,140 rows and 3,072 columns. The inputs contained 2,777,978 tokens. 0 papers used title-only input. The embedding cache supplied 3,703 distinct inputs at the start of the completed embedding invocation. OpenAI embedded 6,437 other inputs.
