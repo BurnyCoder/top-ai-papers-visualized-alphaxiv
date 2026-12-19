@@ -1,5 +1,7 @@
 # Reproduce the atlas
 
+Commands read snapshot folders from `ATLAS_RESULTS` when it is set in the environment or in `.env`, and from `./results` otherwise. The download commands below write into `./results`. With `ATLAS_RESULTS` set to a folder named `results`, pass that folder's parent as `--local-dir` instead of `.`. A results folder on another drive is supported: published reports still link to the tracked `results/<snapshot>/` files on GitHub.
+
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), clone the repository and run `uv sync --frozen` at its root. The lockfile targets a local Python 3.12 environment. The authoring platform was Windows. Compatible CPU wheels suffice for the published analysis.
 
 ## Rebuild a published snapshot

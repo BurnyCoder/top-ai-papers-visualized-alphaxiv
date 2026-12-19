@@ -13,8 +13,25 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from dotenv import dotenv_values
+
 ROOT = Path.cwd()
-RESULTS = ROOT / "results"
+
+
+def results_root(root=ROOT):
+    """Locate the frozen snapshot folders for every command.
+
+    Local: an exported ATLAS_RESULTS wins, then ATLAS_RESULTS in the checkout's .env, then ./results.
+    Global: the project keeps its working copy of results/ on a data disk, while GitHub keeps the tracked
+    evidence files, so builds, evaluations and README tables must all read the same configured folder.
+    dotenv_values reads only this one key and leaves API keys out of os.environ.
+    https://saurabh-kumar.com/python-dotenv/reference/#dotenv.main.dotenv_values
+    """
+    configured = os.environ.get("ATLAS_RESULTS") or dotenv_values(root / ".env").get("ATLAS_RESULTS")
+    return Path(configured) if configured else root / "results"
+
+
+RESULTS = results_root()
 CACHE = ROOT / ".atlas-cache"
 PACKAGE = Path(__file__).parent
 GITHUB = "https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv"

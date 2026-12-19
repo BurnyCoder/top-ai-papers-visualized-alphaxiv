@@ -137,7 +137,9 @@ def reports(folder,manifest,evaluation,clusters,embedding):
     threshold=manifest["threshold_exclusive"]
     edition=edition_path(threshold)
     report=ROOT/"reports"; publication=report/edition
-    data_url=folder.relative_to(publication,walk_up=True).as_posix()
+    # Published links point at the tracked repository copy (results/<snapshot>), wherever the local
+    # working copy lives (ATLAS_RESULTS may be on another drive, where a relative path cannot exist).
+    data_url=(ROOT/"results"/folder.name).relative_to(publication,walk_up=True).as_posix()
     change=f"{pp(pri['mean_difference'])} percentage points (95% seed interval {pp(pri['ci95'][0])} to {pp(pri['ci95'][1])})"
     def scoretable():
         header="| Display / assignments | Recall at 10 | Clusters | Unassigned | Shared subject within a cluster |\n|---|---:|---:|---:|---:|"

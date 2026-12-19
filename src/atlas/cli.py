@@ -1,6 +1,5 @@
 """The atlas entry point composes census, remote inference, analysis and offline publication."""
 import argparse
-import os
 import re
 import json
 from decimal import Decimal
@@ -118,7 +117,7 @@ def main():
         load_dotenv(ROOT / ".env", override=False)
         from .readme import write_readme
         start_log("readme")
-        write_readme(ROOT, args.results or os.environ.get("ATLAS_RESULTS") or RESULTS)
+        write_readme(ROOT, args.results or RESULTS)
         return
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,80}", args.snapshot):
         parser.error("Use a snapshot name made from letters, numbers, underscores and hyphens")
