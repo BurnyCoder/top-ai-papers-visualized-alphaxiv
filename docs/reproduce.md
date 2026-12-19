@@ -68,6 +68,26 @@ Open [the local map](http://127.0.0.1:8000). The offline build validates the sna
 
 The same files are available by direct HTTPS. Save them under `results/2026-11-26/` in a checkout of the tagged source and run the build command above. [Source tag](https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv/tree/atlas-2026-11-26) · [embeddings.npy](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/atlas-2026-11-26/results/2026-11-26/embeddings.npy?download=true) · [geometry.npz](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/atlas-2026-11-26/results/2026-11-26/geometry.npz?download=true) · [seed-layouts.npz](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/atlas-2026-11-26/results/2026-11-26/seed-layouts.npz?download=true)
 
+## Post-hoc audit analyses
+
+The exploratory audit analyses run on the CPU from the frozen files and call no API. Each writes `posthoc-<analysis>.json` into the snapshot folder and keeps per-seed checkpoints in `work/posthoc/`, so an interrupted run resumes. `stats` needs only the evaluation files. The other three need the snapshot's `embeddings.npy` and `geometry.npz`, and `subsample` also needs the more-than-100-likes edition for its epoch control. Afterwards, `uv run atlas readme` regenerates the README section, the cross-edition figure and the experiment page. [Plan](../reports/posthoc/2026-12-18-audit-analyses.md)
+
+```powershell
+uv run atlas posthoc --snapshot 2026-11-26-over-20 --analysis stats
+```
+
+```powershell
+uv run atlas posthoc --snapshot 2026-11-26-over-20 --analysis tsne
+```
+
+```powershell
+uv run atlas posthoc --snapshot 2026-11-26-over-20 --analysis clusters
+```
+
+```powershell
+uv run atlas posthoc --snapshot 2026-11-26-over-20 --analysis subsample
+```
+
 ## Fetch a fresh collection
 
 Copy `.env.example` to an ignored `.env` and set `OPENAI_API_KEY` and `ALPHAXIV_API_KEY`. Run `uv run atlas refresh --snapshot my-census` for the full feed, or include `--threshold 10` to reproduce the over-10 study. Reusing the name resumes the frozen population and remaining work. Each edition saves completed embeddings, topic names and seed results. A fresh name rechecks feed membership and reuses previously embedded content by model and input hash. [Full-feed budget and setup](full-catalog.md)
