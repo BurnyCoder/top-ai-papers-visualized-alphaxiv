@@ -8,12 +8,14 @@ from math import isclose
 from pathlib import Path
 
 import numpy as np
+from matplotlib import style
 from matplotlib.figure import Figure
 from matplotlib.patches import Circle
 
 from .full_report import pct
 from .geometry import neighbor_recall, screen_neighbors
-from .io import LOG, RESULTS, ROOT, read_json, replace_block
+from .io import LOG, RESULTS, ROOT, read_json, replace_block, save_bytes
+from .posthoc import chance, load as load_posthoc, rnx
 
 # README label and Pages folder of each published edition, from the largest corpus to the original one.
 EDITIONS = (("All papers", "all"), ("More than 10 likes", "over-10"), ("More than 20 likes", "over-20"),
@@ -44,7 +46,7 @@ def edition_scores(folder):
     return dict(papers=n, seeds=len(seeds), umap=mean("umap_recall"), pca=mean("pca_recall"), shuffled=mean("shuffled_recall"),
                 umap_wins=sum(s["umap_recall"] > s["pca_recall"] for s in seeds),
                 pca_wins=sum(s["pca_recall"] > s["shuffled_recall"] for s in seeds),
-                primary=primary, display=seeds[0], ablation=ablation)
+                primary=primary, display=seeds[0], ablation=ablation, rows=seeds)
 
 
 def interval(s):
@@ -150,7 +152,14 @@ def picks(rows):
 
 
 def neighbor_figure(data, chosen, path):
-    """Center each selected paper in all three layouts, linking it to its true neighbors and circling its ten nearest dots."""
+    """Center each selected paper in all three layouts, linking it to its embedding-space neighbors and circling its ten nearest dots."""
+    # Matplotlib's defaults, not whatever an earlier figure in the same process set, so the image is reproducible.
+    # https://matplotlib.org/stable/api/style_api.html#matplotlib.style.context
+    with style.context("default"):
+        draw_neighbors(data, chosen, path)
+
+
+def draw_neighbors(data, chosen, path):
     fig = Figure(figsize=(12, 4 * len(chosen) + .7), facecolor="white", layout="constrained")
     axes = fig.subplots(len(chosen), len(LAYOUTS), squeeze=False)
     for row, (label, i) in zip(axes, chosen):
@@ -167,13 +176,13 @@ def neighbor_figure(data, chosen, path):
             ax.add_patch(Circle(xy[i], radius, fill=False, linestyle="--", linewidth=1.2, edgecolor="#172c35",
                                 label="Radius holding the ten nearest dots"))
             ax.scatter(*xy[truth[~kept]].T, s=40, facecolors="white", edgecolors="#bd6c23", linewidths=1.6,
-                       label="True neighbor outside that radius")
-            ax.scatter(*xy[truth[kept]].T, s=40, c="#06765b", label="True neighbor inside that radius")
+                       label="Embedding-space neighbor outside that radius")
+            ax.scatter(*xy[truth[kept]].T, s=40, c="#06765b", label="Embedding-space neighbor inside that radius")
             ax.scatter(*xy[i], s=230, marker="*", c="#172c35", zorder=5, label="Selected paper")
             ax.set(xlim=(xy[i, 0] - half, xy[i, 0] + half), ylim=(xy[i, 1] - half, xy[i, 1] + half), xticks=[], yticks=[])
             ax.set_aspect("equal")
             ax.set_title(f"{label} · {name}: {int(kept.sum())}/10 kept", fontsize=11)
-            # The screen neighborhood is usually far smaller than the spread of true neighbors, so zoom on it in an inset.
+            # The screen neighborhood is usually far smaller than the spread of embedding-space neighbors, so zoom on it in an inset.
             zoom, inset = 3 * radius + 1e-9, ax.inset_axes((.69, .69, .3, .3))
             local = np.all(np.abs(xy - xy[i]) <= zoom, axis=1)
             inset.scatter(*xy[local].T, s=4, c="#d5dad3", linewidths=0)
@@ -193,7 +202,7 @@ def neighbor_figure(data, chosen, path):
 
 
 def examples(data, figure, link):
-    """Ground-truth neighbors against three layouts for fixed papers, then the naming model's inputs and outputs."""
+    """Embedding-space reference neighbors against three layouts for fixed papers, then the naming model's inputs and outputs."""
     meta, rows, neighbors, near = data["meta"], data["rows"], data["neighbors"], data["near"]
     recall, seed = meta["controls"]["recall"], meta["controls"]["seed"]
     chosen = picks(rows)
@@ -202,19 +211,20 @@ def examples(data, figure, link):
            f"({len(rows):,} papers, display seed {seed}). Recomputing recall@10 from the coordinates shipped to the browser "
            f"reproduces the recorded values: UMAP {pct(recall['umap'])}, PCA {pct(recall['pca'])}, shuffled {pct(recall['shuffled'])}. "
            "The papers are chosen by a fixed rule: the most-liked paper and the paper at the median like count. "
-           "The ground truth is each paper's ten closest papers in the original embedding space. "
-           "✓ means that true neighbor is also among the paper's ten nearest dots in that 2D layout.", "",
-           f"![Selected papers and their true neighbors in the UMAP, PCA and shuffled layouts]({link})", "",
-           "**How many true neighbors each paper keeps on screen, across all papers in this map:**", "",
+           "The reference is each paper's ten closest papers in the original embedding space: relatedness as the embedding model "
+           "measures it, not an external ground truth. "
+           "✓ means that neighbor is also among the paper's ten nearest dots in that 2D layout.", "",
+           f"![Selected papers and their embedding-space neighbors in the UMAP, PCA and shuffled layouts]({link})", "",
+           "**How many of its ten embedding-space neighbors each paper keeps on screen, across all papers in this map:**", "",
            "| Layout | " + " | ".join(f"{k} of 10" for k in range(11)) + " |", "|---|" + "---:|" * 11]
     kept_all = {key: np.any(near[key][:, :, None] == neighbors[:, None, :10], axis=2).sum(axis=1) for _, key in LAYOUTS}
     for name, key in LAYOUTS:
         out.append(f"| {name} | " + " | ".join(pct(share) for share in np.bincount(kept_all[key], minlength=11) / len(rows)) + " |")
-    out += ["", f"Under UMAP, {pct(np.mean(kept_all['umap'] == 0))} of papers kept none of their ten true neighbors among their "
+    out += ["", f"Under UMAP, {pct(np.mean(kept_all['umap'] == 0))} of papers kept none of their ten embedding-space neighbors among their "
             f"ten nearest dots and {pct(np.mean(kept_all['umap'] >= 5))} kept at least half."]
     for label, i in chosen:
         out += ["", f"**{label}:** {title_link(rows[i])} · {rows[i]['likes']:,} likes", "",
-                "| Rank | Ten closest papers in the original embedding space (ground truth) | Likes | UMAP | PCA | Shuffled |",
+                "| Rank | Ten closest papers in the original embedding space (reference) | Likes | UMAP | PCA | Shuffled |",
                 "|---:|---|---:|:---:|:---:|:---:|"]
         for rank, j in enumerate(neighbors[i][:10], 1):
             marks = " | ".join("✓" if j in near[key][i] else "✗" for _, key in LAYOUTS)
@@ -235,12 +245,163 @@ def examples(data, figure, link):
     return "\n".join(out)
 
 
+def welch_text(d):
+    """A difference in percentage points with its Welch interval, or the bare difference when no interval exists."""
+    if d["ci95"] is None:
+        return f"{100 * d['difference']:+.2f} pp"
+    return f"{100 * d['difference']:+.2f} pp ({100 * d['ci95'][0]:+.2f} to {100 * d['ci95'][1]:+.2f})"
+
+
+def posthoc_block(rows, found):
+    """Generated README text for the exploratory audit analyses, from posthoc-*.json only."""
+    plan = "[post-hoc plan](reports/posthoc/2026-12-18-audit-analyses.md)"
+    lines = ["**Exploratory, added after the registered results were public.** An independent audit published the " + plan +
+             ", its code and tests before running these CPU-only analyses. They change no registered decision. "
+             "Q_NX(10) is the recall@10 above; chance is 10/(N−1); R_NX(10) rescales Q_NX so that 0 is chance and 1 is perfect "
+             "([Lee et al. 2013](https://doi.org/10.1016/j.neucom.2012.12.036)).", "",
+             "| Edition | Papers | Chance Q_NX | UMAP R_NX | PCA R_NX | t-SNE R_NX | t-SNE − UMAP Q_NX, Welch 95% | UMAP > PCA (sign test) | Recomputed |",
+             "|---|---:|---:|---:|---:|---:|---|---|---|"]
+    for name, s in rows:
+        f = found.get(name, {})
+        st, ts = f.get("stats"), f.get("tsne")
+        if not st:
+            continue
+        sign = (f"{st['sign_test']['umap_wins']}/{st['sign_test']['seeds']} (p = {st['sign_test']['p_two_sided']:.3f})"
+                if "sign_test" in st else "1 seed")
+        exact = ("matches" if "recall_check" in st and all(abs(v["recomputed"] - v["saved"]) < 1e-12 for v in st["recall_check"].values())
+                 and st["interval_check"]["max_abs_difference"] < 1e-12 else "—")
+        lines.append(f"| {name} | {s['papers']:,} | {pct(st['chance_q_nx'])} | {st['umap']['mean_r_nx']:.4f} | {st['pca']['mean_r_nx']:.4f} | "
+                     f"{ts['tsne']['mean_r_nx']:.4f} | {welch_text(ts['tsne_minus_umap'])} | {sign} | {exact} |" if ts else
+                     f"| {name} | {s['papers']:,} | {pct(st['chance_q_nx'])} | {st['umap']['mean_r_nx']:.4f} | {st['pca']['mean_r_nx']:.4f} | — | — | {sign} | {exact} |")
+    lines += ["", "\"Recomputed\": seed-42 recall from scikit-learn brute-force search and the registered interval from SciPy both match the saved values.", "",
+              "**Topics at matched granularity.** k-means with k equal to the primary topic count, on 10D UMAP and on 10 principal components, "
+              "three restarts, every paper assigned. This removes the cluster-count and coverage differences of the registered ablation.", "",
+              "| Edition | k | Shared subject, k-means on 10D UMAP | k-means on 10 PCs | Shuffled tags | UMAP higher | Registered: primary HDBSCAN vs ablation (topics) |",
+              "|---|---:|---:|---:|---:|---|---|"]
+    for name, s in rows:
+        c = found.get(name, {}).get("clusters")
+        if c:
+            reg, shuffled = c["registered_hdbscan"], np.mean([fit["shuffled"] for fit in c["fits"]["umap_10d"]])
+            lines.append(f"| {name} | {c['parameters']['k']:,} | {pct(c['mean_shared']['umap_10d'])} | {pct(c['mean_shared']['pca_10'])} | "
+                         f"{pct(shuffled)} | {c['umap_wins']}/3 ({c['reading']}) | {pct(reg['primary'])} ({reg['primary_clusters']}) vs "
+                         f"{pct(reg['ablation'])} ({reg['ablation_clusters']}) |")
+    sub = next((f["subsample"] for f in found.values() if "subsample" in f), None)
+    if sub:
+        lines += ["", f"**Corpus size within one population.** Nested random subsets of the {sub['population_papers']:,}-paper edition, each with "
+                  "its own exact neighbor graph and a fixed 200 UMAP epochs, seeds 42–44.", "",
+                  "| Papers | Mean Q_NX(10) | Mean R_NX(10) | Chance |", "|---:|---:|---:|---:|"]
+        lines += [f"| {int(n):,} | {pct(v['mean_q_nx'])} | {v['mean_r_nx']:.4f} | {pct(v['chance_q_nx'])} |" for n, v in sub["sizes"].items()]
+        e, pop = sub["epoch_control"], sub["population_control"]["control_minus_subset"]
+        lines += ["", "- Smaller minus larger subset: " + "; ".join(f"{a['smaller']:,} → {a['larger']:,} papers: {welch_text(a)}"
+                                                                   for a in sub["size_steps"]) + f". Reading: **{sub['d1_reading']}**.",
+                  f"- Epoch budget: the {e['snapshot']} edition kept {pct(e['at_200_epochs']['mean_q_nx'])} at 200 epochs against "
+                  f"{pct(e['registered_500_epochs']['mean_q_nx'])} at its registered 500 ({welch_text(e['difference_200_minus_500'])}).",
+                  f"- Population at equal size and epochs: that edition minus the random {sub['population_control']['sizes']:,}-paper subset, "
+                  f"{welch_text(pop)}."]
+    names = [(name, f["stats"]["names"]) for name, f in found.items() if "stats" in f]
+    lines += ["", "**Topic names.** Names were requested in two to seven words; the code validates only the cited paper IDs and a 100-character limit. "
+              + "; ".join(f"{name}: {n['outside_2_to_7_words']} of {n['topics']:,} outside 2–7 words, {n['topics_sharing_a_name']} sharing a name"
+                          for name, n in names) + ".", "",
+              "![Neighbor retention by edition and within one population](reports/figures/editions.png)"]
+    return "\n".join(lines)
+
+
+def editions_figure(rows, found, path):
+    """Q_NX(10) on a log axis by corpus size: editions with 95% seed intervals, the chance curve, t-SNE, and nested subsets."""
+    from scipy import stats
+    with style.context("default"):
+        fig = Figure(figsize=(10, 4.2), facecolor="white", layout="constrained")
+        ax = fig.subplots()
+        sizes = np.array([s["papers"] for _, s in rows])
+        grid = np.geomspace(sizes.min() * .8, sizes.max() * 1.25, 200)
+        ax.plot(grid, chance(grid), color="#9aa0a6", linestyle="--", linewidth=1, label="Chance, 10/(N−1)")
+        series = (("UMAP (method)", "umap_recall", "#006e59", "o"), ("PCA (baseline)", "pca_recall", "#aa532e", "s"),
+                  ("Shuffled (control)", "shuffled_recall", "#6d7280", "v"))
+        for label, key, color, marker in series:
+            means, errors = [], []
+            for name, s in rows:
+                values = [r[key] for r in s["rows"]]
+                means.append(np.mean(values))
+                errors.append(0 if len(values) < 2 else stats.t.ppf(.975, len(values) - 1) * np.std(values, ddof=1) / np.sqrt(len(values)))
+            ax.errorbar(sizes, means, yerr=errors, linestyle="none", marker=marker, color=color, capsize=3, label=label)
+        tsne = [(s["papers"], found[name]["tsne"]["tsne"]["q_nx"]) for name, s in rows if "tsne" in found.get(name, {})]
+        if tsne:
+            ax.errorbar([n for n, _ in tsne], [np.mean(v) for _, v in tsne],
+                        yerr=[stats.t.ppf(.975, len(v) - 1) * np.std(v, ddof=1) / np.sqrt(len(v)) for _, v in tsne],
+                        linestyle="none", marker="D", color="#5653a4", capsize=3, label="t-SNE (post hoc)")
+        sub = next((f["subsample"] for f in found.values() if "subsample" in f), None)
+        if sub:
+            ns = [int(n) for n in sub["sizes"]]
+            ax.errorbar(ns, [sub["sizes"][str(n)]["mean_q_nx"] for n in ns],
+                        yerr=[stats.t.ppf(.975, len(v) - 1) * np.std(v, ddof=1) / np.sqrt(len(v)) if len(v) > 1 else 0
+                              for v in (sub["sizes"][str(n)]["q_nx"] for n in ns)],
+                        linestyle="none", marker="x", color="#d4a017", capsize=3, markersize=8,
+                        label=f"UMAP, subsets of one population, 200 epochs (post hoc)")
+        ax.set(xscale="log", yscale="log", xlabel="Papers in the map (log scale)", ylabel="Mean Q_NX(10) = recall@10 (log scale)",
+               title="Share of each paper's ten embedding-space neighbors among its ten nearest dots")
+        ax.grid(alpha=.2, which="both")
+        ax.legend(fontsize=8, frameon=False, loc="lower left")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(path, dpi=150, metadata={"Software": None})
+
+
+def experiment_index(root, rows, snapshots, found=None):
+    """reports/experiments/experiments.md and learnings.md: a generated table, glossary and plain-language notes.
+
+    With saved post-hoc results it also writes the post-hoc experiment page from the same generated block.
+    """
+    folder = root / "reports" / "experiments"
+    links = snapshots
+    table = ["| Experiment | Papers | Seeds | Method | Baseline | Control | Ablation | UMAP Q_NX(10) | PCA | Shuffled | Registered test | Records |",
+             "|---|---:|---:|---|---|---|---|---:|---:|---:|---|---|"]
+    for name, s in rows:
+        snapshot = links[name]
+        gap, verdict = interval(s)
+        extra = (f" · [Paper]({snapshot}/seed-42/paper.pdf) · [Results table]({snapshot}/seed-42/summary.md) · [Poster]({snapshot}/seed-42/poster.pdf)"
+                 if (folder / snapshot / "seed-42" / "paper.pdf").is_file() else "")
+        table.append(f"| {name} | {s['papers']:,} | {s['seeds']} | 2D UMAP; 10D UMAP + HDBSCAN topics; GPT-6 Luna names | 2D PCA | Shuffled positions; shuffled tags | "
+                     f"HDBSCAN on 10 PCs | {pct(s['umap'])} | {pct(s['pca'])} | {pct(s['shuffled'])} | {verdict} | "
+                     f"[Experiment]({snapshot}/experiment.md) · [Learnings]({snapshot}/learnings.md){extra} |")
+    table.append("| Post-hoc audit (exploratory) | 3,703–36,276 (stats: all) | 3–10 | t-SNE baseline; k-means at matched k; nested subsets at 200 epochs | — | — | — | "
+                 "see README | | | not registered | [Experiment](2026-12-18-posthoc/experiment.md) · [Learnings](2026-12-18-posthoc/learnings.md) |")
+    text = ["# Experiment index", "",
+            "Every experiment maps alphaXiv papers from frozen OpenAI `text-embedding-3-large` vectors of title and abstract. Nothing is trained: "
+            "all models are pretrained and used for inference. The table is generated by `uv run atlas readme` from the result files.", "",
+            *table, "",
+            "## What the terms mean", "",
+            "| Term | Plain meaning | Technical meaning |", "|---|---|---|",
+            "| Q_NX(10), recall@10 | Of a paper's ten most similar papers, the share that stay among its ten closest dots | Lee & Verleysen's rank-based quality measure at K = 10 ([2009](https://doi.org/10.1016/j.neucom.2008.12.017)); chance is 10/(N−1) |",
+            "| R_NX(10) | The same score rescaled so random placement is 0 | ((N−1)·Q_NX − 10)/(N−11) ([Lee et al. 2013](https://doi.org/10.1016/j.neucom.2012.12.036)) |",
+            "| Method, baseline, control, ablation | The approach tested, a simple competitor, a chance reference, and a version with one part swapped out | 2D UMAP; 2D PCA; UMAP positions permuted across papers; HDBSCAN on 10 PCs instead of 10D UMAP |",
+            "| Seed interval | How much the result moves when UMAP's randomness changes | Two-sided Student t interval of the ten paired UMAP − PCA differences; PCA is deterministic, so it reflects UMAP seed variance only |",
+            "| Shared subject | How often two papers in one topic carry a common arXiv category | Pooled over tagged within-topic pairs, against shuffled tags |",
+            "| Post hoc | Analyses added after the results were known | Exploratory; labeled as such and published before running |", "",
+            "## In plain words", "",
+            "The flat map keeps many more of each paper's closest papers together than a simple linear view or random placement, in every edition and at every seed. "
+            "Most closest papers still end up elsewhere on the map, and the share kept falls as the map grows. "
+            "The post-hoc audit checks how much of that fall comes from size itself, compares UMAP with t-SNE, and compares topic quality at equal numbers of topics.", ""]
+    save_bytes(folder / "experiments.md", ("\n".join(text)).encode())
+    learnings = ["# Learnings by experiment", ""] + [
+        f"- [{name}]({links[name]}/learnings.md) · [Experiment]({links[name]}/experiment.md)" for name, _ in rows] + [
+        "- [Post-hoc audit (exploratory)](2026-12-18-posthoc/learnings.md) · [Experiment](2026-12-18-posthoc/experiment.md)", ""]
+    save_bytes(folder / "learnings.md", ("\n".join(learnings)).encode())
+    if found and any(found.values()):
+        page = ["# Experiment · post-hoc audit analyses (exploratory)", "",
+                "Independent audit, 18–19 December 2026. CPU only, no API calls. Plan, code and tests were merged before any run. "
+                "Every number below is generated from `posthoc-*.json` in the snapshot folders.", "",
+                posthoc_block(rows, found).replace("](reports/", "](../../"), "",
+                "[Plan](../../posthoc/2026-12-18-audit-analyses.md) · [Code](../../../src/atlas/posthoc.py) · "
+                "[Tests](../../../tests/test_posthoc.py) · [Learnings](learnings.md)", ""]
+        save_bytes(folder / "2026-12-18-posthoc" / "experiment.md", "\n".join(page).encode())
+
+
 def write_readme(root=ROOT, results=None, *, strict=True):
     """Refresh both generated README blocks, or leave them untouched and warn when an input is unavailable."""
     root = Path(root)
     readme, results = root / "README.md", Path(results or RESULTS)
     try:
-        rows = [(label, edition_scores(results / snapshot_of(root / "docs" / route))) for label, route in EDITIONS]
+        snapshots = {label: snapshot_of(root / "docs" / route) for label, route in EDITIONS}
+        rows = [(label, edition_scores(results / snapshots[label])) for label, _ in EDITIONS]
         data = published_map(root / "docs" / EXAMPLE_ROUTE)
         if not readme.is_file():
             raise FileNotFoundError(readme)
@@ -252,5 +413,10 @@ def write_readme(root=ROOT, results=None, *, strict=True):
     figure = root / "reports" / EXAMPLE_ROUTE / "figures" / "neighbor-example.png"
     replace_block(readme, "overview", overview(rows))
     replace_block(readme, "examples", examples(data, figure, figure.relative_to(root).as_posix()))
+    found = {label: load_posthoc(results / snapshots[label]) for label, _ in EDITIONS}
+    if any(found.values()):
+        replace_block(readme, "posthoc", posthoc_block(rows, found))
+        editions_figure(rows, found, root / "reports" / "figures" / "editions.png")
+    experiment_index(root, rows, snapshots, found)
     LOG.info("README blocks refreshed from %s and %s", results, root / "docs" / EXAMPLE_ROUTE)
     return figure

@@ -21,6 +21,7 @@ from .catalog import local_catalog
 from .geometry import SEEDS, load_arrays, save_arrays
 from .io import COLLECTION, GITHUB, HUB, PACKAGE, PAGES, ROOT, RESULTS, file_hash, papers_at, read_json, replace_block, save_bytes, save_json
 from .paper import make_paper, pct
+from .posthoc import load as load_posthoc
 from .io import census_path, census_digest
 from .web_assets import THRESHOLD_VIEWER, install_assets
 
@@ -162,6 +163,9 @@ def reports(folder,manifest,evaluation,clusters,embedding):
                f"The two dated editions share {comparison['shared']:,} paper groups. "
                f"{comparison['new_only']:,} groups appear only in the expanded edition and "
                f"{comparison['prior_only']:,} appear only in the earlier one.")
+        if comparison.get("new_above_previous"):
+            desc+=(f" {comparison['new_above_previous']:,} of the new groups had more than {comparison.get('previous_threshold',100)} likes "
+                   "when this edition was collected, so their like counts or feed membership changed between the two collection windows.")
         method_note=(f"UMAP's default optimization budget was {comparison['current_layout_epochs']} epochs here and "
                      f"{comparison['previous_layout_epochs']} in the earlier edition. The rule depends on corpus size. "
                      "Each edition has an independently fitted coordinate system. Cross-edition differences in recall "
@@ -216,11 +220,7 @@ The table describes seed {r['seed']}. The PCA and shuffled projections retain th
 
 The collection window was {manifest['started_at']} to {manifest['ended_at']}. The independent page sizes were {first['page_size']} and {last['page_size']}, taking {len(first['pages'])} and {len(last['pages'])} pages. The embedding matrix has {embedding['rows']:,} rows and {embedding['dimensions']:,} columns. The inputs contained {embedding['input_tokens']:,} tokens. {manifest['title_only']} papers used title-only input.{cache_note}
 
-{coverage_note}
-
-{method_note}
-
-[Coverage audit]({data_url}/manifest.json) · [Per-seed results]({data_url}/evaluation.json) · [Research protocol](preregistration.md) · [Published dataset]({HUB})
+{"".join(note+"\n\n" for note in (coverage_note,method_note) if note)}[Coverage audit]({data_url}/manifest.json) · [Per-seed results]({data_url}/evaluation.json) · [Research protocol](preregistration.md) · [Published dataset]({HUB})
 """
     exp=report/"experiments"/folder.name;exp.mkdir(parents=True,exist_ok=True)
     save_bytes(publication/"summary.md",full.encode())
@@ -246,10 +246,7 @@ The collection window was {manifest['started_at']} to {manifest['ended_at']}. Th
                    "would have missed them. Supplementary public queries and group-level rank accounting recovered "
                    f"the same final paper membership twice. [Coverage amendment](../../{edition.as_posix()}/collection-amendment.md)\n")
     save_bytes(exp/"learnings.md",learning.encode())
-    paths=sorted((report/"experiments").glob("*/experiment.md"))
-    index="\n".join(f"- [{p.parent.name}]({p.parent.name}/experiment.md) · [Learnings]({p.parent.name}/learnings.md)" for p in paths)
-    save_bytes(report/"experiments/experiments.md",("# Experiment index\n\n"+index+"\n\nRecall measures how many original neighbors survive projection. Adjusted Rand agreement describes consistency of assignments after correcting for chance.\n").encode())
-    save_bytes(report/"experiments/learnings.md",("# Learnings by snapshot\n\n"+index+"\n").encode())
+    # The cross-edition experiment index is generated with the README tables (readme.experiment_index).
     marker="results" if threshold==100 else f"results-over-{threshold}"
     block=desc+"\n\n![Map and largest topics](reports/figures/atlas.png)\n\n"+scoretable()+"\n\n[All seed results and cluster examples](reports/summary.md) · [Comparison figures](reports/figures/comparisons.png) · [Seed sensitivity](reports/figures/metrics.png)"
     replace_block(ROOT/"README.md",marker,block.replace("](reports/","]("+publication.relative_to(ROOT).as_posix()+"/"))
@@ -289,6 +286,8 @@ def build(folder,progress):
             save_json(folder/"comparison.json",dict(previous_snapshot=prior.name,shared=len(earlier&current),
                       new_only=len(current-earlier),prior_only=len(earlier-current),
                       within_added_band=sum(threshold<p["likes"]<=previous_threshold for p in papers),
+                      # New groups already above the earlier cutoff: likes or feed membership changed between windows.
+                      new_above_previous=sum(p["id"] not in earlier and p["likes"]>previous_threshold for p in papers),
                       **({"previous_threshold":previous_threshold} if threshold in CAPPED else {}),
                       current_layout_epochs=500 if len(current)<=10000 else 200,
                       previous_layout_epochs=500 if len(earlier)<=10000 else 200))
@@ -297,7 +296,7 @@ def build(folder,progress):
     reports(folder,manifest,evaluation,clusters,embedding)
     comparison=folder/"comparison.json"
     make_paper(report/"paper.pdf",manifest,evaluation,clusters,figdir,read_json(comparison) if comparison.exists() else None,
-               read_json(folder/"budget.json") if (folder/"budget.json").exists() else None)
+               read_json(folder/"budget.json") if (folder/"budget.json").exists() else None,load_posthoc(folder))
     shutil.copyfile(report/"paper.pdf",docs/"paper.pdf")
     # Publish each fitted layout so readers can recompute seed statistics without rerunning UMAP.
     archive=folder/"seed-layouts.npz"
