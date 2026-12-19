@@ -248,6 +248,12 @@ def make_paper(path,manifest,evaluation,clusters,figdir,comparison=None,budget=N
     posthoc_section(p,table,link,posthoc,n)
     p("Conclusion","Sub")
     p(f"On this frozen corpus, two-dimensional UMAP kept far more of each paper’s ten embedding-space neighbors than PCA at every seed, and the registered hypothesis was {primary['conclusion']}. Still, most of those neighbors were not among a paper’s ten nearest dots, so the map is a guide to regions rather than to individual relationships; the atlas therefore lists each paper’s original-space neighbors directly.")
+    tsne = (posthoc or {}).get("tsne")
+    if tsne:
+        t, u = tsne["tsne"]["q_nx"], tsne["umap"]["q_nx"]
+        every = "at every seed" if min(t) > max(u) else "on average"
+        p(f"A post-hoc t-SNE baseline retained more of these neighbors than UMAP {every}, so UMAP's advantage over PCA "
+          "does not make it the best layout for local neighborhoods. This is exploratory and does not change the registered decision.")
     p("Reproduction and review","Sub")
     if budget:
         p(f"Usage receipts priced at standard rates total USD {budget['estimated_usd']:.4f}. Reservations for all physical attempts total USD {budget['reserved_usd']:.4f} against the USD {budget['cap_usd']:.2f} limit. "+link(f"{GITHUB}/blob/main/results/{manifest['snapshot']}/budget.json","Cost breakdown"))

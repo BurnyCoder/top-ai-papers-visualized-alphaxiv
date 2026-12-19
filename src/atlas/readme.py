@@ -269,7 +269,7 @@ def posthoc_block(rows, found):
         sign = (f"{st['sign_test']['umap_wins']}/{st['sign_test']['seeds']} (p = {st['sign_test']['p_two_sided']:.3f})"
                 if "sign_test" in st else "1 seed")
         sh = st["shuffled_against_chance"]
-        control = f"{sh['matched']:,} vs {sh['expected']:,.0f} (p = {sh['p_two_sided']:.2f})"
+        control = f"{sh['matched']:,} vs {sh['expected']:,.0f} (p = {sh['p_two_sided']:.2g})"
         exact = ("matches" if "recall_check" in st and all(abs(v["recomputed"] - v["saved"]) < 1e-12 for v in st["recall_check"].values())
                  and st["interval_check"]["max_abs_difference"] < 1e-12 else "—")
         tsne = f"{ts['tsne']['mean_r_nx']:.4g} | {welch_text(ts['tsne_minus_umap'])}" if ts else "— | —"
