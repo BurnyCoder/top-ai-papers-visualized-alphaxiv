@@ -26,6 +26,24 @@ def test_static_asset_bytes_match_git_line_endings(tmp_path,monkeypatch):
     assert (dest/"index.html").read_text()==f'<script defer src="atlas.js?v={version}"></script>\n'
 
 
+def test_viewer_refresh_matches_a_full_install(tmp_path,monkeypatch):
+    """Refreshing an older edition's viewer must give the same page as building that edition, whatever the build order."""
+    from atlas import publish
+    from atlas.web_assets import THRESHOLD_VIEWER
+    src=tmp_path/"package"/"web";src.mkdir(parents=True)
+    (src/"progress.html").write_bytes(b"<h1>Progress</h1>\n")
+    (src/"index.html").write_bytes(b'<a href="progress.html">Run details</a><script defer src="atlas.js"></script>\n')
+    (src/"date-range.js").write_bytes(b"export const range = {};\n")
+    (src/"atlas.css").write_bytes(b"body{}\n")
+    (src/"atlas.js").write_bytes(b'import {range} from "./date-range.js";\n')
+    monkeypatch.setattr(publish,"PACKAGE",src.parent)
+    full,refreshed=tmp_path/"full",tmp_path/"refreshed";full.mkdir();refreshed.mkdir()
+    publish.install_web_assets(full)
+    publish.install_web_assets(refreshed,THRESHOLD_VIEWER)
+    assert "progress.html?v=" in (full/"index.html").read_text()
+    assert (refreshed/"index.html").read_bytes()==(full/"index.html").read_bytes()
+
+
 @pytest.mark.parametrize("threshold",[10,20,50,100])
 def test_all_eligible_groups_exported_in_order(tmp_path,threshold):
     papers=[dict(id=str(i),paper_id=str(i),title=str(i),likes=threshold+1,abstract="x") for i in range(12)]
