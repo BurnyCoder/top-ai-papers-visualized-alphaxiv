@@ -17,6 +17,7 @@ dependencies = [
     "pyarrow",
     "filelock>=4.3.1",
     "hdbscan>=0.8.44",
+    "opentsne>=1.0.4",
 ]
 
 [project.scripts]

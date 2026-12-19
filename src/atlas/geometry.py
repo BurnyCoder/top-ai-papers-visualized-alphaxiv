@@ -49,14 +49,17 @@ def neighborhood(vectors, count=30):
     return ids, values
 
 
-def exact_graph(vectors,count,progress=None):
-    """Rank every eligible group in float64; append explicit self and cast only selected distances."""
+def exact_graph(vectors,count,progress=None,*,allow_gpu=True):
+    """Rank every eligible group in float64; append explicit self and cast only selected distances.
+
+    allow_gpu=False keeps the whole ranking on CPU BLAS (used by the CPU-only post-hoc audit analyses).
+    """
     def normalized(rows):
         x=np.array(rows,dtype=np.float64,copy=True)
         x/=np.sqrt(np.einsum("ij,ij->i",x,x))[:,None]
         return x
     n=len(vectors);gpu=None
-    if n>15000:
+    if n>15000 and allow_gpu:
         # Optional FP64 cuBLAS multiplication; the independent CPU audit checks every rank.
         try:
             import cupy
@@ -93,12 +96,16 @@ def original_neighbors(vectors):
     return exact_graph(vectors,11)[0][:,1:]
 
 
-def projection(vectors, indices, distances, dim, seed):
-    """The precomputed exact graph is shared, but each dimension and seed gets its own optimizer."""
+def projection(vectors, indices, distances, dim, seed, n_epochs=None):
+    """The precomputed exact graph is shared, but each dimension and seed gets its own optimizer.
+
+    n_epochs=None keeps umap-learn's size-dependent default (500 epochs up to 10,000 rows, else 200);
+    the post-hoc corpus-size test fixes it to separate corpus size from the optimization budget.
+    """
     from umap import UMAP
     reducer = UMAP(n_components=dim,n_neighbors=indices.shape[1],metric="cosine",min_dist=.1 if dim in (2,3) else 0.,
                    random_state=seed,n_jobs=1,force_approximation_algorithm=True,compatibility_layout=True,
-                   precomputed_knn=(indices.copy(), distances.copy(), None))
+                   n_epochs=n_epochs,precomputed_knn=(indices.copy(), distances.copy(), None))
     with warnings.catch_warnings():
         # This atlas embeds a closed corpus and never calls UMAP.transform() for future points.
         warnings.filterwarnings("ignore",message=".*precomputed_knn.*NNDescent.*")
@@ -205,6 +212,13 @@ def tag_overlap(labels, masks):
     return dict(shared=matching,pairs=pairs,fraction=matching/pairs if pairs else None)
 
 
+def subject_masks(papers):
+    """One arbitrary-precision bit per observed arXiv subject; 0 marks an untagged paper."""
+    subjects = sorted({s for paper in papers for s in paper["subjects"]})
+    bits = {s:1<<i for i,s in enumerate(subjects)}
+    return np.array([sum(bits[s] for s in p["subjects"]) for p in papers],dtype=object)
+
+
 def cluster_metrics(labels, base, masks, seed):
     assigned = labels>=0
     shared = assigned & (base>=0)
@@ -228,9 +242,7 @@ def evaluate(folder,papers,vectors,progress):
     if output.exists() and read_json(output).get("reference_sha256")==reference_hash:
         return read_json(output)
     pca_score = recall_at_ten(main["pca"][:,:2],reference)
-    subjects = sorted({s for paper in papers for s in paper["subjects"]})
-    bits = {s:1<<i for i,s in enumerate(subjects)}
-    masks = np.array([sum(bits[s] for s in p["subjects"]) for p in papers],dtype=object)
+    masks = subject_masks(papers)
     scores = []
     workers=max(1,min(4,int(os.environ.get("ATLAS_SEED_WORKERS","1"))))
     with ExitStack() as context:
