@@ -203,10 +203,11 @@ def reports(folder,manifest,evaluation,clusters,embedding,new_above=None):
     found=load_posthoc(folder)
     readme_url=(ROOT/"README.md").relative_to(publication,walk_up=True).as_posix()
     # Exploratory audit results are only pointed to here; their numbers are generated in the README and paper sections.
+    analyses=[label for key,label in (("stats","chance-rescaled R_NX(10) with independent recomputation"),("tsne","a t-SNE baseline"),
+                                      ("clusters","topic agreement at matched granularity"),("epochs","a 200-epoch UMAP control"),
+                                      ("subsample","corpus size within one population")) if key in found]
     posthoc_note=("## Post-hoc audit (exploratory)\n\nAn independent audit added analyses after these results were public: "
-                  +", ".join(label for key,label in (("stats","chance-rescaled R_NX(10) with independent recomputation"),("tsne","a t-SNE baseline"),
-                                                     ("clusters","topic agreement at matched granularity"),("epochs","a 200-epoch UMAP control"),
-                                                     ("subsample","corpus size within one population")) if key in found)
+                  +(", ".join(analyses[:-1])+" and " if len(analyses)>1 else "")+analyses[-1]
                   +f". They change no registered decision. [Results]({readme_url}#post-hoc-audit-analyses-exploratory) · [Paper, post-hoc section](paper.pdf)\n\n") if found else ""
     examples=sorted((c for g,c in clusters.items() if int(g)>=0),key=lambda c:-c["count"])[:4]
     ex="\n".join(f"- **{c['name']}** ({c['count']} papers). "+", ".join("["+i+"](https://www.alphaxiv.org/abs/"+i+")" for i in c["evidence"]) for c in examples)

@@ -15,7 +15,7 @@ from matplotlib.patches import Circle
 from .full_report import pct
 from .geometry import neighbor_recall, screen_neighbors
 from .io import LOG, RESULTS, ROOT, read_json, replace_block, save_bytes
-from .posthoc import chance, load as load_posthoc, rnx
+from .posthoc import chance, load as load_posthoc, rnx, verdict as reading
 
 # README label and Pages folder of each published edition, from the largest corpus to the original one.
 EDITIONS = (("All papers", "all"), ("More than 10 likes", "over-10"), ("More than 20 likes", "over-20"),
@@ -294,12 +294,14 @@ def posthoc_block(rows, found):
                   "| Papers | Mean Q_NX(10) | Mean R_NX(10) | Chance |", "|---:|---:|---:|---:|"]
         lines += [f"| {int(n):,} | {pct(v['mean_q_nx'])} | {v['mean_r_nx']:.4g} | {pct(v['chance_q_nx'])} |" for n, v in sub["sizes"].items()]
         e, pop = sub["epoch_control"], sub["population_control"]["control_minus_subset"]
-        lines += ["", "- Smaller minus larger subset: " + "; ".join(f"{a['smaller']:,} → {a['larger']:,} papers: {welch_text(a)}"
-                                                                   for a in sub["size_steps"]) + f". Reading: **{sub['d1_reading']}**.",
-                  f"- Epoch budget: the {e['snapshot']} edition kept {pct(e['at_200_epochs']['mean_q_nx'])} at 200 epochs against "
-                  f"{pct(e['registered_500_epochs']['mean_q_nx'])} at its registered 500 ({welch_text(e['difference_200_minus_500'])}).",
-                  f"- Population at equal size and epochs: that edition minus the random {sub['population_control']['sizes']:,}-paper subset, "
-                  f"{welch_text(pop)}."]
+        control = next((name for name, f in found.items() if "epochs" in f), e["snapshot"])
+        lines += ["", "Differences are in Q_NX percentage points with Welch 95% intervals over three seeds per arm.", "",
+                  "- Smaller minus larger subset: " + "; ".join(f"{a['smaller']:,} → {a['larger']:,} papers: {welch_text(a)}"
+                                                                   for a in sub["size_steps"]) + f". Prediction that retention falls with size: **{sub['d1_reading']}**.",
+                  f"- Epoch budget: the {control} edition kept {pct(e['at_200_epochs']['mean_q_nx'])} at 200 epochs against "
+                  f"{pct(e['registered_500_epochs']['mean_q_nx'])} at its registered 500 epochs, a difference of {welch_text(e['difference_200_minus_500'])}.",
+                  f"- Population at equal size and epochs: the {control} edition minus a random {sub['population_control']['sizes']:,}-paper subset "
+                  f"of this edition, {welch_text(pop)}: **{reading(pop['ci95'])}**."]
     names = [(name, f["stats"]["names"]) for name, f in found.items() if "stats" in f]
     lines += ["", "**Topic names.** Names were requested in two to seven words; the code validates only the cited paper IDs and a 100-character limit. "
               + "; ".join(f"{name}: {n['outside_2_to_7_words']} of {n['topics']:,} outside 2–7 words, {n['topics_sharing_a_name']} sharing a name"
@@ -308,41 +310,59 @@ def posthoc_block(rows, found):
     return "\n".join(lines)
 
 
-def editions_figure(rows, found, path):
-    """Q_NX(10) on a log axis by corpus size: editions with 95% seed intervals, the chance curve, t-SNE, and nested subsets."""
+def half_width(values):
+    """Half-width of the two-sided 95% Student t interval of a mean; 0 for a single value."""
     from scipy import stats
+    return 0 if len(values) < 2 else stats.t.ppf(.975, len(values) - 1) * np.std(values, ddof=1) / np.sqrt(len(values))
+
+
+def editions_figure(rows, found, path):
+    """Left: Q_NX(10) by corpus size on log axes for every edition, the chance curve and t-SNE.
+    Right: a linear zoom that separates corpus size, epoch budget and population (post-hoc analysis D)."""
     with style.context("default"):
-        fig = Figure(figsize=(10, 4.2), facecolor="white", layout="constrained")
-        ax = fig.subplots()
+        sub = next((f["subsample"] for f in found.values() if "subsample" in f), None)
+        fig = Figure(figsize=(13 if sub else 10, 4.4), facecolor="white", layout="constrained")
+        axes = fig.subplots(1, 2, width_ratios=(1.45, 1)) if sub else [fig.subplots()]
+        ax = axes[0]
         sizes = np.array([s["papers"] for _, s in rows])
         grid = np.geomspace(sizes.min() * .8, sizes.max() * 1.25, 200)
         ax.plot(grid, chance(grid), color="#9aa0a6", linestyle="--", linewidth=1, label="Chance, 10/(N−1)")
         series = (("UMAP (method)", "umap_recall", "#006e59", "o"), ("PCA (baseline)", "pca_recall", "#aa532e", "s"),
                   ("Shuffled (control)", "shuffled_recall", "#6d7280", "v"))
         for label, key, color, marker in series:
-            means, errors = [], []
-            for name, s in rows:
-                values = [r[key] for r in s["rows"]]
-                means.append(np.mean(values))
-                errors.append(0 if len(values) < 2 else stats.t.ppf(.975, len(values) - 1) * np.std(values, ddof=1) / np.sqrt(len(values)))
-            ax.errorbar(sizes, means, yerr=errors, linestyle="none", marker=marker, color=color, capsize=3, label=label)
+            values = [[r[key] for r in s["rows"]] for _, s in rows]
+            ax.errorbar(sizes, [np.mean(v) for v in values], yerr=[half_width(v) for v in values],
+                        linestyle="none", marker=marker, color=color, capsize=3, label=label)
         tsne = [(s["papers"], found[name]["tsne"]["tsne"]["q_nx"]) for name, s in rows if "tsne" in found.get(name, {})]
         if tsne:
-            ax.errorbar([n for n, _ in tsne], [np.mean(v) for _, v in tsne],
-                        yerr=[stats.t.ppf(.975, len(v) - 1) * np.std(v, ddof=1) / np.sqrt(len(v)) for _, v in tsne],
+            ax.errorbar([n for n, _ in tsne], [np.mean(v) for _, v in tsne], yerr=[half_width(v) for _, v in tsne],
                         linestyle="none", marker="D", color="#5653a4", capsize=3, label="t-SNE (post hoc)")
-        sub = next((f["subsample"] for f in found.values() if "subsample" in f), None)
-        if sub:
-            ns = [int(n) for n in sub["sizes"]]
-            ax.errorbar(ns, [sub["sizes"][str(n)]["mean_q_nx"] for n in ns],
-                        yerr=[stats.t.ppf(.975, len(v) - 1) * np.std(v, ddof=1) / np.sqrt(len(v)) if len(v) > 1 else 0
-                              for v in (sub["sizes"][str(n)]["q_nx"] for n in ns)],
-                        linestyle="none", marker="x", color="#d4a017", capsize=3, markersize=8,
-                        label=f"UMAP, subsets of one population, 200 epochs (post hoc)")
         ax.set(xscale="log", yscale="log", xlabel="Papers in the map (log scale)", ylabel="Mean Q_NX(10) = recall@10 (log scale)",
-               title="Share of each paper's ten embedding-space neighbors among its ten nearest dots")
+               title="Every edition: share of the ten embedding-space neighbors\namong a paper's ten nearest dots")
         ax.grid(alpha=.2, which="both")
         ax.legend(fontsize=8, frameon=False, loc="lower left")
+        if sub:
+            # Points at the same size are offset horizontally by a few percent so overlapping markers stay visible.
+            zoom = axes[1]
+            registered = [(s["papers"], [100 * r["umap_recall"] for r in s["rows"]]) for _, s in rows if s["papers"] <= max(map(int, sub["sizes"]))]
+            zoom.errorbar([n * .94 for n, _ in registered], [np.mean(v) for _, v in registered], yerr=[half_width(v) for _, v in registered],
+                          linestyle="none", marker="o", color="#006e59", capsize=3,
+                          label="Registered editions (different populations;\n500 epochs at 3,703 papers, else 200)")
+            ns = sorted(map(int, sub["sizes"]))
+            values = [[100 * q for q in sub["sizes"][str(n)]["q_nx"]] for n in ns]
+            zoom.errorbar([n * 1.06 for n in ns], [np.mean(v) for v in values], yerr=[half_width(v) for v in values],
+                          linestyle="none", marker="X", color="#d4a017", capsize=3, markersize=8,
+                          label=f"Nested subsets of the {sub['population_papers']:,}-paper edition,\n200 epochs (post hoc)")
+            e = sub["epoch_control"]
+            control = [100 * q for q in e["at_200_epochs"]["q_nx"]]
+            zoom.errorbar([e["papers"]], [np.mean(control)], yerr=[half_width(control)], linestyle="none", marker="P",
+                          color="#c2185b", capsize=3, markersize=8, label="Smallest edition refitted at 200 epochs (post hoc)")
+            zoom.set(xscale="log", xlabel="Papers in the map (log scale)", ylabel="Mean Q_NX(10), % (linear scale)",
+                     title="Corpus size, epochs and population, separated\n(95% t intervals; 10 or 3 seeds)")
+            zoom.set_xticks(ns, [f"{n:,}" for n in ns])
+            zoom.minorticks_off()
+            zoom.grid(alpha=.2)
+            zoom.legend(fontsize=7.5, frameon=False, loc="upper right")
         path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(path, dpi=150, metadata={"Software": None})
 

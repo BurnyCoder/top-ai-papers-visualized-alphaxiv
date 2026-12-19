@@ -12,6 +12,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image, Table, TableStyle, PageBreak
 from .io import GITHUB, HUB
 from .editions import above_threshold, edition_path
+from .posthoc import verdict
 
 
 AUTHOR = "Libor “Burny” Burian"
@@ -97,7 +98,8 @@ def posthoc_section(p, table, link, found, n):
             sign, check = stats["sign_test"], stats["recall_check"]
             text += (f"UMAP retained more than PCA at {sign['umap_wins']} of {sign['seeds']} seeds (two-sided sign test p = {sign['p_two_sided']:.4f}). "
                      f"Brute-force scikit-learn search reproduced seed-42 recall ({pct(check['umap']['recomputed'])} for UMAP, {pct(check['pca']['recomputed'])} for PCA), "
-                     f"and SciPy reproduced the registered interval to within {stats['interval_check']['max_abs_difference']:.1e}. ")
+                     "and SciPy reproduced the registered interval " + ("exactly. " if stats['interval_check']['max_abs_difference'] == 0
+                                                                     else f"to within {stats['interval_check']['max_abs_difference']:.1e}. "))
         names = stats["names"]
         text += (f"{names['outside_2_to_7_words']} of {names['topics']:,} topic names fell outside the requested two to seven words, "
                  f"and {names['topics_sharing_a_name']} topics shared a name with another topic; the code validates cited paper IDs, not word counts or uniqueness.")
@@ -110,7 +112,8 @@ def posthoc_section(p, table, link, found, n):
                [f"UMAP ({len(tsne['umap']['q_nx'])})", pct(tsne["umap"]["mean_q_nx"]), f"{tsne['umap']['mean_r_nx']:.4f}"],
                ["PCA (deterministic)", pct(tsne["pca"]["mean_q_nx"]), f"{tsne['pca']['mean_r_nx']:.4f}"]], [56, 40, 40])
         p(f"t-SNE baseline (openTSNE, perplexity 30, cosine, PCA initialization [10]). t-SNE minus UMAP was {100*d['difference']:.2f} percentage points "
-          f"(Welch 95% interval {100*d['ci95'][0]:.2f} to {100*d['ci95'][1]:.2f}): {d['reading']}. A stronger neighbor-graph baseline than PCA.", "CaptionText")
+          f"(Welch 95% interval {100*d['ci95'][0]:.2f} to {100*d['ci95'][1]:.2f}): {d['reading']}. Like UMAP, t-SNE optimizes a layout against a neighbor graph, "
+          "so it is a stronger baseline for local fidelity than PCA.", "CaptionText")
     clusters = found.get("clusters")
     if clusters:
         m, reg = clusters["mean_shared"], clusters["registered_hdbscan"]
@@ -128,9 +131,10 @@ def posthoc_section(p, table, link, found, n):
         e, pop = subsample["epoch_control"], subsample["population_control"]["control_minus_subset"]
         p(f"Corpus size within one population: subsets of the {subsample['population_papers']:,}-paper edition, each with its own exact graph and 200 UMAP epochs, seeds 42–44. "
           f"Smaller minus larger retention: {steps}; reading: {subsample['d1_reading']}. "
-          f"The {e['snapshot']} edition at 200 epochs retained {pct(e['at_200_epochs']['mean_q_nx'])} against {pct(e['registered_500_epochs']['mean_q_nx'])} at its registered 500 "
+          f"The {e['papers']:,}-paper edition ({e['snapshot']}) at 200 epochs retained {pct(e['at_200_epochs']['mean_q_nx'])} against {pct(e['registered_500_epochs']['mean_q_nx'])} at its registered 500 "
           f"(difference {100*e['difference_200_minus_500']['difference']:.2f} pp). At equal size and epochs, that edition minus the random subset was "
-          f"{100*pop['difference']:.2f} pp (Welch 95% {100*pop['ci95'][0]:.2f} to {100*pop['ci95'][1]:.2f}).", "CaptionText")
+          f"{100*pop['difference']:.2f} pp (Welch 95% {100*pop['ci95'][0]:.2f} to {100*pop['ci95'][1]:.2f}; {verdict(pop['ci95'])}). "
+          "Three seeds per arm give these intervals only two to four degrees of freedom.", "CaptionText")
     epochs = found.get("epochs")
     if epochs and not subsample:
         diff = epochs["difference_200_minus_500"]
