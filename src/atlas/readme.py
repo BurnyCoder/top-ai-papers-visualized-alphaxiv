@@ -259,8 +259,8 @@ def posthoc_block(rows, found):
              ", its code and tests before running these CPU-only analyses. They change no registered decision. "
              "Q_NX(10) is the recall@10 above; chance is 10/(N−1); R_NX(10) rescales Q_NX so that 0 is chance and 1 is perfect "
              "([Lee et al. 2013](https://doi.org/10.1016/j.neucom.2012.12.036)).", "",
-             "| Edition | Papers | Chance Q_NX | UMAP R_NX | PCA R_NX | t-SNE R_NX | t-SNE − UMAP Q_NX, Welch 95% | UMAP > PCA (sign test) | Recomputed |",
-             "|---|---:|---:|---:|---:|---:|---|---|---|"]
+             "| Edition | Papers | Chance Q_NX | UMAP R_NX | PCA R_NX | t-SNE R_NX | t-SNE − UMAP Q_NX, Welch 95% | UMAP > PCA (sign test) | Shuffled hits vs chance (binomial p) | Recomputed |",
+             "|---|---:|---:|---:|---:|---:|---|---|---|---|"]
     for name, s in rows:
         f = found.get(name, {})
         st, ts = f.get("stats"), f.get("tsne")
@@ -268,15 +268,17 @@ def posthoc_block(rows, found):
             continue
         sign = (f"{st['sign_test']['umap_wins']}/{st['sign_test']['seeds']} (p = {st['sign_test']['p_two_sided']:.3f})"
                 if "sign_test" in st else "1 seed")
+        sh = st["shuffled_against_chance"]
+        control = f"{sh['matched']:,} vs {sh['expected']:,.0f} (p = {sh['p_two_sided']:.2f})"
         exact = ("matches" if "recall_check" in st and all(abs(v["recomputed"] - v["saved"]) < 1e-12 for v in st["recall_check"].values())
                  and st["interval_check"]["max_abs_difference"] < 1e-12 else "—")
-        lines.append(f"| {name} | {s['papers']:,} | {pct(st['chance_q_nx'])} | {st['umap']['mean_r_nx']:.4f} | {st['pca']['mean_r_nx']:.4f} | "
-                     f"{ts['tsne']['mean_r_nx']:.4f} | {welch_text(ts['tsne_minus_umap'])} | {sign} | {exact} |" if ts else
-                     f"| {name} | {s['papers']:,} | {pct(st['chance_q_nx'])} | {st['umap']['mean_r_nx']:.4f} | {st['pca']['mean_r_nx']:.4f} | — | — | {sign} | {exact} |")
+        tsne = f"{ts['tsne']['mean_r_nx']:.4g} | {welch_text(ts['tsne_minus_umap'])}" if ts else "— | —"
+        lines.append(f"| {name} | {s['papers']:,} | {pct(st['chance_q_nx'])} | {st['umap']['mean_r_nx']:.4g} | {st['pca']['mean_r_nx']:.4g} | "
+                     f"{tsne} | {sign} | {control} | {exact} |")
     lines += ["", "\"Recomputed\": seed-42 recall from scikit-learn brute-force search and the registered interval from SciPy both match the saved values.", "",
               "**Topics at matched granularity.** k-means with k equal to the primary topic count, on 10D UMAP and on 10 principal components, "
               "three restarts, every paper assigned. This removes the cluster-count and coverage differences of the registered ablation.", "",
-              "| Edition | k | Shared subject, k-means on 10D UMAP | k-means on 10 PCs | Shuffled tags | UMAP higher | Registered: primary HDBSCAN vs ablation (topics) |",
+              "| Edition | k | Shared subject, k-means on 10D UMAP | k-means on 10 PCs | Shuffled tags (10D UMAP fits) | UMAP higher | Registered: primary HDBSCAN vs ablation (topics) |",
               "|---|---:|---:|---:|---:|---|---|"]
     for name, s in rows:
         c = found.get(name, {}).get("clusters")
@@ -290,7 +292,7 @@ def posthoc_block(rows, found):
         lines += ["", f"**Corpus size within one population.** Nested random subsets of the {sub['population_papers']:,}-paper edition, each with "
                   "its own exact neighbor graph and a fixed 200 UMAP epochs, seeds 42–44.", "",
                   "| Papers | Mean Q_NX(10) | Mean R_NX(10) | Chance |", "|---:|---:|---:|---:|"]
-        lines += [f"| {int(n):,} | {pct(v['mean_q_nx'])} | {v['mean_r_nx']:.4f} | {pct(v['chance_q_nx'])} |" for n, v in sub["sizes"].items()]
+        lines += [f"| {int(n):,} | {pct(v['mean_q_nx'])} | {v['mean_r_nx']:.4g} | {pct(v['chance_q_nx'])} |" for n, v in sub["sizes"].items()]
         e, pop = sub["epoch_control"], sub["population_control"]["control_minus_subset"]
         lines += ["", "- Smaller minus larger subset: " + "; ".join(f"{a['smaller']:,} → {a['larger']:,} papers: {welch_text(a)}"
                                                                    for a in sub["size_steps"]) + f". Reading: **{sub['d1_reading']}**.",

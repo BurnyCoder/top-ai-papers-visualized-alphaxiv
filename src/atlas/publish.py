@@ -129,7 +129,7 @@ def export_data(folder, docs, manifest, papers, A, labels, evaluation=None):
     return clusters
 
 
-def reports(folder,manifest,evaluation,clusters,embedding):
+def reports(folder,manifest,evaluation,clusters,embedding,new_above=None):
     """Generate numbers in prose, tables and every experiment index from archived results."""
     rows=evaluation["seeds"]; r=rows[0]; a=evaluation["pca_ablation"]; pri=evaluation["primary"]
     def mean(k):return sum(row[k] for row in rows)/len(rows)
@@ -163,8 +163,8 @@ def reports(folder,manifest,evaluation,clusters,embedding):
                f"The two dated editions share {comparison['shared']:,} paper groups. "
                f"{comparison['new_only']:,} groups appear only in the expanded edition and "
                f"{comparison['prior_only']:,} appear only in the earlier one.")
-        if comparison.get("new_above_previous"):
-            desc+=(f" {comparison['new_above_previous']:,} of the new groups had more than {comparison.get('previous_threshold',100)} likes "
+        if new_above:
+            desc+=(f" {new_above:,} of the new groups had more than {comparison.get('previous_threshold',100)} likes "
                    "when this edition was collected, so their like counts or feed membership changed between the two collection windows.")
         method_note=(f"UMAP's default optimization budget was {comparison['current_layout_epochs']} epochs here and "
                      f"{comparison['previous_layout_epochs']} in the earlier edition. The rule depends on corpus size. "
@@ -200,6 +200,14 @@ def reports(folder,manifest,evaluation,clusters,embedding):
                        "| Page size | Global pages | Initially missing ranks | Supplementary pages | Unresolved ranks |\n"
                        "|---:|---:|---:|---:|---:|\n"+"\n".join(evidence)+
                        f"\n\n[First rank certificate]({data_url}/{first['rank_certificate']}) · [Second rank certificate]({data_url}/{last['rank_certificate']}) · [Collection amendment](collection-amendment.md)")
+    found=load_posthoc(folder)
+    readme_url=(ROOT/"README.md").relative_to(publication,walk_up=True).as_posix()
+    # Exploratory audit results are only pointed to here; their numbers are generated in the README and paper sections.
+    posthoc_note=("## Post-hoc audit (exploratory)\n\nAn independent audit added analyses after these results were public: "
+                  +", ".join(label for key,label in (("stats","chance-rescaled R_NX(10) with independent recomputation"),("tsne","a t-SNE baseline"),
+                                                     ("clusters","topic agreement at matched granularity"),("epochs","a 200-epoch UMAP control"),
+                                                     ("subsample","corpus size within one population")) if key in found)
+                  +f". They change no registered decision. [Results]({readme_url}#post-hoc-audit-analyses-exploratory) · [Paper, post-hoc section](paper.pdf)\n\n") if found else ""
     examples=sorted((c for g,c in clusters.items() if int(g)>=0),key=lambda c:-c["count"])[:4]
     ex="\n".join(f"- **{c['name']}** ({c['count']} papers). "+", ".join("["+i+"](https://www.alphaxiv.org/abs/"+i+")" for i in c["evidence"]) for c in examples)
     full=f"""# Snapshot summary · {folder.name}
@@ -216,7 +224,7 @@ The table describes seed {r['seed']}. The PCA and shuffled projections retain th
 
 {ex}
 
-## Coverage and provenance
+{posthoc_note}## Coverage and provenance
 
 The collection window was {manifest['started_at']} to {manifest['ended_at']}. The independent page sizes were {first['page_size']} and {last['page_size']}, taking {len(first['pages'])} and {len(last['pages'])} pages. The embedding matrix has {embedding['rows']:,} rows and {embedding['dimensions']:,} columns. The inputs contained {embedding['input_tokens']:,} tokens. {manifest['title_only']} papers used title-only input.{cache_note}
 
@@ -273,6 +281,7 @@ def build(folder,progress):
     progress("Offline build",0,4)
     clusters=export_data(folder,docs,manifest,papers,A,labels,evaluation)
     install_web_assets(docs)
+    new_above=None
     if threshold in PREVIOUS:
         previous_id,previous_threshold=PREVIOUS[threshold]
         for other in (n for n in (100,50,20) if n>threshold):
@@ -286,14 +295,15 @@ def build(folder,progress):
             save_json(folder/"comparison.json",dict(previous_snapshot=prior.name,shared=len(earlier&current),
                       new_only=len(current-earlier),prior_only=len(earlier-current),
                       within_added_band=sum(threshold<p["likes"]<=previous_threshold for p in papers),
-                      # New groups already above the earlier cutoff: likes or feed membership changed between windows.
-                      new_above_previous=sum(p["id"] not in earlier and p["likes"]>previous_threshold for p in papers),
                       **({"previous_threshold":previous_threshold} if threshold in CAPPED else {}),
                       current_layout_epochs=500 if len(current)<=10000 else 200,
                       previous_layout_epochs=500 if len(earlier)<=10000 else 200))
+            # New groups already above the earlier cutoff: likes or feed membership changed between the two windows.
+            # Reported in the text only, so the checksummed comparison.json keeps its published bytes.
+            new_above=sum(p["id"] not in earlier and p["likes"]>previous_threshold for p in papers)
     save_bytes(docs/".nojekyll",b"");progress("Offline build",1,4)
     figures(figdir,A,clusters,evaluation,threshold);progress("Offline build",2,4)
-    reports(folder,manifest,evaluation,clusters,embedding)
+    reports(folder,manifest,evaluation,clusters,embedding,new_above)
     comparison=folder/"comparison.json"
     make_paper(report/"paper.pdf",manifest,evaluation,clusters,figdir,read_json(comparison) if comparison.exists() else None,
                read_json(folder/"budget.json") if (folder/"budget.json").exists() else None,load_posthoc(folder))
