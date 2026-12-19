@@ -357,6 +357,7 @@ Across 10 seeds, UMAP retained **26.34%** of the original ten nearest neighbors,
 | [More than 20 likes](reports/over-20/planned-runs.md) | Above 20 | 42–51 | UMAP, PCA, shuffled | Same | Same | USD 50 | Complete |
 | [More than 10 likes](reports/over-10/planned-runs.md) | Above 10 | 42–51 | UMAP, PCA, shuffled | Same | Same | USD 50 | Complete |
 | [All papers](reports/all/planned-runs.md) | Chronological feed, every like count | 42 (43–51 deferred) | UMAP, PCA, shuffled | Same, GPU graph | Same | USD 65 Batch | Display seed published; repeats pending |
+| [Post-hoc audit (exploratory)](reports/posthoc/2026-12-18-audit-analyses.md) | Over-100, over-50, over-20 (topic check also over-10) | 42–51 (t-SNE); 42–44 (k-means, corpus size) | Adds a t-SNE baseline; subsets of one population at 200 epochs | k-means at the primary topic count on 10D UMAP and 10 PCs | — | None (CPU only, no API) | Registered 18 Dec 2026 |
 
 The editions differ only in population, census route, credit limit and, for the full catalog, the out-of-core numerical path. All other settings are shared. [Full-catalog run status](reports/all/run-status.md)
 
@@ -387,6 +388,7 @@ To reproduce the over-10 atlas offline, download its three tagged numerical arra
 | `uv run atlas preflight --snapshot ID` | Price every uncached full-catalog input without calling a model |
 | `uv run atlas sensitivity defer\|resume --snapshot ID` | Defer or re-enable the nine repeat seeds of a full-catalog snapshot |
 | `uv run atlas monitor --port 0` | Serve the local run dashboard |
+| `uv run atlas posthoc --snapshot ID --analysis stats\|tsne\|clusters\|subsample` | Run one exploratory, CPU-only audit analysis on a frozen snapshot and write `posthoc-<analysis>.json` ([plan](reports/posthoc/2026-12-18-audit-analyses.md)) |
 | `uv run pytest` | Run the regression suite |
 
 **Configuration (`.env`).** `ALPHAXIV_API_KEY` and `OPENAI_API_KEY` are needed only for new collection and inference. `ATLAS_RESULTS` points every `atlas` command at a results folder kept outside the checkout, for example on a data disk. Without it, `./results` is used. Published reports always link to the tracked `results/<snapshot>/` files on GitHub. Requirements: Python 3.12–3.13, [uv](https://docs.astral.sh/uv/), and optionally an NVIDIA GPU with the `cuda` extra. Chrome and FFmpeg are needed only for recording walkthrough videos (`scripts/record_demo.py`).

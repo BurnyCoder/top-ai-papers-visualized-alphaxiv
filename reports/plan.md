@@ -1,5 +1,7 @@
 # Implementation plan
 
+An independent audit on 18 December 2026 added four exploratory CPU-only analyses: chance-rescaled retention with independent recomputation, a t-SNE baseline, topic agreement at matched granularity, and corpus size within one population. They were published with their code and tests before they ran. They do not alter the registered results. [Post-hoc plan](posthoc/2026-12-18-audit-analyses.md) · [Run matrix](planned-runs.md#post-hoc-audit-analyses-exploratory-registered-18-december-2026)
+
 The [exploratory 3D display](all/umap-3d.md) adds an independently fitted all-paper layout, its own neighbor-fidelity measurement, on-demand browser coordinates and depth-aware paper selection.
 
 The full-catalog display release is complete. Its public verification covers the frozen paper identities and the desktop and mobile explorer. The remaining registered task is the cross-seed analysis when scheduling resumes. [Release evidence](experiments/2026-11-30-all/display-verification.md) · [Scheduling decision](../results/2026-11-30-all/seed-schedule.json)
