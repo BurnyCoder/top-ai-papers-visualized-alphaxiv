@@ -1,0 +1,12 @@
+{
+  "snapshot": "2026-11-30-all",
+  "revision": "56224fb87febefc6f6d5ae16186628a0243a45f1",
+  "verified_at": "2026-12-27T22:16:59+00:00",
+  "files": {
+    "cut-100000.parquet": "f8655759d5ce93dd020b4ccaa0a95d9e0d3ab0280170b6d2d316ce3aa87982dc",
+    "merges.parquet": "25e70b143926cd1a3ff7e165006d4788b985a2e1bc91a7b6d33eb882fb1cff0f",
+    "posthoc-hierarchy.json": "844c3fc6a4f3eb8da7d52893f6fe5d2733aed44a69a01bdcaddb54d8d3a98964"
+  },
+  "download": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first",
+  "base": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first/"
+}

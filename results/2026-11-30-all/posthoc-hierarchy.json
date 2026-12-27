@@ -1,0 +1,90 @@
+{
+  "protocol": "reports/posthoc/2026-12-27-hierarchy.md",
+  "exploratory": true,
+  "completed": "2026-12-27T22:15:26+00:00",
+  "inputs": {
+    "snapshot": "2026-11-30-all",
+    "count": 3502876,
+    "ordered_group_sha256": "7c45a94653c4b05f714dceee2da0cdac0e06bd39787f7e471ddc7352471008da",
+    "vectors_sha256": "f0f9e47ca0ce4cfc7d0a9b04d12d13b7aad2b2abc232b2437963e2fc481cec99",
+    "indices_sha256": "17f61e96787054d4f58b6d65c39e822e8d5f456b6c315b359304eaa4448e9a4d",
+    "distances_sha256": "e90afd8202d17e77e7183aff35b6e39564cf704f571af8b97342833f1ec8f12e",
+    "papers_sha256": "82ed1c327ba7ac0d195ed0057815cca336d9b58aa3cd96956cbf85c5101562fd",
+    "published_revision": "bc50349a42e007fe05f4c5b7852d71b67b3398da",
+    "verified_matrix_revision": "1a804aafc01e4b5a1ecc8db32d8e080e177960d2",
+    "verification": "published graph bytes and archived embedding verification"
+  },
+  "pilot": {
+    "sample_seed": 42,
+    "runs": [
+      {
+        "papers": 100000,
+        "directed_entries": 123940,
+        "csr_sha256": "e12d9738ed1d1a8118b4ea5de18c43fba86dcf2adc87b8a429c9b9afad766bd0",
+        "graph_mining": "dca52ed1c35ca530d11ea7f76b0bf74634cdeb5c",
+        "epsilon": 0.1,
+        "weight_threshold": 0,
+        "binary_sha256": "633cc6b5e86e223327fd25fd7a3ae55550c12f8f7c4750d94dbf3452973b1685",
+        "elapsed_seconds": 1.91,
+        "peak_rss_kib": 55464,
+        "completed": "2026-12-27T22:10:39+00:00",
+        "components": 44328,
+        "merges": 55672,
+        "sha256": "d01539583c5c821de64b3a7cb21a3d2056ee44905b6f3a8b0941c9d09d7fc7e7"
+      },
+      {
+        "papers": 100000,
+        "directed_entries": 123940,
+        "csr_sha256": "e12d9738ed1d1a8118b4ea5de18c43fba86dcf2adc87b8a429c9b9afad766bd0",
+        "graph_mining": "dca52ed1c35ca530d11ea7f76b0bf74634cdeb5c",
+        "epsilon": 0.1,
+        "weight_threshold": 0,
+        "binary_sha256": "633cc6b5e86e223327fd25fd7a3ae55550c12f8f7c4750d94dbf3452973b1685",
+        "elapsed_seconds": 1.27,
+        "peak_rss_kib": 55580,
+        "completed": "2026-12-27T22:10:42+00:00",
+        "components": 44328,
+        "merges": 55672,
+        "sha256": "46b241b179829d25f124755fe3057d90aa95099c80aa61a8816a0f2eee149de5"
+      }
+    ],
+    "adjusted_rand_by_groups": {
+      "86082": 0.8166873411437159,
+      "72164": 0.8147579045263688,
+      "58246": 0.8647828291957045
+    }
+  },
+  "fit": {
+    "papers": 3502876,
+    "directed_entries": 151954772,
+    "csr_sha256": "8d60fdae8780226d10718304d0e6f780ce3265f9a96d9678dad5f723d22972fa",
+    "graph_mining": "dca52ed1c35ca530d11ea7f76b0bf74634cdeb5c",
+    "epsilon": 0.1,
+    "weight_threshold": 0,
+    "binary_sha256": "633cc6b5e86e223327fd25fd7a3ae55550c12f8f7c4750d94dbf3452973b1685",
+    "elapsed_seconds": 264.01,
+    "peak_rss_kib": 9076656,
+    "completed": "2026-12-27T22:15:21+00:00",
+    "components": 1,
+    "merges": 3502875,
+    "sha256": "2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8"
+  },
+  "first": {
+    "papers": 3502876,
+    "groups": 100000,
+    "singletons": 0,
+    "largest": 302,
+    "largest_share": 8.621487029515175e-05,
+    "sizes_p05_p25_p50_p75_p95": [
+      6.0,
+      13.0,
+      25.0,
+      47.0,
+      97.0
+    ],
+    "share_at_least_ten": 0.9712798854427048,
+    "file": "cut-100000.parquet",
+    "sha256": "f8655759d5ce93dd020b4ccaa0a95d9e0d3ab0280170b6d2d316ce3aa87982dc"
+  },
+  "wall_seconds": 318.875
+}

@@ -1,6 +1,12 @@
 # Paper Atlas: semantic maps of alphaXiv papers
 
-**Nested topics for all papers · exploratory extension.** The [hierarchy protocol and run matrix](reports/posthoc/2026-12-27-hierarchy.md) start with 100,000 groups. The [offline pipeline](docs/hierarchy.md) uses the frozen neighbor graph to give every paper a path from broad topics to individual papers. We will compare coarser levels on the same tree and use local Qwen3.5 to name topics. The published flat topics and results below remain available.
+<!-- nested-topics:start -->
+
+**Nested topics for all papers · exploratory extension.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The local Qwen3.5 naming pilot is pending. No automatic zoom level has been selected.
+
+[First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Results and limitations](reports/experiments/2026-11-30-all/hierarchy/summary.md) · [Protocol](reports/posthoc/2026-12-27-hierarchy.md) · [Offline pipeline](docs/hierarchy.md)
+
+<!-- nested-topics:end -->
 
 [![Paper Atlas map of papers with more than 10 likes. Dot area shows likes and color shows topic. Search filters appear above the map and the topic index is on the right.](docs/images/paper-atlas-over-10.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/)
 
