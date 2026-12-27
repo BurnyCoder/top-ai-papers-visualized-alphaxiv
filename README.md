@@ -1,5 +1,7 @@
 # Paper Atlas: semantic maps of alphaXiv papers
 
+**Nested topics for all papers · planned exploratory extension.** The [hierarchy protocol and run matrix](reports/posthoc/2026-12-27-hierarchy.md) start with 100,000 groups. Every paper will have a path from broad topics to individual papers. We will compare coarser levels on the same tree and use local Qwen3.5 to name topics. The published flat topics and results below remain available.
+
 [![Paper Atlas map of papers with more than 10 likes. Dot area shows likes and color shows topic. Search filters appear above the map and the topic index is on the right.](docs/images/paper-atlas-over-10.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/)
 
 Paper Atlas draws every paper on [alphaXiv](https://www.alphaxiv.org/about) as a dot on an interactive map. Papers whose titles and abstracts say similar things sit close together, and topics get readable names. The project also measures how far you can trust the map. For each paper it checks how many of its ten most similar papers still appear among the ten nearest dots, and it compares the map with a simpler baseline and with random positions. When you select a paper, the explorer lists its ten most similar papers computed from the full embedding rather than from the flat picture.
