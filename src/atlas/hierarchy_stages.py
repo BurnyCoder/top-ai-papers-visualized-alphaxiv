@@ -1,5 +1,6 @@
 """Checkpoint the local naming pilot, production passes, and independent post-selection checks."""
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 from time import perf_counter
