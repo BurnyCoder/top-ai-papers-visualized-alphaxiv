@@ -124,6 +124,9 @@ def pilot(graph, work):
 
 def verify_archive(folder):
     """Reuse the deployment's ID and embedding checks and also pin both neighbor files."""
+    if "ATLAS_HIERARCHY_INPUTS" in os.environ:
+        from .hierarchy_archive import input_root, verify_published
+        return verify_published(folder, input_root(folder))
     from .umap3d import locations, verified_inputs
     _, root = locations(folder.name, None)
     vectors, ids, distances, identity, _, _ = verified_inputs(folder, root)

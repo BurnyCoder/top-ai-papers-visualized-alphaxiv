@@ -11,6 +11,8 @@ Use the [All papers numerical archive](https://huggingface.co/datasets/BurnyCode
 
 ## Fit and check the first partition
 
+For the published graph route used in this extension, set `ATLAS_HIERARCHY_INPUTS` to an independent cache root. Place the [pinned release](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/bc50349a42e007fe05f4c5b7852d71b67b3398da/snapshots/2026-11-30-all) files `numeric/graph/knn-{indices,distances}.npy` under `graph/` and `tables/papers.parquet` under `release/tables/`. Keep the small snapshot receipts at `ATLAS_RESULTS`. The [verifier](../src/atlas/hierarchy_archive.py) checks all three file hashes, every paper ID in order, the audited ranks, and the historical matrix verification. This avoids reading the large matrix. Leave the variable unset to repeat the original local vector checks.
+
 Use Python 3.12 with uv and the [pinned Linux backend](../scripts/parhac/README.md) with GNU time. From PowerShell with Ubuntu on WSL2:
 
 ```powershell

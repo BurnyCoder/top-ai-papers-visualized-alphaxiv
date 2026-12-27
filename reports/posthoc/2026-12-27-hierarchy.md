@@ -18,6 +18,8 @@ Can a single hierarchy of the frozen catalog support increasingly specific topic
 
 ## Run matrix in execution order
 
+**Input handling amendment, 27 December, before either pilot or full fit.** The USB archive volume reported a filesystem warning during the initial local matrix check. We stopped that read before any clustering. Use the [pinned published copy](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/bc50349a42e007fe05f4c5b7852d71b67b3398da/snapshots/2026-11-30-all) of the two graph arrays and paper table. Check every input byte against frozen hashes, repeat paper order and neighbor rank checks and match the [previously verified embedding identity](../../results/2026-11-30-all/public-embedding-verification.json) to the graph and neighbor audit. This route relies on the earlier matrix verification and distance audit. It does not rehash the local matrix or recompute distances from vectors. The algorithm, inputs to clustering, endpoints and evaluation rules are unchanged.
+
 | Stage | Fixed inputs and differences | Output and decision |
 |---|---|---|
 | Verify and pilot | Same frozen graph, two induced runs, CPU under WSL | Component and replay checks, elapsed time, memory and pilot stability |
