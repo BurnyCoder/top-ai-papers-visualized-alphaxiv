@@ -183,11 +183,16 @@ def _naming(pilot, names, audit):
                      f"{r['seconds_per_accepted']:.3f}" if r["seconds_per_accepted"] else "—") for label, r in timings])])
     if "production_hours" in pilot:
         sections.append(f"The pilot projected {pilot['production_hours']:,.2f} hours of naming across the endpoint "
-                        "and its ancestors. This estimate excludes evidence preparation and publication.")
+                        "and its ancestors. This estimate excludes evidence preparation, extra production-only "
+                        "retries and publication.")
     if names:
         sections.append(f"The completed production pass recorded {names['count']:,} validated names, including "
                         f"{names['cached']:,} restored from cache, in {names['seconds']:,.2f} seconds. "
                         "Validation checks format and citations. It cannot certify each title's meaning.")
+        if "recovered" in names:
+            sections.append(f"Extra constrained retries recovered {names['recovered']:,} production names. "
+                            f"These [post hoc retries]({ROOT}{PROTOCOL}#release-criteria) are excluded from all "
+                            "selection and audit scores.")
     examples = [(stage, f"{r['groups']:,}", e["node"], e["heldout"], _cell(e["excerpt"]),
                  _cell(e["name"] or "Failed"), _cell(e["terms"]))
                 for stage, r in rows for e in r.get("examples", [])[:2]]

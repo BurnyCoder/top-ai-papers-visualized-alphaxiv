@@ -25,6 +25,8 @@ The [naming queue](../src/atlas/hierarchy_naming.py) starts one local server on 
 
 ## Recovery and privacy
 
+The [production amendment](../reports/posthoc/2026-12-27-hierarchy.md#release-criteria) applies only to names that failed all three normal attempts. The same Qwen model can retry three times with a [more restrictive JSON Schema](https://github.com/ggml-org/llama.cpp/blob/b13735/grammars/README.md) using the same evidence. The code counts recoveries, preserves every rejection and refuses to publish incomplete output. Selection and audit scores always include the original failures.
+
 For a live local view, run `uv run atlas monitor --hierarchy` and open the loopback link printed by the command. The dashboard reads completed comparisons, recent attempts, full prompt and response text, and production checkpoints. The total accepted cache count can include earlier attempts from a restarted pilot. The production progress indicator refers only to the current pass. Keep the dashboard on the local machine.
 
 Use the same work directory to resume. The SQLite ledger in `qwen.sqlite3` stores timestamps, full inputs and outputs, rejected attempts and validated names. The cache key covers membership, the representative IDs, all prompt variants, revision and runtime settings. The command also logs prompts and responses to the terminal and timestamped files under `logs/`. Keep the ledger, local logs and intermediate Arrow index private. Publish only validated names and supporting paper IDs. Use elapsed wall time for throughput because concurrent requests overlap.

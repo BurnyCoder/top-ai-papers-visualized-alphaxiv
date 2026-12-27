@@ -14,6 +14,7 @@ from .hierarchy import SNAPSHOT, read_tree, workspace
 from .hierarchy_eval import choose, eligible_nodes, measure, trial
 from .hierarchy_evidence import build_evidence
 from .hierarchy_naming import LocalNamer
+from .hierarchy_production import ReleaseNamer
 from .io import LOG, file_hash, now, read_json, save_json
 
 
@@ -86,7 +87,7 @@ def production(tree, k, work, table, namer):
     tasks = build_evidence(work, table, tree.merges, nodes)
     output = work / "names.jsonl"
     partial = output.with_suffix(".partial")
-    accepted = cached = 0
+    accepted = cached = recovered = 0
     failed = []
     started = perf_counter()
     with partial.open("w", encoding="utf-8", newline="\n") as dest:
@@ -95,12 +96,13 @@ def production(tree, k, work, table, namer):
                 failed.append(row["node"])
             else:
                 cached += int(row["cached"])
+                recovered += int(row.get("recovery", False))
                 accepted += 1
                 dest.write(json.dumps(row, ensure_ascii=False)+"\n")
             done = accepted+len(failed)
             if done % 100 == 0 or done == len(nodes):
                 dest.flush()
-                progress = dict(done=done, total=len(nodes), cached=cached, failed=len(failed),
+                progress = dict(done=done, total=len(nodes), cached=cached, failed=len(failed), recovered=recovered,
                                 seconds=perf_counter()-started, updated=now())
                 LOG.info("Production progress %s", progress)
                 save_json(work / "progress.json", progress)
@@ -108,7 +110,8 @@ def production(tree, k, work, table, namer):
         save_json(work / "failed-nodes.json", failed)
         raise ValueError(f"Missing {len(nodes)-accepted} names. Review failures before retrying.")
     partial.replace(output)
-    return dict(count=accepted, cached=cached, sha256=file_hash(output), seconds=perf_counter()-started)
+    return dict(count=accepted, cached=cached, recovered=recovered, sha256=file_hash(output),
+                seconds=perf_counter()-started)
 
 
 def device():
@@ -153,7 +156,8 @@ def run(folder, stage):
     pilot_path = folder / "posthoc-hierarchy-pilot.json"
     with FileLock(work / "run.lock", timeout=0):
         tree, table, neighbors, fit = inputs(folder, work)
-        with LocalNamer(work / stage) as namer:
+        backend = ReleaseNamer if stage == "names" else LocalNamer
+        with backend(work / stage) as namer:
             identity = procedure(fit, namer.settings)
             started = perf_counter()
             namer.start()
