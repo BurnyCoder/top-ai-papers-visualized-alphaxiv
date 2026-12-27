@@ -296,6 +296,12 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
                      "```python\nfrom pathlib import Path\nfrom atlas.hierarchy_report import render\n\n"
                      f"render(Path('results/{SNAPSHOT}'), Path('.'),\n"
                      f"       first_url={first_url!r},\n       download_url={download_url!r})\n```"])
+    if (repo / REPORT).with_name("paper.pdf").is_file() and (repo / REPORT).with_name("size.png").is_file():
+        sections.insert(3, "[Technical supplement](paper.pdf) · [Methods and limitations]"
+                        f"({ROOT}reports/posthoc/2026-12-27-hierarchy-methods.md)")
+        sections.insert(sections.index("## Group sizes")+1,
+                        "![Papers per group by resolution. Whiskers cover the fifth to 95th percentiles.](size.png)")
+        links += f" · [Technical supplement]({Path(REPORT).with_name('paper.pdf').as_posix()})"
     introduction = (f"{LEAD} {lead}\n\n{links} · [Results and limitations]({REPORT}) · "
                     f"[Protocol]({PROTOCOL}) · [Offline pipeline](docs/hierarchy.md)")
     readme = repo / "README.md"

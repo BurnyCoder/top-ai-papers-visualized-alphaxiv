@@ -1,6 +1,7 @@
 """Rebuild just the exploratory extension from verified measurements. Preserve historical editions."""
 from atlas.hierarchy import SNAPSHOT
 from atlas.hierarchy_report import render
+from atlas.hierarchy_supplement import supplement
 from atlas.io import ROOT, RESULTS, file_hash, read_json, save_bytes
 
 
@@ -14,6 +15,7 @@ def report(folder, repo):
         raise ValueError("First receipt differs from published evidence")
     names.extend(f"posthoc-hierarchy-{part}.json" for part in ("pilot", "names", "audit", "export", "release"))
     names.extend(["public-hierarchy-pilot.json", "public-hierarchy-browser-verification.json"])
+    supplement(folder, repo)
     render(folder, repo, first_url=first["download"], download_url=download)
     for name in names:
         source = folder / name
