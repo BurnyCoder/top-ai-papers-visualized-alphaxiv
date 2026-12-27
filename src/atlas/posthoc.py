@@ -319,6 +319,9 @@ def run(folder, analysis):
     if analysis == "hierarchy":
         from .hierarchy import run as hierarchy
         return hierarchy(folder)
+    if analysis.startswith("hierarchy-"):
+        from .hierarchy_stages import run as stage
+        return stage(folder, analysis.removeprefix("hierarchy-"))
     os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
     if not (folder / "manifest.json").is_file():
         raise ValueError(f"{folder} is not a frozen snapshot")

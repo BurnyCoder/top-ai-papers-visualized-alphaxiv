@@ -106,7 +106,9 @@ def main():
     monitor.add_argument("--port", type=int, default=8765)
     posthoc = commands.add_parser("posthoc", help="Run one exploratory analysis on a frozen snapshot")
     posthoc.add_argument("--snapshot", required=True)
-    posthoc.add_argument("--analysis", required=True, choices=("stats", "tsne", "clusters", "subsample", "hierarchy"),
+    posthoc.add_argument("--analysis", required=True,
+                         choices=("stats", "tsne", "clusters", "subsample", "hierarchy",
+                                  "hierarchy-pilot", "hierarchy-names", "hierarchy-audit"),
                          help="See the dated protocols in reports/posthoc")
     readme = commands.add_parser("readme", help="Regenerate the README comparison tables and neighbor examples from saved results")
     readme.add_argument("--results", help="Folder holding the snapshot results; defaults to ATLAS_RESULTS in .env, then ./results")

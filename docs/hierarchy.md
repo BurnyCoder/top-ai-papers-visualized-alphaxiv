@@ -11,6 +11,8 @@ Use the [All papers numerical archive](https://huggingface.co/datasets/BurnyCode
 
 ## Fit and check the first partition
 
+For the published graph route used in this extension, set `ATLAS_HIERARCHY_INPUTS` to an independent cache root. Place the [pinned release](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/bc50349a42e007fe05f4c5b7852d71b67b3398da/snapshots/2026-11-30-all) files `numeric/graph/knn-{indices,distances}.npy` under `graph/` and `tables/papers.parquet` under `release/tables/`. Keep the small snapshot receipts at `ATLAS_RESULTS`. The [verifier](../src/atlas/hierarchy_archive.py) checks all three file hashes, every paper ID in order, the audited ranks, and the historical matrix verification. This avoids reading the large matrix. Leave the variable unset to repeat the original local vector checks.
+
 Use Python 3.12 with uv and the [pinned Linux backend](../scripts/parhac/README.md) with GNU time. From PowerShell with Ubuntu on WSL2:
 
 ```powershell
@@ -37,3 +39,15 @@ active_node_by_paper_row = tree.cut(100_000)
 ```
 
 The numeric IDs belong to this particular tree. Never join them to cluster IDs from a different fit. Do not rank cuts by sorting the raw scores. Some approximate scores may be out of order.
+
+## Select, name and evaluate
+
+Install the [pinned local weights and runtime](hierarchy-naming.md). Use the same input directory throughout. Run the stages separately so that the selection record can be reviewed and published before production.
+
+```powershell
+uv run --frozen atlas posthoc --snapshot 2026-11-30-all --analysis hierarchy-pilot
+uv run --frozen atlas posthoc --snapshot 2026-11-30-all --analysis hierarchy-names
+uv run --frozen atlas posthoc --snapshot 2026-11-30-all --analysis hierarchy-audit
+```
+
+The pilot saves each completed comparison and times incomplete comparisons again on restart. The cutoff in `posthoc-hierarchy-pilot.json` follows the [frozen score, size and timing rules](../reports/posthoc/2026-12-27-hierarchy.md). A null cutoff stops production. The separate production ledger reuses validated results after an interruption. The audit excludes all members of all previously sampled candidate pairs, reruns the naming test with new withheld texts and then scores shared subjects. An empty audit blocks release. Keep private prompts and runtime logs outside publication folders.
