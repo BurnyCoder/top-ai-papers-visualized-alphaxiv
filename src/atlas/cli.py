@@ -104,6 +104,7 @@ def main():
     preflight.add_argument("--snapshot",required=True)
     monitor = commands.add_parser("monitor", help="Serve the local run dashboard on loopback")
     monitor.add_argument("--port", type=int, default=8765)
+    monitor.add_argument("--hierarchy", action="store_true", help="Inspect local Qwen topic naming progress")
     posthoc = commands.add_parser("posthoc", help="Run one exploratory analysis on a frozen snapshot")
     posthoc.add_argument("--snapshot", required=True)
     posthoc.add_argument("--analysis", required=True,
@@ -117,6 +118,9 @@ def main():
         parser.error("The exclusive vote threshold must be nonnegative")
     if args.action == "monitor":
         from .monitor import serve
+        if args.hierarchy:
+            load_dotenv(ROOT / ".env", override=False)
+            return serve(args.port, hierarchy=True)
         return serve(args.port)
     if args.action == "readme":
         # Results can live outside the checkout, so the location is local configuration rather than code.
