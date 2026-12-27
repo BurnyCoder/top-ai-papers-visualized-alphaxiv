@@ -127,3 +127,24 @@ def test_fresh_timing_namespaces_and_persistent_production_cache(tmp_path):
     for stage in ("pilot", "audit"):
         assert LocalNamer(tmp_path/stage).sample != LocalNamer(tmp_path/stage).sample
     assert LocalNamer(tmp_path/"names").sample is None
+
+
+def test_complete_or_failed_production_streams(monkeypatch, tmp_path):
+    import json
+    from atlas import hierarchy_stages as stages
+    from atlas.io import file_hash
+    tree = example()
+    def evidence(work, table, merges, nodes):
+        return (dict(node=int(node)) for node in nodes)
+    class Complete:
+        def name_many(self, tasks):
+            for task in tasks:
+                yield dict(**task, cached=False, error=None, name="Particle physics")
+    monkeypatch.setattr(stages, "build_evidence", evidence)
+    result = stages.production(tree, 12, tmp_path, None, Complete())
+    target = tmp_path / "names.jsonl"
+    assert result["count"] == 22 and file_hash(target) == result["sha256"]
+    assert [json.loads(row)["node"] for row in target.read_text().splitlines()] == eligible_nodes(tree,12).tolist()
+    with pytest.raises(ValueError, match="Missing 1"):
+        stages.production(tree, 12, tmp_path, None, FixtureNamer())
+    assert file_hash(target) == result["sha256"]
