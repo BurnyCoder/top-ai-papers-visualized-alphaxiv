@@ -39,3 +39,15 @@ active_node_by_paper_row = tree.cut(100_000)
 ```
 
 The numeric IDs belong to this particular tree. Never join them to cluster IDs from a different fit. Do not rank cuts by sorting the raw scores. Some approximate scores may be out of order.
+
+## Select, name and evaluate
+
+Install the [pinned local weights and runtime](hierarchy-naming.md). Use the same input directory throughout. Run the stages separately so that the selection record can be reviewed and published before production.
+
+```powershell
+uv run --frozen atlas posthoc --snapshot 2026-11-30-all --analysis hierarchy-pilot
+uv run --frozen atlas posthoc --snapshot 2026-11-30-all --analysis hierarchy-names
+uv run --frozen atlas posthoc --snapshot 2026-11-30-all --analysis hierarchy-audit
+```
+
+The pilot saves each completed comparison and times incomplete comparisons again on restart. The cutoff in `posthoc-hierarchy-pilot.json` follows the [frozen score, size and timing rules](../reports/posthoc/2026-12-27-hierarchy.md). A null cutoff stops production. The separate production ledger reuses validated results after an interruption. The audit excludes all members of all previously sampled candidate pairs, reruns the naming test with new withheld texts and then scores shared subjects. An empty audit blocks release. Keep private prompts and runtime logs outside publication folders.

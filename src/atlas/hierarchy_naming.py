@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import threading
 import time
+from uuid import uuid4
 
 from dotenv import dotenv_values
 import httpx
@@ -105,6 +106,8 @@ class LocalNamer:
                              server_sha256=c.server_sha256, slots=c.slots, context=c.context, thinking=False)
         self.process = self.client = self.server_log = None
         self.lock = threading.Lock()
+        # A partial timing sample must be retimed in full. Production remains resumable.
+        self.sample = uuid4().hex if self.work.name in ("pilot", "audit") else None
 
     def __enter__(self):
         """Commit each accepted title before yielding it to consumers."""
@@ -187,7 +190,7 @@ class LocalNamer:
         if len(set(ids)) < 2:
             raise ValueError(f"Node {node} needs two distinct examples before naming")
         bodies = [request_body(task, i) for i in range(3)]
-        key = fingerprint([self.settings, task["membership_sha256"], ids, bodies])
+        key = fingerprint([self.sample, self.settings, task["membership_sha256"], ids, bodies])
         with self.lock:
             row = self.db.execute("SELECT result FROM accepted WHERE key=?", (key,)).fetchone()
         if row:
@@ -226,6 +229,8 @@ class LocalNamer:
                     self.db.execute("INSERT OR IGNORE INTO accepted VALUES(?,?)", (key, json.dumps(result)))
             if not error:
                 break
+            if error and not response:
+                raise RuntimeError(f"No response from local server for node {node}: {error}")
         return result
 
     def name_many(self, tasks):
