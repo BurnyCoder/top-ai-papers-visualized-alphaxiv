@@ -1,5 +1,7 @@
 # Full-catalog run matrix
 
+See the [separate hierarchy experiment](../posthoc/2026-12-27-hierarchy.md) for the all-papers merge tree, first 100,000-cluster export, local naming pilot and evaluation order.
+
 The [exploratory 3D display](umap-3d.md) adds a separate seed-42 fit on the frozen graph, an XYZ neighbor-recall measurement and an interactive view.
 
 | Stage | Inputs and comparison | Completion evidence |
