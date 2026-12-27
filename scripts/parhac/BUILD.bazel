@@ -1,0 +1,20 @@
+# This package is copied into the pinned graph-mining build tree by build.sh.
+load("@protobuf//bazel/toolchains:proto_toolchain.bzl", "proto_toolchain")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
+# Use the protoc release corresponding to protobuf 30.1 in the upstream MODULE.bazel.
+proto_toolchain(
+    name = "atlas_protoc",
+    proto_compiler = "protoc",
+)
+
+cc_binary(
+    name = "atlas-parhac",
+    srcs = ["atlas_parhac.cc"],
+    deps = [
+        "//in_memory/clustering:config_cc_proto",
+        "//in_memory/clustering:dendrogram",
+        "//in_memory/clustering:in_memory_clusterer",
+        "//in_memory/clustering/hac:parhac",
+    ],
+)
