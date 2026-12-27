@@ -9,6 +9,7 @@ dependencies = [
     "openai",
     "tiktoken",
     "numpy",
+    "numba",
     "scipy",
     "scikit-learn>=1.5",
     "umap-learn",

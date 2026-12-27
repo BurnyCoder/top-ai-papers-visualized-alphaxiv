@@ -1,0 +1,28 @@
+# Local topic names
+
+The [exploratory hierarchy](../reports/posthoc/2026-12-27-hierarchy.md) uses local [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) after clustering. A name describes a group of papers. It cannot change which papers belong to the group.
+
+## Install the pinned model and server
+
+On Windows with an NVIDIA GPU, install [hf](https://huggingface.co/docs/huggingface_hub/guides/cli), then run these commands from the repository root.
+
+```powershell
+uv sync
+uv run python scripts/hierarchy_qwen_install.py --shared D:/AI/shared
+uv run pytest -q tests/test_hierarchy_naming.py
+```
+
+The [installer](../scripts/hierarchy_qwen_install.py) checks the published SHA-256 digests of the [4-bit model file](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/blob/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf) and both [llama.cpp CUDA release archives](https://github.com/ggml-org/llama.cpp/releases/tag/b13735). It also checks the extracted executable. This step downloads files without running inference. For another installation directory, copy the two printed path assignments into the ignored `.env`. To reproduce on a different platform, build the same revision and set `ATLAS_QWEN_SERVER_SHA256` to the verified digest of that build.
+
+The [naming queue](../src/atlas/hierarchy_naming.py) starts one local server on a temporary loopback port and stops it on exit. It disables reasoning, uses GPU offload and batches concurrent requests. By default `ATLAS_QWEN_SLOTS=4` and `ATLAS_QWEN_CONTEXT=2048` tokens per slot. The first parameter controls concurrent requests. Reduce it if the GPU runs out of memory. Check the runtime log to confirm GPU placement. The code has no hosted fallback.
+
+## How a title is chosen
+
+1. The [evidence builder](../src/atlas/hierarchy_evidence.py) indexes frozen group IDs, titles and opening abstract excerpts. For validation it removes held-out rows and every duplicate of their full title and abstract from all naming inputs. A fixed sample of up to 50,000 remaining texts supplies the vocabulary and smooth [inverse document frequencies](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfTransformer.html). This gives less weight to common words. The sample uses seed 42 independently of the requested node list.
+2. For each node, use at most 128 members, sampled without replacement with a seed derived from 42 and the node ID. Use titles and the first 130 characters of abstracts. Rank phrases by summed counts times inverse document frequency. Choose up to seven examples closest in direction to the average of normalized term vectors. Ties follow frozen row order. This bounded sample makes the selection approximate for large nodes.
+3. Give Qwen three leading terms and numbered example titles. Request only a short name and supporting example numbers. The [JSON schema](https://github.com/ggml-org/llama.cpp/blob/b13735/grammars/README.md) constrains format. Validate the output separately, including two to seven words, a 100-character limit and two to four distinct, valid citations. Convert short indices back to group IDs. Retry rejected outputs up to twice, including an attempt with excerpts. Citation membership alone cannot establish that the label is accurate.
+4. Below the automatic range, add sparse title counts from both children at each merge. Use the same fixed background sampling rule with titles alone. Display the three strongest terms, falling back to a member title when the vocabulary misses every term. An individual paper always uses its title.
+
+## Recovery and privacy
+
+Use the same work directory to resume. The SQLite ledger in `qwen.sqlite3` stores timestamps, full inputs and outputs, rejected attempts and validated names. The cache key covers membership, the representative IDs, all prompt variants, revision and runtime settings. The command also logs prompts and responses to the terminal and timestamped files under `logs/`. Keep the ledger, local logs and intermediate Arrow index private. Publish only validated names and supporting paper IDs. Use elapsed wall time for throughput because concurrent requests overlap.
