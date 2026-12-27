@@ -1,6 +1,6 @@
 # Nested topics for all papers
 
-**Post hoc extension of the 2026-11-30-all snapshot.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The local Qwen3.5 naming pilot is pending. No automatic zoom level has been selected.
+**Post hoc extension of the 2026-11-30-all snapshot.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The pilot selected 25,000 groups for automatic zoom. Production names and the independent audit are pending.
 
 [First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Protocol and run matrix](../../../../reports/posthoc/2026-12-27-hierarchy.md) · [Reproduce the stages](../../../../docs/hierarchy.md) · [Download format](../../../../docs/hierarchy-export.md)
 
@@ -8,7 +8,7 @@
 
 ## Recorded stages
 
-[Fit · 2026-12-27T22:15:26+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy.json)
+[Fit · 2026-12-27T22:15:26+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy.json) · [Pilot · 2026-12-27T22:40:30+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy-pilot.json)
 
 Each merge joins two existing groups, so each paper belongs to exactly one group at every reachable level from one connected component to 3,502,876 individual papers. Disconnected components remain separate. The first export checks every ID, assignment and group size. Complete coverage does not guarantee that each paper fits its topic.
 
@@ -21,6 +21,9 @@ Percentiles summarize groups equally. Shares count papers.
 | Groups | Singletons | Group sizes at p5 / p25 / p50 / p75 / p95 | Largest | Largest share | Papers in groups of at least ten |
 |---|---|---|---|---|---|
 | 100,000 | 0 | 6 / 13 / 25 / 47 / 97 | 302 | 0.01% | 97.13% |
+| 50,000 | 0 | 10 / 27 / 53 / 95 / 188 | 613 | 0.02% | 99.59% |
+| 25,000 | 0 | 21 / 57 / 109 / 191 / 363 | 1,135 | 0.03% | 99.96% |
+| 10,000 | 0 | 56 / 154 / 284 / 478.25 / 868 | 2,350 | 0.07% | 100.00% |
 
 ## Inputs and computing resources
 
@@ -37,6 +40,57 @@ The [pinned paper table and graph](https://huggingface.co/datasets/BurnyCoder/al
 Peak resident memory covers the native CPU process measured by [GNU time](https://www.gnu.org/software/time/). The recorded invocation took 318.88 seconds including verification and export. Restarted invocations can reuse saved fits.
 
 The pilots repeated the same induced subgraph with sampling seed 42. [Adjusted Rand agreement](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.adjusted_rand_score.html) compares their assignments, with one denoting identical partitions. The comparisons were 86,082 groups (0.816687), 72,164 groups (0.814758), 58,246 groups (0.864783). Removing other papers deletes edges. These scores cannot establish full-catalog stability. The parallel fit can vary. Replay the saved merge order to reproduce these assignments.
+
+## Local naming and held-out comparisons
+
+[Local Qwen3.5](../../../../docs/hierarchy-naming.md) used 4 concurrent slots with 2,048 tokens per slot. Pilot startup took 323.01 seconds. The device reading at startup was name, memory.used &#91;MiB&#93;, memory.total &#91;MiB&#93;, utilization.gpu &#91;%&#93; NVIDIA GeForce RTX 5070 Laptop GPU, 4451 MiB, 8151 MiB, 1 %. This reading can include other processes and does not measure peak model memory.
+
+Each withheld text competes against its group's name and a neighboring group's name using word TF–IDF cosine similarity. Both texts and their exact duplicates are excluded from naming evidence. A tie earns half credit and a missing own name earns zero. The controls use the same texts. The 95% percentile intervals resample complete pairs. These lexical comparisons cannot establish human preference. Membership already used the full graph. Selection across cuts is exploratory.
+
+| Sample | Groups | Pairs | Qwen | Permuted names | Extracted terms | Qwen ties | Failed names |
+|---|---|---|---|---|---|---|---|
+| Selection | 100,000 | 200 | 75.75% (71.62%–79.88%) | 50.75% (48.75%–52.88%) | 76.00% (72.12%–79.63%) | 28 | 2 |
+| Selection | 50,000 | 200 | 75.88% (71.88%–80.00%) | 48.25% (46.50%–49.88%) | 76.25% (72.25%–79.88%) | 51 | 3 |
+| Selection | 25,000 | 200 | 72.00% (67.88%–76.12%) | 50.25% (48.25%–52.50%) | 76.00% (71.88%–80.12%) | 52 | 5 |
+| Selection | 10,000 | 200 | 74.38% (71.00%–78.00%) | 49.00% (46.88%–50.88%) | 79.50% (75.62%–83.12%) | 61 | 3 |
+
+| Sample | Seed | Groups | Unpaired groups | Undersized pairs | Overlapping pairs | Eligible pairs before sampling | Sampled pairs lacking evidence |
+|---|---|---|---|---|---|---|---|
+| Selection | 42 | 100,000 | 0 | 114 | 0 | 49886 | 0 |
+| Selection | 42 | 50,000 | 0 | 1 | 0 | 24999 | 0 |
+| Selection | 42 | 25,000 | 0 | 0 | 0 | 12500 | 0 |
+| Selection | 42 | 10,000 | 0 | 0 | 0 | 5000 | 0 |
+
+The selection rule requires 90% of papers in groups of ten or more and a matching lower bound above 50%. Among those cuts, take the finest within 25% of the fastest seconds per accepted name. The audit excludes every branch sharing a paper with sampled selection branches.
+
+### Timing
+
+Timing includes retries and validation. Only new accepted names count toward throughput.
+
+| Sample | Eligible names | Accepted new | Cached | Failed | Attempts | Seconds | Names/s | s/name |
+|---|---|---|---|---|---|---|---|---|
+| Selection 100,000 | 199,999 | 398 | 0 | 2 | 406 | 196.21 | 2.028 | 0.493 |
+| Selection 50,000 | 99,999 | 397 | 0 | 3 | 407 | 249.86 | 1.589 | 0.629 |
+| Selection 25,000 | 49,999 | 395 | 0 | 5 | 412 | 155.17 | 2.546 | 0.393 |
+| Selection 10,000 | 19,999 | 397 | 0 | 3 | 409 | 148.14 | 2.680 | 0.373 |
+| Intermediate | — | 198 | 0 | 2 | 204 | 71.93 | 2.753 | 0.363 |
+
+The pilot projected 5.25 hours of naming across the endpoint and its ancestors. This estimate excludes evidence preparation, extra production-only retries and publication.
+
+### First held-out pair from each available sample
+
+Paper rows use the frozen zero-based order. Excerpts are truncated in the receipts.
+
+| Sample | Groups | Node | Paper row | Excerpt | Qwen | Terms |
+|---|---|---|---|---|---|---|
+| Selection | 100,000 | 6845520 | 237486 | The Implicit Regularization of Stochastic Gradient Flow for Least Squares We study the implicit regularization of mini-batch stochastic gradient descent, when applied to the fund | regularization path | regularization gradient descent |
+| Selection | 100,000 | 6884599 | 253321 | On the Generalization Benefit of Noise in Stochastic Gradient Descent It has long been argued that minibatch stochastic gradient descent can generalize better than large batch gra | batch size optimization in stochastic gradient descent | batch size stochastic gradient |
+| Selection | 50,000 | 6951986 | 1941718 | Increased signaling entropy in cancer requires the scale-free property of protein interaction networks One of the key characteristics of cancer cells is an increased phenotypic pl | single-cell entropy | cell single cell entropy |
+| Selection | 50,000 | 6955730 | 3380214 | GRAVITY: Dynamic gene regulatory network-enhanced RNA velocity modeling for trajectory inference and biological discovery RNA velocity techniques have emerged as efficient tools f | RNA velocity inference | rna velocity cell |
+| Selection | 25,000 | 6966960 | 3288634 | A universal preservation protocol for multi-omic and histological analysis of kidney tissue Biobanking of tissue from clinically obtained kidney biopsies for later use with multi- | single-cell and single-nucleus RNA sequencing | cell rna single |
+| Selection | 25,000 | 6963010 | 3152529 | dotdotdot: an automated approach to quantify multiplex single molecule fluorescent in situ hybridization (smFISH) images in complex tissues Multiplex single-molecule fluorescent i | spatial transcriptomics | spatial transcriptomics spatial transcriptomics |
+| Selection | 10,000 | 6936544 | 3357814 | Parameter Optimization for Iterative MINFLUX Microscopy enabled Single Particle Tracking MINFLUX fluorescence microscopy is a recently introduced super-resolution approach for stu | single particle diffusion | diffusion single single particle |
+| Selection | 10,000 | 6992578 | 2668643 | Knudsen gas in a finite random tube: transport diffusion and first passage properties We consider transport diffusion in a stochastic billiard in a random tube which is elongated | membrane protein diffusion | diffusion membrane membranes |
 
 ## Reproduction and scope
 
