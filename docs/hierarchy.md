@@ -42,6 +42,8 @@ The numeric IDs belong to this particular tree. Never join them to cluster IDs f
 
 ## Select, name and evaluate
 
+The [methods review](../reports/posthoc/2026-12-27-hierarchy-methods.md) explains sparse linkage and the interpretation of name matching. Follow the [publication instructions](hierarchy-export.md) for each measured stage. Rebuild the summary and the opening README paragraph from the latest saved and verified receipts with `uv run python scripts/report_hierarchy.py`. The report command copies only the named evidence files into the checkout.
+
 Install the [pinned local weights and runtime](hierarchy-naming.md). Use the same input directory throughout. Run the stages separately so that the selection record can be reviewed and published before production.
 
 ```powershell
