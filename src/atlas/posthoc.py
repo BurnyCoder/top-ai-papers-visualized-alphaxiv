@@ -319,6 +319,9 @@ def run(folder, analysis):
     if analysis == "hierarchy":
         from .hierarchy import run as hierarchy
         return hierarchy(folder)
+    if analysis == "hierarchy-export":
+        from .hierarchy_release import prepare
+        return prepare(folder)
     if analysis.startswith("hierarchy-"):
         from .hierarchy_stages import run as stage
         return stage(folder, analysis.removeprefix("hierarchy-"))
