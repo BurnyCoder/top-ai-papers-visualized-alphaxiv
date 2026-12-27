@@ -315,7 +315,10 @@ def load(folder):
 
 
 def run(folder, analysis):
-    """Write posthoc-<analysis>.json beside the frozen snapshot after hiding every CUDA device."""
+    """Keep the original CPU-only audit separate from the later hierarchy experiment."""
+    if analysis == "hierarchy":
+        from .hierarchy import run as hierarchy
+        return hierarchy(folder)
     os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
     if not (folder / "manifest.json").is_file():
         raise ValueError(f"{folder} is not a frozen snapshot")
