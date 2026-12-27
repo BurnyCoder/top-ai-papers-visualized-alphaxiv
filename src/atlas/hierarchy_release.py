@@ -137,3 +137,28 @@ def publish(folder, stage, revision=None):
         path = folder / f"public-hierarchy-{stage}.json"
     save_json(path, result)
     return result
+
+
+def activate(folder, site):
+    """Add only the verified manifest pointer. Keep positions, date index, likes and prior reports intact."""
+    from .full_site import install_viewer
+    old = read_json(site / "edition.json")
+    base = read_json(folder / "public-display-map-verification.json")
+    receipt = read_json(folder / "posthoc-hierarchy-release.json")
+    export_info = read_json(folder / "posthoc-hierarchy-export.json")
+    fit = read_json(folder / "posthoc-hierarchy.json")
+    revision = receipt["revision"]
+    prefix = f"snapshots/{folder.name}"
+    url = f"{HUB}/resolve/{revision}/{prefix}/hierarchy/{fit['fit']['sha256']}/release/manifest.json"
+    if (not re.fullmatch(r"[a-f0-9]{40}", revision) or receipt["manifest"] != url
+            or receipt["snapshot"] != folder.name or old["snapshot"] != folder.name
+            or old["base"] != f"{HUB}/resolve/{base['revision']}/{prefix}/web/"
+            or base["papers"] != fit["inputs"]["count"]
+            or old["publication_dates"]["ordered_group_sha256"] != base["ordered_group_sha256"]
+            or base["ordered_group_sha256"] != fit["inputs"]["ordered_group_sha256"]
+            or export_info["tree"] != fit["fit"]["sha256"]
+            or export_info["manifest_sha256"] != receipt["manifest_sha256"]):
+        raise ValueError("The published hierarchy does not match the installed catalog or release")
+    install_viewer(site)
+    save_json(site / "edition.json", dict(old, hierarchy=url))
+    return url

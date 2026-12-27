@@ -6,6 +6,8 @@ After checking the [first cut](hierarchy.md), publish its assignments and the co
 
 ## Reading the final hierarchy
 
+After verification, `uv run python scripts/publish_hierarchy.py activate` updates the local Pages edition. It checks the paper order, tree, export receipt, base catalog and immutable manifest URL before changing the pointer. Deploy the changed Pages files and run the [public browser checks](hierarchy-map.md#verify-the-controls).
+
 The [All papers explorer](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) and downloads use the same frozen paper order. Choose **Download hierarchy** in the explorer and save the files together. To reconstruct a single level, download only `manifest.json`, `paths.parquet` and `merges.parquet`. Install the project with `uv sync` and use the [reader](../src/atlas/hierarchy_export.py) from the project root.
 
 ```powershell

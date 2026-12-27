@@ -41,3 +41,28 @@ def test_release_requires_names_and_a_nonempty_audit(tmp_path):
             release_ready(prod, bad, names, "xyz")
     with pytest.raises(ValueError):
         release_ready(prod, audit, names, "abc")
+
+
+def test_installation_preserves_pinned_data_and_rejects_mismatched_map(tmp_path):
+    from atlas.hierarchy_release import activate
+    from atlas.io import HUB, read_json
+    folder = tmp_path / "sample"
+    site = tmp_path / "all"
+    base = f"{HUB}/resolve/base/snapshots/sample/web/"
+    save_json(folder / "public-display-map-verification.json",
+              dict(revision="base", ordered_group_sha256="identity", papers=7))
+    save_json(folder / "posthoc-hierarchy.json",
+              dict(inputs=dict(count=7, ordered_group_sha256="identity"), fit=dict(sha256="tree")))
+    manifest = f"{HUB}/resolve/{'a'*40}/snapshots/sample/hierarchy/tree/release/manifest.json"
+    save_json(folder / "posthoc-hierarchy-release.json",
+              dict(snapshot="sample", revision="a"*40, manifest=manifest, manifest_sha256="hash"))
+    save_json(folder / "posthoc-hierarchy-export.json", dict(manifest_sha256="hash", tree="tree"))
+    old = dict(snapshot="sample", base=base, umap3d="keep", report="paper.pdf", topic_likes="likes",
+               publication_dates=dict(ordered_group_sha256="identity"))
+    save_json(site / "edition.json", old)
+    activate(folder, site)
+    assert read_json(site / "edition.json") == dict(old, hierarchy=manifest)
+    assert (site / "hierarchy.js").is_file()
+    save_json(site / "edition.json", dict(old, base="changed"))
+    with pytest.raises(ValueError):
+        activate(folder, site)
