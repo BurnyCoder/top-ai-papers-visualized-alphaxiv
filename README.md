@@ -4,7 +4,7 @@
 
 **Nested topics for all papers · exploratory extension.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The local Qwen3.5 naming pilot is pending. No automatic zoom level has been selected.
 
-[First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Results and limitations](reports/experiments/2026-11-30-all/hierarchy/summary.md) · [Protocol](reports/posthoc/2026-12-27-hierarchy.md) · [Offline pipeline](docs/hierarchy.md)
+[First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Technical supplement](reports/experiments/2026-11-30-all/hierarchy/paper.pdf) · [Results and limitations](reports/experiments/2026-11-30-all/hierarchy/summary.md) · [Protocol](reports/posthoc/2026-12-27-hierarchy.md) · [Offline pipeline](docs/hierarchy.md)
 
 <!-- nested-topics:end -->
 

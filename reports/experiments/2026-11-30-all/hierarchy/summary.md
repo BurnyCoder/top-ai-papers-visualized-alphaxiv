@@ -4,6 +4,8 @@
 
 [First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Protocol and run matrix](../../../../reports/posthoc/2026-12-27-hierarchy.md) · [Reproduce the stages](../../../../docs/hierarchy.md) · [Download format](../../../../docs/hierarchy-export.md)
 
+[Technical supplement](paper.pdf) · [Methods and limitations](../../../../reports/posthoc/2026-12-27-hierarchy-methods.md)
+
 ## Recorded stages
 
 [Fit · 2026-12-27T22:15:26+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy.json)
@@ -11,6 +13,8 @@
 Each merge joins two existing groups, so each paper belongs to exactly one group at every reachable level from one connected component to 3,502,876 individual papers. Disconnected components remain separate. The first export checks every ID, assignment and group size. Complete coverage does not guarantee that each paper fits its topic.
 
 ## Group sizes
+
+![Papers per group by resolution. Whiskers cover the fifth to 95th percentiles.](size.png)
 
 Percentiles summarize groups equally. Shares count papers.
 
