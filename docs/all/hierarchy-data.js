@@ -1,0 +1,192 @@
+// Read the merge order in the same child, child, next node convention as
+// https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.hierarchy.linkage.html
+// The automatic cut replaces the lowest merges until a visitor requests finer detail.
+import {sha256} from "./data.js?v=fac69d6d480c";
+
+const decoder=new TextDecoder("utf-8",{fatal:true});
+function check(ok){if(!ok)throw Error("Invalid topic hierarchy for this catalog.");}
+function integers(bytes,length){
+  check(bytes.byteLength===4*length);
+  return new Uint32Array(bytes.buffer,bytes.byteOffset,length);
+}
+
+// Each child has at most one parent. Zero is a safe root sentinel because parents start at n.
+function connect(pairs,first,parents,available){
+  for(let i=0;i<pairs.length;i++){
+    const child=pairs[i],parent=first+(i>>1);
+    check(child<parent&&!parents[child]&&(!available||child>=first||available[child]));
+    parents[child]=parent;
+  }
+}
+
+// Use the same color for an ID across cuts and projections, independent of filters or rank.
+// The table is bounded even when each point is its own cluster.
+const colors=Array.from({length:1024},(_,i)=>{
+  const channel=shift=>Math.round(35+145*Math.max(0,Math.min(1,Math.abs((i*6/1024+shift)%6-3)-1)));
+  return [channel(0),channel(4),channel(2)];
+});
+const rgb=id=>colors[Math.imul(id,0x9e3779b1)>>>22];
+
+export async function readHierarchy(url,api){
+  const response=await fetch(url,{cache:"no-cache"});
+  if(!response.ok)throw Error("Could not load the hierarchy manifest.");
+  const manifest=await response.json();
+  const {count:n,auto_k:auto,components,presets}=manifest;
+  check(manifest.version===1&&n===api.info.count&&manifest.snapshot===api.info.snapshot&&
+    manifest.ordered_group_sha256===api.info.ordered_group_sha256&&Number.isInteger(components)&&
+    Number.isInteger(auto)&&components>0&&components<=auto&&auto<=n&&
+    Array.isArray(presets)&&presets.length&&presets.every(({name,k})=>
+      typeof name==="string"&&name.length&&Number.isInteger(k)&&k>=components&&k<=n));
+  async function bytes(key){
+    const resource=manifest[key];
+    check(resource&&typeof resource.url==="string"&&typeof resource.sha256==="string");
+    const data=await api.bytes(new URL(resource.url,url),{cache:"no-cache"});
+    if(await sha256(data)!==resource.sha256)throw Error("Hierarchy checksum mismatch ("+key+").");
+    return data;
+  }
+  const [base,upper,names]=await Promise.all([bytes("base"),bytes("upper"),bytes("names")]);
+  return new Hierarchy(manifest,bytes,integers(base,n),integers(upper,2*(auto-components)),
+                       JSON.parse(decoder.decode(names)));
+}
+
+class Hierarchy {
+  constructor(manifest,bytes,base,upper,names){
+    const {count:n,auto_k:auto,components}=manifest,first=2*n-auto;
+    this.manifest=manifest;this.bytes=bytes;this.base=base;this.names=names;
+    this.n=n;this.auto=auto;this.first=first;
+    this.parents=new Uint32Array(2*n-components);
+    this.slots=new Uint32Array(this.parents.length);
+    this.boundary=new Uint32Array(auto);
+    let distinct=0;
+    for(let i=0;i<n;i++){
+      const id=base[i];
+      check(id<first&&(id>=n||id===i));
+      if(!this.slots[id]){this.slots[id]=1;this.boundary[distinct++]=id;}
+    }
+    check(distinct===auto);
+    connect(upper,first,this.parents,this.slots);
+    // Both upper nodes and multi-paper boundary nodes require names.
+    const named=id=>{
+      if(id<n)return;
+      const label=names[id];
+      check(label&&typeof label.name==="string"&&label.name.trim()&&Array.isArray(label.evidence)&&
+        label.evidence.length>=2&&label.evidence.length<=4&&new Set(label.evidence).size===label.evidence.length&&
+        label.evidence.every(row=>Number.isInteger(row)&&row>=0&&row<n));
+    };
+    for(const id of this.boundary)named(id);
+    for(let id=first;id<this.parents.length;id++)named(id);
+  }
+
+  // Validate the lower tree independently before replacing any live state. Sharing the promise
+  // lets a new slider position reuse a download even if its predecessor is no longer wanted.
+  async loadLower(){
+    const {n,auto,first}=this;
+    const [lower,words]=await Promise.all([this.bytes("lower"),this.bytes("keywords")]);
+    const parents=this.parents.slice();
+    connect(integers(lower,2*(n-auto)),n,parents);
+    const roots=new Uint32Array(first);
+    for(let id=first-1;id>=0;id--){
+      const parent=parents[id];
+      roots[id]=parent&&parent<first?roots[parent]:id;
+      if(id<n)check(roots[id]===this.base[id]);
+    }
+    // Keep an offset table instead of allocating millions of JavaScript keyword strings.
+    const offsets=new Uint32Array(n-auto+1);
+    let lines=0;
+    for(let i=0;i<words.length;i++)if(words[i]===10)offsets[++lines]=i+1;
+    check(lines===n-auto&&offsets[lines]===words.length);
+    this.words=words;this.offsets=offsets;this.parents=parents;
+  }
+  async prepare(k){
+    if(k>this.auto&&k<this.n)
+      await (this.lower??=this.loadLower().catch(error=>{this.lower=null;throw error;}));
+  }
+  label(id){
+    if(id<this.n)return "Paper #"+id;
+    if(this.names[id])return this.names[id].name;
+    const j=id-this.n;
+    return decoder.decode(this.words.subarray(this.offsets[j],this.offsets[j+1]-1));
+  }
+  // At k clusters we have replayed n-k merges. Descending IDs visit every eligible parent
+  // before its children, so assigning the entire cut is linear even for a very deep tree.
+  cut(k,plot){
+    const {n,slots,parents,first}=this,stop=2*n-k;
+    const ids=new Uint32Array(k);
+    let next=0;
+    function assign(id){
+      const p=parents[id];
+      if(p&&p<stop)slots[id]=slots[p];
+      else {slots[id]=next;ids[next++]=id;}
+    }
+    if(k<=this.auto){
+      for(let id=stop-1;id>=first;id--)assign(id);
+      for(const id of this.boundary)assign(id);
+    }else for(let id=stop-1;id>=0;id--)assign(id);
+    check(next===k);
+    this.k=k;this.ids=ids;
+    this.totals=new Float64Array(k);this.counts=new Uint32Array(k);this.sizes=new Uint32Array(k);
+    for(let i=0;i<n;i++){
+      const slot=this.slot(i),c=rgb(ids[slot]);
+      this.sizes[slot]++;
+      plot.colors[3*i]=c[0];plot.colors[3*i+1]=c[1];plot.colors[3*i+2]=c[2];
+    }
+    plot.upload("color",plot.colors);
+  }
+  slot(i){return this.slots[this.k<=this.auto?this.base[i]:i];}
+  group(i){return this.ids[this.slot(i)];}
+  ancestor(row,k){
+    let id=k<=this.auto?this.base[row]:row;
+    while(this.parents[id]&&this.parents[id]<2*this.n-k)id=this.parents[id];
+    return id;
+  }
+  // Pin the original members, so refining the cut shows just that branch's descendants.
+  pin(id){
+    if(id===null){this.branch=null;return;}
+    const members=new Uint8Array(this.n);
+    for(let i=0;i<this.n;i++)members[i]=this.group(i)===id;
+    this.branch={id,members,name:this.label(id)};
+  }
+  filter(plot,included,query){
+    const {counts,totals,branch,ids}=this;
+    counts.fill(0);totals.fill(0);
+    const match=query?new Uint8Array(this.k):null;
+    if(match)for(let s=0;s<this.k;s++)match[s]=this.label(ids[s]).toLowerCase().includes(query);
+    let displayed=0;
+    for(let i=0;i<this.n;i++){
+      const slot=this.slot(i);
+      if((!branch||branch.members[i])&&included(i)){
+        counts[slot]++;totals[slot]+=plot.likes[i];
+        if(!match||match[slot]){plot.visible[i]=1;displayed++;continue;}
+      }
+      plot.visible[i]=0;
+    }
+    return displayed;
+  }
+  topic(slot){
+    const id=this.ids[slot];
+    return {id,name:this.label(id),leaf:id<this.n,count:this.counts[slot],likes:this.totals[slot],color:"rgb("+rgb(id)+")"};
+  }
+  // Only rank nonempty slots. A bounded heap avoids a full sort or one object per cluster.
+  top(query,limit){
+    const {ids,counts,totals}=this,heap=[];
+    const compare=(a,b)=>totals[b]-totals[a]||ids[a]-ids[b];
+    for(let s=0;s<ids.length;s++){
+      if(!counts[s]||(query&&!this.label(ids[s]).toLowerCase().includes(query)))continue;
+      if(heap.length<limit){
+        let j=heap.length;
+        while(j&&compare(heap[(j-1)>>1],s)<0){heap[j]=heap[(j-1)>>1];j=(j-1)>>1;}
+        heap[j]=s;
+      }else if(compare(s,heap[0])<0){
+        let j=0;
+        while(2*j+1<limit){
+          let child=2*j+1;
+          if(child+1<limit&&compare(heap[child+1],heap[child])>0)child++;
+          if(compare(s,heap[child])>=0)break;
+          heap[j]=heap[child];j=child;
+        }
+        heap[j]=s;
+      }
+    }
+    return heap.sort(compare).map(s=>this.topic(s));
+  }
+}

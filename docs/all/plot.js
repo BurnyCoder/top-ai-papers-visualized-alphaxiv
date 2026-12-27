@@ -93,8 +93,11 @@ export class Plot {
   fit(bounds=this.bounds) {
     const [x,X,y,Y]=bounds;this.cx=(x+X)/2;this.cy=(y+Y)/2;
     this.scale=Math.min((this.w-45)/Math.max(.001,X-x),(this.h-45)/Math.max(.001,Y-y));
-    this.scale=Math.max(.001,this.scale);this.draw();
+    this.scale=Math.max(.001,this.scale);
+    if(bounds===this.bounds)this.fullScale=this.scale;
+    this.draw();
   }
+  zoomRatio(){return this.spatial?this.orbit.scale/this.orbit.fullScale:this.scale/this.fullScale;}
   sx(x){return (x-this.cx)*this.scale+this.w/2;}
   sy(y){return this.h/2-(y-this.cy)*this.scale;}
   cell(value,min,max){return clamp(Math.floor(256*(value-min)/Math.max(1e-10,max-min)),0,255);}
@@ -130,6 +133,7 @@ export class Plot {
       const gl=this.gl,loc=gl.getAttribLocation(this.program,"xyz");
       this.xyz=data.coords;this.xyzBounds=data.manifest.bounds;
       this.orbit=new Orbit(this.xyzBounds,this.w,this.h);
+      this.orbit.fullScale=this.orbit.scale;
       this.picker=new PickBuffer(gl);
       this.buffers.xyz=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.buffers.xyz);
       gl.bufferData(gl.ARRAY_BUFFER,this.xyz,gl.STATIC_DRAW);
@@ -155,7 +159,11 @@ export class Plot {
         }
       }
     }
-    if(this.spatial){this.orbit.fit(bounds,this.w,this.h);this.draw();}
+    if(this.spatial){
+      this.orbit.fit(bounds,this.w,this.h);
+      if(bounds===this.xyzBounds)this.orbit.fullScale=this.orbit.scale;
+      this.draw();
+    }
     else this.fit(bounds);
   }
   paintGL(picking=false) {
@@ -178,6 +186,8 @@ export class Plot {
     this.serial++;if(this.pending)return;
     this.pending=true;requestAnimationFrame(()=>{
       this.pending=false;
+      const zoom=this.zoomRatio();
+      if(zoom!==this.lastZoom){this.lastZoom=zoom;this.events.zoom?.();}
       if(this.gl)this.paintGL();else this.paintCanvas(this.serial);
       this.highlight();
     });
@@ -193,7 +203,8 @@ export class Plot {
         const i=this.rank?this.rank[j]:j;if(!this.visible[i])continue;
         const x=this.sx(this.xy[2*i]),y=this.sy(this.xy[2*i+1]),r=radius(this.likes[i]);
         if(x< -r||y< -r||x>this.w+r||y>this.h+r)continue;
-        const [a,b,c]=this.palette.get(this.groups[i]);ctx.fillStyle=ctx.strokeStyle=`rgba(${a},${b},${c},.8)`;
+        const index=3*i,color=this.colors;
+        ctx.fillStyle=ctx.strokeStyle=`rgba(${color[index]},${color[index+1]},${color[index+2]},.8)`;
         ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);if(this.likes[i]<=0)ctx.stroke();else ctx.fill();
       }
       if(j>=0)requestAnimationFrame(next);
@@ -246,11 +257,13 @@ export class Plot {
       if(drag){
         drag.moved ||= Math.hypot(x-drag.origin[0],y-drag.origin[1])>4;
         const [lastX,lastY]=drag.xy,dx=x-lastX,dy=y-lastY;
-        if(this.spatial&&pointers.size===2){
+        if(pointers.size===2){
           const other=[...pointers.values()].find(p=>p!==drag).xy;
           const before=Math.hypot(lastX-other[0],lastY-other[1]),after=Math.hypot(x-other[0],y-other[1]);
-          if(before>1&&after>1)this.orbit.zoom(after/before,(lastX+other[0])/2,(lastY+other[1])/2,this.w,this.h);
-          this.orbit.pan(dx/2,dy/2);this.draw();
+          if(before>1&&after>1)this.zoom(after/before,(lastX+other[0])/2,(lastY+other[1])/2);
+          if(this.spatial)this.orbit.pan(dx/2,dy/2);
+          else{this.cx-=dx/(2*this.scale);this.cy+=dy/(2*this.scale);}
+          this.draw();
         }else if(drag.moved){
           if(!this.spatial){this.cx-=dx/this.scale;this.cy+=dy/this.scale;}
           else if(drag.pan||e.shiftKey)this.orbit.pan(dx,dy);
