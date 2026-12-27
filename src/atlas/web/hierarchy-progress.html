@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Topic naming · Paper Atlas</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f8f8f1;color:#172e29;font:15px/1.5 system-ui;margin:auto;padding:clamp(16px,4vw,48px);max-width:1060px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{color:#086654;font-weight:650}h1{font:normal clamp(36px,6vw,56px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:24px 0 10px}
+h2{font-size:17px;margin:0}p{margin:8px 0}small,.muted{color:#50625c;font-weight:400;font-size:13px}
+button,select{font:inherit;color:#086654;padding:6px 10px;cursor:pointer;background:#fffffa;border:1px solid #bac7bd;border-radius:6px}
+section{padding:16px;margin:16px 0;background:#fffffa;border-radius:9px;border:1px solid #d8dcd1}
+.cards,.exchange{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cards div{padding:12px;background:#edf2e8;border-radius:6px}.cards strong{display:block;color:#086654;font-size:21px}
+progress{display:block;width:100%;height:18px;accent-color:#086654;margin:8px 0}
+progress[hidden],section[hidden]{display:none}
+.exchange{grid-template-columns:repeat(2,minmax(0,1fr))}pre{overflow-wrap:anywhere;white-space:pre-wrap;margin:6px 0;font:13px/1.55 ui-monospace,monospace}
+pre:not(:empty){padding:12px;background:#f3f5ef;border-radius:6px}
+.warn{color:#9e3f17}#outcome{overflow-wrap:anywhere}summary{cursor:pointer;color:#086654;font-weight:600}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}th,td{text-align:right;border-bottom:1px solid #d8dcd1;padding:6px 4px}th:first-child,td:first-child{text-align:left}
+@media(max-width:630px){.cards,.exchange{grid-template-columns:minmax(0,1fr)}section{padding:10px}.cards div{padding:8px 10px}.cards strong{display:inline;font-size:16px;margin-right:6px}table{font-size:11px}th,td{padding:6px 2px}}
+</style></head>
+<body>
+<header>Paper Atlas · Local Qwen3.5 <button id="pause">Pause updates</button></header>
+<h1>Topic naming</h1>
+<div class="row"><span id="summary"></span><small id="stamp"></small></div>
+<p id="warning" class="warn" role="status"></p>
+<section>
+  <div class="row"><h2>Production checkpoint</h2><small id="updated"></small></div>
+  <progress id="bar" aria-label="Accepted names" hidden></progress>
+  <p id="production"></p><small id="estimate"></small>
+</section>
+<section>
+  <div class="cards" id="cards"></div>
+  <p class="muted">Each ledger counts accepted cache entries and all attempts across runs. Rejected attempts can be retried.</p>
+  <details id="pilot"><summary>Pilot comparisons</summary>
+    <table><thead><tr><th>Groups</th><th>Pairs</th><th>Match</th><th>Failed</th><th>s / name</th></tr></thead><tbody id="trials"></tbody></table>
+    <small>Match measures lexical agreement with held-out papers. A dash means no recorded measure.</small>
+  </details>
+  <p id="audit" class="muted"></p>
+</section>
+<section>
+  <div class="row"><h2>Latest recorded attempt</h2>
+    <select aria-label="Naming stage" id="stage"><option value="">Most recent</option>
+      <option value="pilot">Pilot</option><option value="names">Production</option><option value="audit">Audit</option></select>
+  </div>
+  <p id="outcome"></p>
+  <div class="exchange">
+    <div><small>Complete request</small><pre id="request"></pre></div>
+    <div><small>Complete response</small><pre id="response"></pre></div>
+  </div>
+</section>
+<section><h2>Latest GPU startup</h2><pre id="gpu"></pre></section>
+<script>
+const el=id=>document.getElementById(id);
+const show=(id,text)=>{el(id).textContent=text;};
+const fmt=x=>x==null?"—":x.toLocaleString("en-US");
+const stages={pilot:"Pilot",names:"Production",audit:"Audit"};
+let data,paused=false,timer;
+
+function showAttempt(){
+  const rows=Object.entries(data.ledgers).filter(([key,row])=>row.latest&&(!el("stage").value||el("stage").value===key));
+  const [key,ledger]=rows.sort((a,b)=>a[1].latest.time.localeCompare(b[1].latest.time)).at(-1)||[];
+  const row=ledger?.latest;
+  el("outcome").className=row?.error?"warn":"";
+  show("outcome",row?[stages[key],"Node "+row.node,row.time,row.seconds.toFixed(2)+" s",
+    row.error?"Rejected · "+row.error:"Accepted"].join(" · "):"No recorded attempt yet.");
+  // Model and paper text always stays plain text, including HTML-like strings.
+  show("request",row?.request||"");
+  show("response",row?(row.response||"No response recorded."):"");
+}
+function render(s){
+  show("stamp","Checked "+s.checked+" · "+s.snapshot);
+  show("warning",s.unavailable.length?"Temporarily unavailable · "+s.unavailable.join(", "):"");
+  const summary=s.papers?[fmt(s.papers)+" papers",fmt(s.first)+" groups at the first cut"]:["Waiting for the first cut"];
+  if(s.auto_k)summary.push(fmt(s.auto_k)+" automatic groups");
+  else if(s.pilot_completed)summary.push("No automatic level selected");
+  show("summary",summary.join(" · "));
+  const p=s.production;
+  el("bar").hidden=!p;
+  if(p){el("bar").max=p.total;el("bar").value=p.accepted;}
+  show("updated",p?.updated||"");
+  el("production").className=p?.failed?"warn":"";
+  show("production",p?fmt(p.accepted)+" of "+fmt(p.total)+" accepted · "+fmt(p.cached)+" cached · "+
+    fmt(p.failed)+" failed · "+fmt(p.done)+" processed":"No production checkpoint yet.");
+  const eta=p?.remaining_seconds;
+  show("estimate",eta!=null?"Estimated time left at checkpoint · "+(eta/3600).toFixed(2)+" h at the observed rate":
+    !p&&s.projection_hours!=null?"Pilot estimate · "+s.projection_hours.toFixed(2)+" h":"");
+  el("cards").replaceChildren();
+  for(const [key,name] of Object.entries(stages)){
+    const card=document.createElement("div"),value=document.createElement("strong"),row=s.ledgers[key];
+    value.textContent=row?fmt(row.accepted)+" accepted":"—";
+    card.append(name,value,row?fmt(row.attempts)+" attempts":"No ledger available");el("cards").append(card);
+  }
+  el("pilot").hidden=!s.selections.length;
+  el("trials").replaceChildren();
+  for(const r of s.selections){
+    const tr=el("trials").insertRow();
+    for(const text of [fmt(r.groups),fmt(r.pairs),r.match==null?"—":(100*r.match).toFixed(1)+"%",fmt(r.failed),
+      r.seconds_per_accepted?.toFixed(2)??"—"])tr.insertCell().textContent=text;
+  }
+  show("audit",[s.names!=null?fmt(s.names)+" names saved":"",s.audit.status?
+    "Audit "+s.audit.status+" · "+fmt(s.audit.pairs)+" pairs":"",s.published?"Release verified "+s.published:""].filter(Boolean).join(" · "));
+  show("gpu",s.gpu_log||"No GPU startup diagnostics recorded.");
+  showAttempt();
+}
+async function refresh(){
+  if(paused)return;
+  try{
+    const response=await fetch("progress.json",{cache:"no-store"});
+    if(!response.ok)throw Error();
+    const result=await response.json();
+    if(!paused){data=result;render(data);}
+  }catch{show("warning","Could not refresh the local monitor. Displayed records may be stale.");}
+  clearTimeout(timer);
+  if(!paused)timer=setTimeout(refresh,3500);
+}
+el("stage").onchange=()=>{if(data)showAttempt();};
+el("pause").onclick=()=>{
+  paused=!paused;clearTimeout(timer);show("pause",paused?"Resume updates":"Pause updates");
+  if(!paused)refresh();
+};
+refresh();
+</script></body></html>
