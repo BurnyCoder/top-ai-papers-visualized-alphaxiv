@@ -7,27 +7,38 @@ from .publication_dates import write_date_index
 from .web_assets import install_assets
 
 
-def install_site(target: Path, snapshot: str, *, base=None, revision=None, report=None, paper_table=None, umap3d=None):
-    """Local assets use relative paths. Pages reads a pinned Hub commit or the final version tag."""
+def install_viewer(target: Path):
+    """Update static assets independently of the pinned metadata and numerical release."""
     target.mkdir(parents=True,exist_ok=True)
-    version=revision or f"atlas-{snapshot}"
     shared, full = PACKAGE/"web", PACKAGE/"full_web"
     install_assets(target, [shared/"atlas.css", shared/"date-range.js", full/"full.css", full/"data.js",
-                            full/"orbit.js", full/"plot.js", full/"explore.js", full/"index.html"])
+                            full/"hierarchy-data.js", full/"hierarchy.js", full/"orbit.js", full/"plot.js",
+                            full/"explore.js", full/"index.html"])
     progress=(PACKAGE/"web"/"progress.html").read_text(encoding="utf-8")
     progress=progress.replace("'progress.json'",repr(HUB+"/resolve/main/studies/all/progress.json")).replace("3500)","60000)")
     (target/"progress.html").write_text(progress,encoding="utf-8",newline="\n")
+
+
+def install_site(target: Path, snapshot: str, *, base=None, revision=None, report=None, paper_table=None,
+                 umap3d=None, hierarchy=None):
+    """Local assets use relative paths. Pages reads a pinned Hub commit or the final version tag."""
+    install_viewer(target)
+    version=revision or f"atlas-{snapshot}"
     edition=dict(snapshot=snapshot,base=base or f"{HUB}/resolve/{version}/snapshots/{snapshot}/web/",
                  dataset=f"{HUB}/tree/{version}/snapshots/{snapshot}")
+    previous = read_json(target/"edition.json") if (target/"edition.json").is_file() else {}
+    same = previous.get("snapshot") == snapshot and previous.get("base") == edition["base"]
+    if hierarchy:
+        edition["hierarchy"] = hierarchy
+    elif same and previous.get("hierarchy"):
+        edition["hierarchy"] = previous["hierarchy"]
     if base and "://" not in base:
         if (target/base/"umap3d"/"manifest.json").is_file():
             edition["umap3d"] = base.rstrip("/") + "/umap3d/manifest.json"
     elif umap3d:
         edition["umap3d"] = umap3d
-    elif (target/"edition.json").is_file():
-        previous = read_json(target/"edition.json")
-        if previous.get("snapshot") == snapshot and previous.get("base") == edition["base"] and previous.get("umap3d"):
-            edition["umap3d"] = previous["umap3d"]
+    elif same and previous.get("umap3d"):
+        edition["umap3d"] = previous["umap3d"]
     if paper_table is not None:
         # Only the two integer columns are needed, including for the multi-million-paper release.
         # https://arrow.apache.org/docs/python/generated/pyarrow.TableGroupBy.html

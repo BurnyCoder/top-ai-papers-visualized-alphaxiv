@@ -1,6 +1,6 @@
-import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js?v=723d3d4db9be";
+import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js?v=fac69d6d480c";
 import {installDateRange} from "./date-range.js?v=4e2026ccd7d5";
-import {Plot,radius} from "./plot.js?v=3303c75e2b5d";
+import {Plot,radius} from "./plot.js?v=0e056bf9c11e";
 
 const el=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("en-US");
@@ -23,13 +23,25 @@ function topicStats(topic){
 
 // Keep the applied filter when browsing alternatives. Typing still filters the map immediately.
 // Keyboard and focus behavior follow https://www.w3.org/WAI/ARIA/apg/patterns/combobox/.
-function installTopicMenu(getRanking,onChange){
+function installTopicMenu(getRanking,onChange,api){
   const picker=el("topicPicker"),input=el("topic"),toggle=el("topicToggle"),list=el("topicOptions");
   const clear={id:null,name:"All topics"};
-  let choices=[],active=-1,browsing=false;
+  let choices=[],active=-1,browsing=false,loadMore;
+  // Singleton rows reuse the catalog title. Only request light shards as an option appears.
+  const titles=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries)if(isIntersecting){
+      titles.unobserve(target);
+      api.paper(Number(target.dataset.leaf)).then(paper=>{
+        if(!target.isConnected)return;
+        target.querySelector(".topic-name").textContent=paper[2];
+        target.setAttribute("aria-label",paper[2]);
+      }).catch(()=>{/* Keep the row ID available if metadata is temporarily unavailable. */});
+    }
+  },{root:list});
 
   function expand(show){
     list.hidden=!show;
+    if(!show)titles.disconnect();
     input.setAttribute("aria-expanded",String(show));
     toggle.setAttribute("aria-expanded",String(show));
     input.removeAttribute("aria-activedescendant");
@@ -45,6 +57,7 @@ function installTopicMenu(getRanking,onChange){
         const stats=topicStats(topic);stats.id="topic-stats-"+i;
         row.append(node("span",topic.name,"topic-name"),stats);
         row.setAttribute("aria-label",topic.name);row.setAttribute("aria-describedby",stats.id);
+        if(topic.leaf){row.dataset.leaf=topic.id;titles.observe(row);}
       }
       row.id="topic-choice-"+i;row.dataset.index=i;row.setAttribute("role","option");
       row.setAttribute("aria-selected",String(topic===clear?!input.value:topic.name===input.value));
@@ -54,10 +67,23 @@ function installTopicMenu(getRanking,onChange){
     list.append(rows);
   }
   function open(text=""){
-    const query=text.trim().toLowerCase(),all=[clear,...getRanking().rows];
+    const query=text.trim().toLowerCase(),ranking=getRanking();
     browsing=!query;
-    choices=browsing?all:all.filter(topic=>topic.name.toLowerCase().includes(query));
-    list.replaceChildren();expand(true);list.scrollTop=0;
+    loadMore=null;
+    if(ranking.top){
+      // Request only the next page of potentially millions of active clusters.
+      loadMore=limit=>{
+        const rows=ranking.top(query,limit+1);
+        if(rows.length<=limit)loadMore=null;
+        choices=rows.slice(0,limit);
+        if(browsing)choices.unshift(clear);
+      };
+      loadMore(100);
+    }else{
+      const all=[clear,...ranking.rows];
+      choices=browsing?all:all.filter(topic=>topic.name.toLowerCase().includes(query));
+    }
+    titles.disconnect();list.replaceChildren();expand(true);list.scrollTop=0;
     if(choices.length)appendPage();
     else{
       const empty=node("div","No matching topics");
@@ -65,10 +91,12 @@ function installTopicMenu(getRanking,onChange){
     }
   }
   function choose(index){
-    input.value=choices[index]===clear?"":choices[index].name;expand(false);onChange();
+    input.value=choices[index]===clear?"":choices[index].name;expand(false);onChange(choices[index]);
   }
   list.onscroll=()=>{
-    if(!list.hidden&&list.children.length<choices.length&&list.scrollTop+list.clientHeight>=list.scrollHeight-32)appendPage();
+    if(list.hidden||list.scrollTop+list.clientHeight<list.scrollHeight-32)return;
+    if(list.children.length>=choices.length)loadMore?.(choices.length+100);
+    if(list.children.length<choices.length)appendPage();
   };
   list.onmousedown=e=>{if(e.target.closest("[data-index]"))e.preventDefault();};
   list.onclick=e=>{
@@ -87,6 +115,7 @@ function installTopicMenu(getRanking,onChange){
       e.preventDefault();if(list.hidden)open();
       if(!choices.length)return;
       if(active>=0)list.children[active].classList.remove("active");
+      if(active===choices.length-1&&e.key==="ArrowDown")loadMore?.(choices.length+100);
       active=Math.max(0,Math.min(choices.length-1,active+(e.key==="ArrowDown"?1:-1)));
       if(active>=list.children.length)appendPage();
       const row=list.children[active];row.classList.add("active");
@@ -118,7 +147,8 @@ async function main(){
   el("hub").href=edition.dataset;el("csv").href=new URL("../tables/papers.csv.gz",base);
   el("stamp").textContent=info.date+" snapshot";
   el("subtitle").textContent=fmt(n)+" papers across all subjects, including papers with zero likes.";
-  el("note").textContent="Neighbors use original title and abstract embeddings. Gray points are unassigned.";
+  const originalNote="Neighbors use original title and abstract embeddings. Gray points are unassigned.";
+  el("note").textContent=originalNote;
   el("edition").onchange=e=>{location.href=e.target.value;};
   for(const a of [0,25,100,400,1600]){
     const sample=node("span",undefined,"size-example"),dot=node("i",undefined,a===0?"hollow":"");
@@ -136,8 +166,9 @@ async function main(){
     (!tagSet||tagSet[plot.tags[i]])&&(year===null||plot.years[i]===year)&&plot.likes[i]>=min&&plot.likes[i]<=max&&
     (!dates.bounded||dates.includes(publicationDays[i]));
   const active=i=>included(i)&&(!topicSet||topicSet.has(plot.groups[i]));
-  let ranking=null;
+  let ranking=null,hierarchy,tree=null;
   function topicRanking(){
+    if(tree)return tree;
     if(ranking)return ranking;
     // The topic selection narrows the map; the other filters determine comparable totals for every topic choice.
     const saved=snapshotLikes&&!matches&&!tagSet&&year===null&&!dates.bounded&&min===-Infinity&&max===Infinity;
@@ -161,14 +192,19 @@ async function main(){
   };
   function filter(topicOnly=false){
     const q=el("topic").value.trim().toLowerCase(),s=el("subject").value,y=dates.year;
-    const exact=info.topics.find(t=>titleFor(t[0]).toLowerCase()===q);
-    topicSet=q?new Set(exact?[exact[0]]:info.topics.filter(t=>titleFor(t[0]).toLowerCase().includes(q)).map(t=>t[0])):null;
     tagSet=s?info.subject_sets.map(t=>t.includes(s)):null;year=y===""?null:Number(y);
     min=el("likes").value===""?-Infinity:Number(el("likes").value);
     max=el("maxLikes").value===""?Infinity:Number(el("maxLikes").value);
     if(!topicOnly)ranking=null;
-    displayed=0;
-    for(let i=0;i<n;i++){const yes=plot.live[i]&&active(i);plot.visible[i]=yes?1:0;if(yes)displayed++;}
+    if(tree)displayed=tree.filter(plot,included,q);
+    else{
+      const exact=info.topics.find(t=>titleFor(t[0]).toLowerCase()===q);
+      topicSet=q?new Set(exact?[exact[0]]:info.topics.filter(t=>titleFor(t[0]).toLowerCase().includes(q)).map(t=>t[0])):null;
+      displayed=0;
+      for(let i=0;i<n;i++){const yes=plot.live[i]&&active(i);plot.visible[i]=yes?1:0;if(yes)displayed++;}
+    }
+    el("clearBranch").hidden=!tree?.branch;
+    if(tree?.branch)el("clearBranch").textContent="Within "+tree.branch.name+" ×";
     plot.upload("visible",plot.visible);plot.draw();countText();limit=20;renderList();
     if(!topicOnly)topicMenu.refresh();
   }
@@ -180,7 +216,7 @@ async function main(){
   function reset(){
     clearTimeout(timer);querySeq++;queryStatus="";matches=null;dismiss();
     for(const id of ["query","topic","subject","year","likes","maxLikes"])el(id).value="";
-    dates.reset();topicMenu.close();filter();
+    tree?.pin(null);dates.reset();topicMenu.close();filter();
   }
   async function showQuery(text,ticket){
     try{
@@ -207,13 +243,50 @@ async function main(){
     return b;
   }
   async function pickTopic(g){
-    dismiss();el("topic").value=titleFor(g);topicMenu.close();tab="topics";tabVisual();filter(true);
+    if(tree&&g<n){topicMenu.close();el("topic").value="";filter(true);selectPaper(g,true);return;}
+    dismiss();
+    if(tree){tree.pin(g);el("topic").value="";}
+    else el("topic").value=titleFor(g);
+    topicMenu.close();tab="topics";tabVisual();filter(true);
+  }
+  function topicButton(t){
+    const b=button("","topic-row",()=>pickTopic(t.id)),sw=node("i",undefined,"topic-swatch");
+    sw.style.background=t.color;b.append(sw,node("span",t.name,"topic-name"),topicStats(t));
+    if(tree)b.dataset.node=t.id;
+    return b;
+  }
+  async function hierarchyList(body){
+    const id=tree.branch?.id,slot=tree.slots[id];
+    if(id!==undefined&&tree.ids[slot]===id&&displayed){
+      const cluster=tree.topic(slot);
+      body.append(node("h2",cluster.name),topicStats(cluster),
+        button("Explore children","smallbtn",()=>hierarchy.manual(2*n-id)),
+        button("Browse matching papers","textbutton",()=>{tab="papers";tabVisual();renderList();}));
+      const evidence=tree.names[id]?.evidence;
+      if(evidence?.length){
+        const namedAt=Math.min(tree.auto,2*n-id-1);
+        if(evidence.some(row=>tree.ancestor(row,namedAt)!==id))throw Error("Mismatched topic examples.");
+        body.append(node("h3","Papers supporting this name"),
+          node("small","Qwen3.5 examples from the full cluster, independent of filters.","paper-meta"),
+          ...await Promise.all(evidence.map(paperButton)));
+      }else body.append(node("p","Keywords from the papers in this cluster.","paper-meta"));
+      return;
+    }
+    const rows=tree.top(el("topic").value.trim().toLowerCase(),limit+1);
+    body.append(node("h3","Topics by total likes","sectitle"));
+    if(!rows.length)body.append(node("p","No topics match these filters."));
+    const more=rows.length>limit;
+    if(more)rows.pop();
+    await Promise.all(rows.map(async t=>{if(t.id<n)t.name=(await api.paper(t.id))[2];}));
+    for(const t of rows)body.append(topicButton(t));
+    if(more)body.append(button("More topics","more",()=>{limit+=40;renderList();}));
   }
   async function renderList(){
     if(sel>=0 || queryStatus)return;
     const ticket=++renderSeq,side=el("side"),body=document.createDocumentFragment();
     try{
-      if(tab==="topics"){
+      if(tab==="topics"&&tree&&tree.k!==n)await hierarchyList(body);
+      else if(tab==="topics"&&!tree){
         const topics=topicRanking();
         const g=topicSet?.size===1?[...topicSet][0]:null;
         if(g!==null){
@@ -227,10 +300,7 @@ async function main(){
         }else{
           const eligible=topics.rows.filter(t=>(topics.pending||t.count>0)&&(!topicSet||topicSet.has(t.id)));
           body.append(node("h3",topics.pending?"Loading topic totals…":"Topics by total likes","sectitle"));
-          for(const t of eligible.slice(0,limit)){
-            const b=button("","topic-row",()=>pickTopic(t.id)),sw=node("i",undefined,"topic-swatch");
-            sw.style.background=t.color;b.append(sw,node("span",t.name,"topic-name"),topicStats(t));body.append(b);
-          }
+          for(const t of eligible.slice(0,limit))body.append(topicButton(t));
           if(!eligible.length)body.append(node("p","No topics match these filters."));
           if(eligible.length>limit)body.append(button("More topics","more",()=>{limit+=40;renderList();}));
         }
@@ -243,6 +313,31 @@ async function main(){
       }else body.append(node("p","Loading the paper list…"));
       if(ticket===renderSeq&&sel<0)side.replaceChildren(body);
     }catch(error){if(ticket===renderSeq)side.replaceChildren(node("p",error.message));}
+  }
+  function paperPath(i,paper){
+    const box=node("div"),path=node("div",undefined,"branch-path"),current=tree.group(i);
+    const levels=new Map(tree.manifest.presets.filter(p=>p.k<=tree.auto).map(p=>[p.k,p.name]));
+    if(!levels.has(tree.k))levels.set(tree.k,tree.k===n?"Paper":"Current");
+    for(const [k,name] of [...levels].sort((a,b)=>a[0]-b[0])){
+      const id=tree.ancestor(i,k),label=id===i?paper.title:tree.label(id);
+      const target=button("", "textbutton",()=>hierarchy.manual(k,id));
+      target.dataset.node=id;target.dataset.k=k;
+      target.append(node("small",name+" · "+fmt(k)),label);
+      if(k===tree.k)target.setAttribute("aria-current","step");
+      path.append(target);
+    }
+    // Frozen neighbors and global sizes are deliberately independent of the visible subset.
+    const support=new Map(),size=tree.sizes[tree.slot(i)];
+    for(const row of paper.neighbors){
+      const group=tree.group(row);support.set(group,(support.get(group)||0)+1);
+    }
+    const same=support.get(current)||0;
+    const explanation=node("p",undefined,"branch-support");
+    if(size>1&&Math.max(...support.values())>same)explanation.append(node("strong","Weak match. "));
+    explanation.append(paperCount(size)+" in this cluster. "+same+" of "+paper.neighbors.length+
+      " closest papers share it across the full catalog.");
+    box.append(path,explanation);
+    return box;
   }
   async function selectPaper(i,focus=false){
     if(queryStatus)return;
@@ -257,7 +352,7 @@ async function main(){
       body.append(button("← Back to results","textbutton",()=>{dismiss();renderList();}),node("h2",paper.title),
         node("p",paper.authors.join(", "),"paper-meta"),node("p",[paper.date,likeCount(paper.likes),paper.paper_id].join(" · "),"paper-meta"),
         link("Open on alphaXiv ↗",alphaLink(paper.paper_id)),node("p",paper.subjects.join(" · "),"paper-meta"),
-        button(titleFor(paper.cluster),"textbutton",()=>pickTopic(paper.cluster)));
+        tree?paperPath(i,paper):button(titleFor(paper.cluster),"textbutton",()=>pickTopic(paper.cluster)));
       if(!plot.visible[i])body.append(button("Show this paper on the map","textbutton",()=>{reset();selectPaper(i,true);}));
       body.append(node("h3","Abstract"),node("p",paper.abstract||"Title-only record. alphaXiv supplied no abstract.","abstract"),
                   node("h3","Closest papers in the original embeddings"));
@@ -280,14 +375,34 @@ async function main(){
   }
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const fit=()=>plot.fitVisible(displayed);
-  plot=new Plot(el("canvas"),el("overlay"),info,{hover,select:selectPaper,fit});
+  plot=new Plot(el("canvas"),el("overlay"),info,{hover,select:selectPaper,fit,zoom:()=>hierarchy?.zoom()});
   const dates=installDateRange(()=>{dismiss();filter();},async()=>{
     publicationDays=await readPublicationDays(edition,api);
   });
   const customYear=el("year").querySelector('[value="custom"]');
   if(edition.publication_dates)customYear.disabled=false;
   else customYear.remove();
-  const topicMenu=installTopicMenu(topicRanking,()=>{dismiss();filter(true);});
+  const topicMenu=installTopicMenu(topicRanking,choice=>{
+    if(tree&&choice){
+      if(choice.id!==null){pickTopic(choice.id);return;}
+      tree.pin(null);
+    }
+    dismiss();filter(true);
+  },api);
+  el("clearBranch").onclick=()=>{tree.pin(null);dismiss();filter();};
+  function changeCut(next,pick){
+    const single=next?.k===n;
+    topicMenu.close();
+    if(tree!==next||single)el("topic").value="";
+    tree=next;
+    el("topic").disabled=el("topicToggle").disabled=single;
+    el("topic").placeholder=single?"Use paper search":"All topics";
+    el("note").textContent=tree?
+      "Zoom changes resolution up to "+fmt(tree.auto)+" clusters. Select a preset or move the slider to lock a level. Neighbors use original title and abstract embeddings.":originalNote;
+    if(pick!==undefined&&pick>=n){pickTopic(pick);return;}
+    filter();
+    if(sel>=0)selectPaper(sel);
+  }
   tabVisual();
   el("plus").onclick=()=>plot.zoom(1.5);el("minus").onclick=()=>plot.zoom(1/1.5);
   el("fit").onclick=fit;
@@ -374,6 +489,11 @@ async function main(){
   });
   await ordering;
   if(ranking?.pending){ranking=null;topicMenu.refresh();}
+  if(edition.hierarchy){
+    const {installHierarchy}=await import("./hierarchy.js?v=6b51d409bcba");
+    hierarchy=installHierarchy(edition.hierarchy,api,plot,changeCut);
+    await hierarchy.start();
+  }
   el("projection").disabled=false;score();viewControls();countText();renderList();
   document.documentElement.dataset.ready="true";
   const shared=location.hash.match(/^#paper=(.*)$/);

@@ -3,8 +3,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Search and explore a dated semantic map of every paper on the public alphaXiv feed.">
   <title>All alphaXiv papers · Paper Atlas</title>
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=f93619b37215"><link rel="stylesheet" href="full.css?v=2d51f2a3f12e">
-  <script type="module" src="explore.js?v=7be311629640"></script>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=f93619b37215"><link rel="stylesheet" href="full.css?v=c532cbdf0bdf">
+  <script type="module" src="explore.js?v=bace48673258"></script>
 </head><body>
   <header class="mast"><div class="wrap top"><a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
     <nav aria-label="Research resources"><select id="edition" aria-label="Atlas edition"><option value="./">All papers</option><option value="../over-10/">Over 10 likes</option><option value="../over-20/">Over 20 likes</option><option value="../over-50/">Over 50 likes</option><option value="../">Over 100 likes</option></select><a id="report" href="paper.pdf">Paper ↗</a><a id="hub" href="https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas">Dataset ↗</a></nav>
@@ -31,6 +31,21 @@
         <span id="dateFeedback" role="status"></span><button type="button" class="smallbtn" id="retryDates" hidden>Retry dates</button>
       </fieldset>
     </section>
+    <section id="hierarchy" aria-label="Topic hierarchy" hidden>
+      <select id="topicMode" aria-label="Clustering method" hidden>
+        <option value="hierarchy">Hierarchy</option><option value="original">Original HDBSCAN</option>
+      </select>
+      <div id="treeControls" hidden>
+        <label class="follow"><input id="followZoom" type="checkbox" checked> Follow zoom</label>
+        <select id="preset" aria-label="Resolution preset"><option value="" disabled>Custom</option></select>
+        <label class="scale">Broad<input id="resolution" type="range" min="0" max="10000" step="1" aria-label="Topic resolution">Papers</label>
+        <input id="cutCount" type="number" step="1" aria-label="Exact cluster count" required>
+        <output id="activeCut" for="resolution cutCount preset"></output>
+      </div>
+      <span id="cutMessage" role="status"></span>
+      <button type="button" class="smallbtn" id="retryCut" hidden>Retry hierarchy</button>
+      <button type="button" class="smallbtn" id="clearBranch" hidden></button>
+    </section>
     <div class="work">
       <section class="mapcard" aria-label="Interactive paper map">
         <div class="plothead"><span id="count" role="status" aria-live="polite">Loading points…</span>
@@ -47,6 +62,6 @@
       </section>
       <aside class="side" aria-label="Explore topics and papers"><div class="tabs" role="group" aria-label="Browse by"><button id="paperTab" aria-pressed="true" disabled>Papers</button><button id="topicTab" aria-pressed="false" disabled>Topics</button></div><div class="sidebody" id="side" aria-live="polite"></div></aside>
     </div>
-    <footer><span id="note"></span><div><a id="csv">Download CSV ↓</a><a href="progress.html">Run details</a><a href="https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv">Source ↗</a></div></footer>
+    <footer><span id="note"></span><div><a id="treeDownload" hidden>Download hierarchy ↗</a><a id="csv">Download CSV ↓</a><a href="progress.html">Run details</a><a href="https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv">Source ↗</a></div></footer>
   </main>
 </body></html>

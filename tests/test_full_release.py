@@ -19,6 +19,16 @@ from atlas.full_site import install_site
 from atlas.io import file_hash,save_json,write_census
 
 
+def test_hierarchy_pointer_follows_only_the_same_frozen_catalog(tmp_path):
+    base = "https://example.org/catalog/"
+    url = "https://example.org/verified/manifest.json"
+    install_site(tmp_path, "sample", base=base, hierarchy=url)
+    install_site(tmp_path, "sample", base=base)
+    assert json.loads((tmp_path/"edition.json").read_bytes())["hierarchy"] == url
+    install_site(tmp_path, "sample", base=base+"changed/")
+    assert "hierarchy" not in json.loads((tmp_path/"edition.json").read_bytes())
+
+
 def test_publication_dates_follow_the_verified_map_order(tmp_path):
     from atlas.publication_dates import write_date_index
 

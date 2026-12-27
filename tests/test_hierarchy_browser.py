@@ -1,0 +1,288 @@
+"""Verify hierarchy navigation on the real static viewer with a synthetic 48-paper tree."""
+from functools import partial
+import gzip
+import hashlib
+from http.server import ThreadingHTTPServer
+import json
+import os
+from runpy import run_path
+from threading import Thread
+
+import httpx
+import numpy as np
+import pytest
+from playwright.sync_api import expect, sync_playwright
+
+from atlas.full_site import install_site
+from atlas.io import read_json, save_json
+from atlas.umap3d import export_tiles
+from test_full_browser import StaticSiteHandler
+from test_full_release import fixture
+
+
+def _hierarchy(folder, info):
+    """Create two disconnected roots and six automatic clusters of eight papers each."""
+    folder.mkdir()
+    n = info["count"]
+    groups = {i: [i] for i in range(n)}
+    pairs = []
+    for level in (range(0, 48), range(48, 72), range(72, 84), range(84, 90), [90, 91]):
+        for a, b in zip(level[::2], level[1::2], strict=True):
+            groups[n + len(pairs)] = groups[a] + groups[b]
+            pairs.append((a, b))
+    names = {i: dict(name=f"Group {i}", evidence=members[:2]) for i, members in groups.items() if i >= 84}
+    names[84]["name"] = names[85]["name"] = "Shared name"
+
+    def resource(name, data):
+        blob = data if isinstance(data, bytes) else np.asarray(data, dtype="<u4").tobytes()
+        (folder / name).write_bytes(gzip.compress(blob))
+        return dict(url=name, sha256=hashlib.sha256(blob).hexdigest())
+
+    manifest = {k: info[k] for k in ("snapshot", "count", "ordered_group_sha256")}
+    manifest.update(version=1, components=2, auto_k=6, download="https://example.org/hierarchy",
+                    presets=[dict(name="Fields", k=2), dict(name="Areas", k=3), dict(name="Topics", k=6)],
+                    base=resource("base.gz", 84 + np.arange(n) // 8),
+                    upper=resource("upper.gz", pairs[42:]), lower=resource("lower.gz", pairs[:42]),
+                    names=resource("names.gz", json.dumps(names).encode()),
+                    keywords=resource("keywords.gz", "".join(f"Words {i}\n" for i in range(48, 90)).encode()))
+    save_json(folder / "manifest.json", manifest)
+
+
+@pytest.fixture(scope="module")
+def hierarchy_url(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("hierarchy")
+    release, info = fixture(folder)
+    _hierarchy(release / "tree", info)
+    n = info["count"]
+    angle = np.arange(n)*2*np.pi/n
+    xyz = np.column_stack((np.cos(angle), np.sin(angle), np.zeros_like(angle))).astype("<f4")
+    identity = {k: info[k] for k in ("snapshot", "count", "ordered_group_sha256", "seed")}
+    export_tiles(release / "web" / "umap3d", xyz, dict(identity, n_components=3),
+                 dict(matched_neighbors=120, mean_recall=.25), info["point_chunk"])
+    install_site(release, folder.name, base="web/", paper_table=release / "tables" / "papers.parquet")
+    edition = release / "edition.json"
+    save_json(edition, dict(read_json(edition), hierarchy="tree/manifest.json"))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(StaticSiteHandler, directory=release))
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}/"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+@pytest.fixture
+def viewer(request):
+    mobile = getattr(request, "param", False)
+    with sync_playwright() as pw:
+        channel = os.getenv("ATLAS_BROWSER_CHANNEL", "msedge" if os.name == "nt" else "chromium")
+        flags = ["--disable-webgl"] if mobile else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+        browser = pw.chromium.launch(channel=channel, args=flags)
+        page = browser.new_page(viewport={"width": 390 if mobile else 1320, "height": 900}, has_touch=mobile)
+        page.set_default_timeout(60_000)
+        errors = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        try:
+            yield page
+            assert not errors, errors
+        finally:
+            browser.close()
+
+
+def _show(page, url):
+    page.goto(url)
+    page.wait_for_function("document.documentElement.dataset.ready === 'true'")
+
+
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas-phone"])
+def test_auto_manual_and_singletons(hierarchy_url, viewer):
+    page = viewer
+    requests = []
+    page.on("request", lambda req: requests.append(req.url.split("/")[-1]) if "/tree/" in req.url else None)
+    _show(page, hierarchy_url + "#paper=group-004")
+    active = page.locator("#activeCut")
+    expect(active).to_have_text("2 clusters")
+    expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
+    expect(page.locator(".branch-path [aria-current]")).to_contain_text("Group 93")
+    expect(page.locator(".branch-support")).to_contain_text("10 of 10")
+    expect(page.locator("#treeDownload")).to_have_attribute("href", "https://example.org/hierarchy")
+    assert "lower.gz" not in requests and "keywords.gz" not in requests
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    canvas = page.locator("#canvas")
+    before = canvas.screenshot()
+    page.locator("#preset").select_option("6")
+    expect(active).to_have_text("6 clusters")
+    expect(page.locator(".branch-support")).to_contain_text("3 of 10")
+    expect(page.locator(".branch-support")).to_contain_text("Weak match")
+    expect(page.locator("#followZoom")).not_to_be_checked()
+    assert canvas.screenshot() != before
+    if page.viewport_size["width"] > 400:
+        page.locator("#mode3").click()
+        expect(canvas).to_have_attribute("data-view", "3d")
+    page.locator("#fit").click()
+    expect(active).to_have_text("6 clusters")
+    page.locator("#followZoom").check()
+    expect(active).to_have_text("2 clusters")
+    for _ in range(3):
+        canvas.press("+")
+    expect(active).to_have_text("6 clusters")
+    assert "lower.gz" not in requests and "keywords.gz" not in requests
+    page.locator("#cutCount").fill("12")
+    page.locator("#cutCount").press("Enter")
+    expect(active).to_have_text("12 clusters")
+    expect(page.locator(".branch-path [aria-current]")).to_contain_text("Words 73")
+    assert requests.count("lower.gz") == requests.count("keywords.gz") == 1
+    slider = page.get_by_role("slider", name="Topic resolution")
+    slider.press("End")
+    expect(active).to_have_text("48 clusters")
+    expect(page.locator(".branch-path [aria-current]")).to_contain_text("Optical fields record 4")
+    expect(page.locator(".branch-support")).not_to_contain_text("Weak match")
+    expect(page.locator("#side .paper-row")).to_have_count(10)
+    page.locator("#topicTab").click()
+    expect(page.locator("#side .paper-row").first).to_have_attribute("data-row", "47")
+    slider.press("ArrowLeft")
+    expect(active).to_have_text("47 clusters")
+    expect(page.locator("#side .topic-name").first).to_have_text("Quantum inference record 47")
+    page.locator("#topicToggle").click()
+    expect(page.locator("#topicOptions .topic-name").first).to_have_text("Quantum inference record 47")
+    page.locator("#topic").press("Escape")
+    slider.press("Home")
+    expect(active).to_have_text("2 clusters")
+    page.locator("#topicMode").select_option("original")
+    expect(page.locator("#side .topic-name")).to_have_text(["Unassigned", "Optical fields", "Quantum inference"])
+    expect(page.locator("#count")).to_have_text("48 visible")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_branch_selection_preserves_filters_and_support(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    page.locator("#topicTab").click()
+    page.locator(".topic-row", has_text="Group 93").click()
+    expect(page.locator("#count")).to_have_text("32 visible")
+    expect(page.locator("#side .paper-row")).to_have_count(2)
+    page.locator("#side").get_by_role("button", name="Explore children").click()
+    expect(page.locator("#activeCut")).to_have_text("3 clusters")
+    expect(page.locator("#count")).to_have_text("32 visible")
+    expect(page.locator(".topic-row")).to_have_count(2)
+    page.locator("#preset").select_option("6")
+    expect(page.locator(".topic-row")).to_have_count(4)
+    page.locator("#clearBranch").click()
+    expect(page.locator("#count")).to_have_text("48 visible")
+    page.locator("#topic").fill("Shared name")
+    expect(page.locator("#count")).to_have_text("16 visible")
+    page.locator("#topic").press("ArrowDown")
+    page.locator("#topic").press("Enter")
+    expect(page.locator("#count")).to_have_text("8 visible")
+    page.locator("#reset").click()
+    page.locator("#year").select_option("custom")
+    page.locator("#dateFrom").fill("2020-02-29")
+    page.locator("#dateTo").fill("2020-02-29")
+    expect(page.locator("#count")).to_have_text("1 visible")
+    expect(page.locator(".topic-row .topic-stats")).to_have_text("100 likes · 1 paper")
+    page.locator("#paperTab").click()
+    page.locator(".paper-row").click()
+    expect(page.locator(".branch-support")).to_contain_text("4 of 10")
+    page.locator("#preset").select_option("2")
+    expect(page.locator(".branch-support")).to_contain_text("10 of 10")
+    expect(page.locator("#count")).to_have_text("1 visible")
+    expect(page.locator("#dateFrom")).to_have_value("2020-02-29")
+    page.locator("#reset").click()
+    expect(page.locator("#count")).to_have_text("48 visible")
+    page.locator("#query").fill("group-004")
+    expect(page.locator("#count")).to_have_text("1 visible")
+    page.locator("#side .paper-row").click()
+    page.locator(".branch-path button", has_text="Shared name").click()
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    expect(page.locator("#side .topic-stats")).to_have_text("1,600 likes · 1 paper")
+    expect(page.locator("#side .paper-row")).to_have_count(2)
+
+
+def test_invalid_tree_retry_and_stale_cuts(hierarchy_url, viewer):
+    page = viewer
+    page.route("**/tree/base.gz", lambda route: route.fulfill(status=200, body=bytes(4*48)))
+    _show(page, hierarchy_url)
+    retry = page.locator("#retryCut")
+    expect(retry).to_be_visible()
+    expect(page.locator("#count")).to_have_text("48 visible")
+    page.unroute("**/tree/base.gz")
+    retry.click()
+    active = page.locator("#activeCut")
+    expect(active).to_have_text("2 clusters")
+    page.route("**/tree/lower.gz", lambda route: route.fulfill(status=503))
+    page.locator("#cutCount").fill("11")
+    page.locator("#cutCount").press("Enter")
+    expect(retry).to_be_visible()
+    expect(active).to_have_text("2 clusters")
+    page.unroute("**/tree/lower.gz")
+    pending = []
+    page.route("**/tree/lower.gz", lambda route: pending.append(route))
+    with page.expect_request("**/tree/lower.gz"):
+        retry.click()
+    page.locator("#preset").select_option("3")
+    expect(active).to_have_text("3 clusters")
+    with page.expect_request_finished(lambda request: request.url.endswith("/tree/lower.gz")):
+        pending.pop().continue_()
+    expect(active).to_have_text("3 clusters")
+    page.locator("#cutCount").fill("12")
+    page.locator("#cutCount").press("Enter")
+    expect(active).to_have_text("12 clusters")
+    expect(retry).to_be_hidden()
+
+
+def test_all_cuts_match_forward_replay(hierarchy_url, viewer):
+    """Compare every raw node ID with an independent, per-merge relabeling of the leaves."""
+    _show(viewer, hierarchy_url)
+    observed = viewer.evaluate("""async () => {
+        const {Catalog} = await import('./data.js');
+        const {readHierarchy} = await import('./hierarchy-data.js');
+        const api = new Catalog(new URL('web/', location.href), await (await fetch('web/catalog.json')).json());
+        const tree = await readHierarchy(new URL('tree/manifest.json', location.href), api);
+        const plot = {colors: new Uint8Array(3*tree.n), upload(){}};
+        const rows = Array.from({length:tree.n}, (_, i) => i);
+        const cuts = [];
+        for(let k=tree.n;k>=tree.manifest.components;k--){
+            await tree.prepare(k);
+            tree.cut(k,plot);
+            cuts.push(rows.map(i => tree.group(i)));
+        }
+        return cuts;
+    }""")
+    labels = np.arange(48)
+    assert observed[0] == labels.tolist()
+    for i, cut in enumerate(observed[1:]):
+        # In this synthetic forest merge i always combines child IDs 2i and 2i+1.
+        labels[labels // 2 == i] = 48 + i
+        assert cut == labels.tolist()
+    assert len(observed) == 47 and set(observed[-1]) == {92, 93}
+    options = viewer.evaluate("""async () => {
+        const {addPresets} = await import('./hierarchy.js');
+        const select = document.createElement('select');
+        addPresets(select,{presets:[{name:'Topics',k:50000}],auto_k:50000,count:200000});
+        return [...select.options].map(o=>[o.value,o.text]);
+    }""")
+    assert options == [["50000", "Topics · 50,000"], ["100000", "100,000 · Manual"], ["200000", "Individual papers"]]
+
+
+def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path):
+    """Run the same independent receipt and UI checks used after a public release."""
+    audit = run_path("scripts/check_full_pages.py")
+    manifest_url = hierarchy_url + "tree/manifest.json"
+    payload = httpx.get(manifest_url).content
+    info = httpx.get(hierarchy_url + "web/catalog.json").json()
+    save_json(tmp_path / "posthoc-hierarchy.json", dict(first=dict(groups=6), inputs=info))
+    save_json(tmp_path / "posthoc-hierarchy-pilot.json", dict(auto_k=6))
+    save_json(tmp_path / "posthoc-hierarchy-release.json",
+              dict(revision="fixture", manifest_sha256=hashlib.sha256(payload).hexdigest()))
+    reference = audit["hierarchy_reference"](tmp_path, manifest_url, info)
+    _show(viewer, hierarchy_url)
+    paper = dict(id="group-004", title="Optical fields record 4", neighbors=list(range(5, 15)))
+    result = audit["check_hierarchy"](viewer, reference, 4, paper, False, tmp_path)
+    assert result["auto_node"] == 84 and result["support_at_auto"] == 3
+    assert result["manual_k"] == 12 and result["singleton"] == 4
+    save_json(tmp_path / "posthoc-hierarchy-pilot.json", dict(auto_k=4))
+    with pytest.raises(ValueError, match="hierarchy"):
+        audit["hierarchy_reference"](tmp_path, manifest_url, info)

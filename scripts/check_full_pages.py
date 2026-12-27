@@ -1,10 +1,11 @@
 """Exercise the actual versioned full-corpus site with credentials absent, using local frozen records as the reference."""
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import time
-from urllib.parse import quote
+from urllib.parse import quote,urljoin
 
 import httpx
 import numpy as np
@@ -18,14 +19,15 @@ from atlas.full_export import shard
 from atlas.io import PAGES,RESULTS,ROOT,now,read_json,save_json
 
 
-def wait_for_deployment(url,snapshot,version,xyz_url=None):
+def wait_for_deployment(url,snapshot,version,xyz_url=None,hierarchy_url=None):
     for _ in range(90):
         try:
             reply=httpx.get(url+"edition.json",params={"snapshot":snapshot,"check":int(time.time())},timeout=30)
             if reply.is_success:
                 edition=reply.json()
                 if (edition["snapshot"]==snapshot and f"/resolve/{version}/" in edition["base"] and
-                        (xyz_url is None or edition.get("umap3d")==xyz_url)):return
+                        (xyz_url is None or edition.get("umap3d")==xyz_url) and
+                        (hierarchy_url is None or edition.get("hierarchy")==hierarchy_url)):return edition
         except (httpx.HTTPError,ValueError,KeyError):pass
         time.sleep(15)
     raise RuntimeError("GitHub Pages has not served the expected snapshot yet")
@@ -87,13 +89,103 @@ def check_xyz(page,info,manifest,paper,mobile,shots):
     return observation
 
 
-def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=False):
+def hierarchy_reference(folder, url, info):
+    """Compare the deployed manifest and automatic assignments with the local release receipts."""
+    fit=read_json(folder/"posthoc-hierarchy.json")
+    pilot=read_json(folder/"posthoc-hierarchy-pilot.json")
+    release=read_json(folder/"posthoc-hierarchy-release.json")
+    first,auto,n=fit["first"]["groups"],pilot["auto_k"],fit["inputs"]["count"]
+    response=httpx.get(url,follow_redirects=True,timeout=90)
+    response.raise_for_status()
+    manifest=response.json()
+    if (hashlib.sha256(response.content).hexdigest()!=release["manifest_sha256"] or
+            n!=info["count"] or any(manifest[key]!=info[key] for key in ("snapshot","count","ordered_group_sha256")) or
+            manifest["auto_k"]!=auto or not manifest["components"]<=auto<=first<=n):
+        raise ValueError("Published hierarchy differs from the frozen fit, pilot or release")
+    base=manifest["base"]
+    response=httpx.get(urljoin(url,base["url"]),follow_redirects=True,timeout=180)
+    response.raise_for_status()
+    raw=response.content
+    if raw[:2]==b"\x1f\x8b":raw=gzip.decompress(raw)
+    if hashlib.sha256(raw).hexdigest()!=base["sha256"] or len(raw)!=4*n:
+        raise ValueError("Published hierarchy assignments failed verification")
+    labels=np.frombuffer(raw,dtype="<u4")
+    if np.unique(labels).size!=auto or labels.max()>=2*n-auto:
+        raise ValueError("Unexpected number or IDs of hierarchy clusters")
+    return dict(manifest=manifest,revision=release["revision"],url=url,first=first,labels=labels)
+
+
+def check_hierarchy(page, reference, row, paper, mobile, shots):
+    """Check zoom, an exact manual cut and the singleton title on one known row."""
+    manifest=reference["manifest"]
+    n,auto,first=manifest["count"],manifest["auto_k"],reference["first"]
+    broad=min(p["k"] for p in manifest["presets"])
+    active=page.locator("#activeCut")
+    follow=page.locator("#followZoom")
+    canvas=page.locator("#canvas")
+    current=page.locator(".branch-path [aria-current]")
+
+    def at(k):
+        expect(active).to_have_text(f"{k:,} cluster"+("s" if k!=1 else ""),timeout=360000)
+        expect(page.locator("#retryCut")).to_be_hidden()
+
+    expect(page.locator("#treeDownload")).to_have_attribute("href",manifest["download"])
+    expect(follow).to_be_checked()
+    canvas.press("Home")
+    at(broad)
+    canvas.press("+")
+    zoom=min(auto,int(broad*1.5**2+.5))
+    at(zoom)
+    page.locator("#preset").select_option(str(auto))
+    expect(follow).not_to_be_checked()
+    canvas.press("Home")
+    at(auto)
+    page.get_by_role("searchbox").fill(paper["id"])
+    expect(page.locator("#count")).to_have_text("1 visible",timeout=45000)
+    page.locator("#side .paper-row").click(timeout=45000)
+    expect(page.locator("#side h2")).to_have_text(paper["title"],timeout=45000)
+    labels=reference["labels"]
+    node=int(labels[row])
+    support=int(np.count_nonzero(labels[paper["neighbors"]]==node))
+    expect(current).to_have_attribute("data-node",str(node))
+    expect(page.locator(".branch-support")).to_contain_text(f"{support} of 10")
+    page.screenshot(path=shots/("mobile-hierarchy.png" if mobile else "desktop-hierarchy.png"),
+                    full_page=True,timeout=90000)
+    # The first published cut stays available even if it is finer than the automatic cap.
+    page.locator("#preset").select_option(str(first))
+    at(first)
+    manual=first
+    if first==auto and auto+1<n:
+        manual=min(n-1,2*auto)
+        page.locator("#cutCount").fill(str(manual))
+        page.locator("#cutCount").press("Enter")
+        at(manual)
+    expect(current).to_have_attribute("data-k",str(manual))
+    expect(page.locator("#count")).to_have_text("1 visible")
+    page.get_by_role("slider",name="Topic resolution").press("End")
+    at(n)
+    expect(current).to_have_attribute("data-node",str(row))
+    expect(current).to_contain_text(paper["title"])
+    expect(page.locator("#side .paper-row")).to_have_count(10,timeout=45000)
+    if not page.evaluate("document.documentElement.scrollWidth <= innerWidth"):
+        raise ValueError("The hierarchy controls overflow the viewport")
+    page.get_by_role("button",name="Reset filters").click()
+    follow.check()
+    at(broad)
+    canvas.press("Home")
+    expect(page.locator("#count")).to_have_text(f"{n:,} visible")
+    return dict(zoom_k=zoom,auto_k=auto,auto_node=node,support_at_auto=support,first_k=first,
+                manual_k=manual,singleton=row,download=manifest["download"])
+
+
+def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=False,hierarchy=None):
     url=url.rstrip("/")+"/"
     version=revision or "atlas-"+folder.name
     xyz_receipt=read_json(folder/"public-umap-3d-verification.json") if xyz else {}
-    wait_for_deployment(url,folder.name,version,xyz_receipt.get("manifest"))
+    edition=wait_for_deployment(url,folder.name,version,xyz_receipt.get("manifest"),hierarchy)
     web=(numeric_root or artifacts(folder))/"release"/"web"
     info=read_json(web/"catalog.json")
+    tree=hierarchy_reference(folder,urljoin(url,edition["hierarchy"]),info) if edition.get("hierarchy") else None
     with gzip.open(web/"rank.bin.gz","rb") as src:rank=np.frombuffer(src.read(),dtype="<u4")
     highest=local_row(web,"details",info["detail_chunk"],int(rank[0]))
     lowest=local_row(web,"details",info["detail_chunk"],int(rank[-1]))
@@ -118,6 +210,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                 if display_only:expect(link).to_have_text("Seed 42 results ↗")
                 else:expect(link).to_have_attribute("href","paper.pdf")
                 page.screenshot(path=shots/("mobile.png" if mobile else "desktop.png"),full_page=True)
+                groups=check_hierarchy(page,tree,int(rank[0]),highest,mobile,shots) if tree else None
                 ranges = check_publication_dates(page, web.parent/"tables"/"papers.parquet")
                 for ordinal,paper in ((int(rank[-1]),lowest),(int(rank[0]),highest)):
                     page.get_by_role("searchbox").fill(paper["id"])
@@ -151,11 +244,16 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                               low_id=lowest["id"],high_id=highest["id"],neighbors_per_paper=10,
                               publication_intervals=ranges)
                 if spatial:observed["umap_3d"]=spatial
+                if groups:observed["hierarchy"]=groups
                 verified.append(observed)
             finally:browser.close()
     result=dict(snapshot=folder.name,version=version,url=url,verified_at=now(),layouts=["umap","pca","shuffle"],browser=verified)
     if xyz:
         result.update(xyz_revision=xyz_receipt["revision"],layouts=[*result["layouts"],"umap-3d"])
+    if tree:
+        result.update(hierarchy_manifest=tree["url"],hierarchy_revision=tree["revision"])
+        save_json(folder/"public-hierarchy-browser-verification.json",result)
+    elif xyz:
         save_json(folder/"public-umap-3d-browser-verification.json",result)
     else:
         save_json(folder/("public-display-browser-verification.json" if display_only else "public-browser-verification.json"),result)
@@ -166,14 +264,16 @@ if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__);cli.add_argument("snapshot");cli.add_argument("--url",default=PAGES+"all/")
     cli.add_argument("--display-only",action="store_true",help="Verify the pinned single-seed edition")
     cli.add_argument("--umap-3d",action="store_true",help="Verify the pinned 3D extension in desktop and touch browsers")
+    cli.add_argument("--hierarchy",metavar="MANIFEST_URL",help="Wait for this hierarchy URL and verify the release")
     cli.add_argument("--artifacts",help="External numeric archive for the 3D extension")
     args=cli.parse_args()
     folder=RESULTS/args.snapshot
     root=None
-    if args.umap_3d:
+    if args.umap_3d or args.hierarchy:
         from atlas.umap3d import locations
         load_dotenv(ROOT/".env",override=False)
         folder,root=locations(args.snapshot,args.artifacts)
-    display=args.display_only or args.umap_3d
+    display=bool(args.display_only or args.umap_3d or args.hierarchy)
     revision=read_json(folder/"public-display-map-verification.json")["revision"] if display else None
-    print(check(folder,args.url,revision=revision,display_only=display,numeric_root=root,xyz=args.umap_3d))
+    print(check(folder,args.url,revision=revision,display_only=display,numeric_root=root,xyz=args.umap_3d,
+                hierarchy=args.hierarchy))

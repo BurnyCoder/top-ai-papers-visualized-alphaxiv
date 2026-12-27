@@ -12,7 +12,7 @@ export async function pool(count,work) {
   }));
 }
 
-async function sha256(bytes) {
+export async function sha256(bytes) {
   const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
   return Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");
 }

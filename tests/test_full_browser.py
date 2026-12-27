@@ -15,6 +15,12 @@ from atlas.full_site import install_site
 from test_full_release import fixture
 
 
+class StaticSiteHandler(SimpleHTTPRequestHandler):
+    # Keep module and data requests on persistent connections. Reconnecting for
+    # each shard can stall Chromium's localhost requests on busy Windows hosts.
+    protocol_version = "HTTP/1.1"
+
+
 @pytest.fixture(scope="module")
 def fixture_url(tmp_path_factory,request):
     folder=tmp_path_factory.mktemp("full-browser")
@@ -32,7 +38,7 @@ def fixture_url(tmp_path_factory,request):
                  dict(matched_neighbors=120,mean_recall=.25),info["point_chunk"])
     install_site(release,folder.name,base="web/",paper_table=release/"tables/papers.parquet")
     install_site(release/"first",folder.name,base="../web/",report="display-map.md")
-    handler=functools.partial(SimpleHTTPRequestHandler,directory=release)
+    handler=functools.partial(StaticSiteHandler,directory=release)
     server=ThreadingHTTPServer(("127.0.0.1",0),handler)
     thread=Thread(target=server.serve_forever,daemon=True)
     thread.start()
