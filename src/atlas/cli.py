@@ -104,10 +104,10 @@ def main():
     preflight.add_argument("--snapshot",required=True)
     monitor = commands.add_parser("monitor", help="Serve the local run dashboard on loopback")
     monitor.add_argument("--port", type=int, default=8765)
-    posthoc = commands.add_parser("posthoc", help="Run one exploratory, CPU-only audit analysis on a frozen snapshot")
+    posthoc = commands.add_parser("posthoc", help="Run one exploratory analysis on a frozen snapshot")
     posthoc.add_argument("--snapshot", required=True)
-    posthoc.add_argument("--analysis", required=True, choices=("stats", "tsne", "clusters", "subsample"),
-                         help="See reports/posthoc/2026-12-18-audit-analyses.md")
+    posthoc.add_argument("--analysis", required=True, choices=("stats", "tsne", "clusters", "subsample", "hierarchy"),
+                         help="See the dated protocols in reports/posthoc")
     readme = commands.add_parser("readme", help="Regenerate the README comparison tables and neighbor examples from saved results")
     readme.add_argument("--results", help="Folder holding the snapshot results; defaults to ATLAS_RESULTS in .env, then ./results")
     args = parser.parse_args()
@@ -132,6 +132,7 @@ def main():
         run(*locations(args.snapshot, args.artifacts))
         return
     if args.action == "posthoc":
+        load_dotenv(ROOT / ".env", override=False)
         from .posthoc import run as posthoc
         start_log(f"{args.snapshot}-posthoc-{args.analysis}")
         posthoc(RESULTS / args.snapshot, args.analysis)

@@ -1,0 +1,39 @@
+# Reproduce the nested topics
+
+This is the [27 December exploratory extension](../reports/posthoc/2026-12-27-hierarchy.md), separate from the published HDBSCAN analysis. A paper belongs to exactly one active group at each resolution. The finest possible resolution has one paper per group.
+
+## Frozen inputs
+
+Use the [All papers numerical archive](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/main/snapshots/2026-11-30-all) matching the hashes in [the 3D release](../results/2026-11-30-all/umap-3d.json). Set `ATLAS_RESULTS` in the ignored `.env` to the parent of the snapshot folder containing the small evidence files. Set `ATLAS_ARTIFACTS` to the numerical root if it differs from `2026-11-30-all/work/artifacts`. The latter needs:
+
+- `embeddings.npy` and both `graph/knn-indices.npy` and `graph/knn-distances.npy` from the numerical archive. Include `graph/graph-progress.json`, with the original embedding digest.
+- `release/tables/papers.parquet` and `release/web/catalog.json` in their original row order. A lightweight display restore alone is insufficient.
+
+## Fit and check the first partition
+
+Use Python 3.12 with uv and the [pinned Linux backend](../scripts/parhac/README.md) with GNU time. From PowerShell with Ubuntu on WSL2:
+
+```powershell
+uv sync --frozen
+wsl.exe -d Ubuntu -- bash scripts/parhac/build.sh
+uv run --frozen pytest -q tests/test_hierarchy.py tests/test_hierarchy_pipeline.py
+uv run --frozen atlas posthoc --snapshot 2026-11-30-all --analysis hierarchy
+```
+
+In Linux omit the WSL prefix. Set `ATLAS_PARHAC_BIN` to override the absolute Linux executable path. The default scratch root is `.atlas-cache/hierarchy`. Override it with `ATLAS_HIERARCHY_WORK` before the run. Paths below are relative to its `2026-11-30-all` folder. This step makes no inference requests.
+
+1. Verify the frozen census, row digest, embeddings, reference ranks and both graph hashes. Take the positive cosine union of all directed lists. Run two induced pilots, then the full fit.
+2. Keep the original `full/merges.f64` file with `full/fit.json`. [The backend format](../scripts/parhac/README.md#command-and-binary-format) identifies both children and the raw merge score. Isolated papers remain roots. The fit may vary across machines. The saved order is authoritative.
+3. Check connectivity and replay the first N − 100,000 merges. Reopen `cut-100000.parquet` to check all IDs, group IDs and sizes against the tree. The columns `id`, `node` and `size` identify each paper, its current group and that group’s paper count. The small receipt lives at `ATLAS_RESULTS/2026-11-30-all/posthoc-hierarchy.json`.
+
+Restart with the same command after an interruption. Completed fits are reused only when the input graph and saved output checksums agree. Keep the raw tree for all later levels. To load another reachable level without fitting, run the following in a Python session from the repository with the local environment:
+
+```python
+from atlas.hierarchy import SNAPSHOT, read_tree, workspace
+from atlas.io import RESULTS
+
+tree, metadata = read_tree(workspace(RESULTS / SNAPSHOT) / "full")
+active_node_by_paper_row = tree.cut(100_000)
+```
+
+The numeric IDs belong to this particular tree. Never join them to cluster IDs from a different fit. Do not rank cuts by sorting the raw scores. Some approximate scores may be out of order.
