@@ -98,10 +98,183 @@ def _show(page, url):
 
 
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
+def test_cluster_tree_browsing_and_map_share_the_same_nodes(hierarchy_url, viewer):
+    """Use a forest so an incorrect last-merge-only root fails the opening check."""
+    page = viewer
+    requested = []
+    page.on("request", lambda r: requested.append(r.url.split("/")[-1]))
+    _show(page, hierarchy_url)
+    tree = page.locator("#treePanel")
+    expect(page.locator("#treeTab")).to_have_attribute("aria-pressed", "true")
+    expect(tree).to_be_visible()
+    expect(tree.locator("#treeList > li")).to_have_count(2)
+    expect(tree.locator(".tree-name")).to_have_count(6)
+
+    def row(node):
+        return tree.locator(f'li[data-node="{node}"] > .tree-row')
+
+    def activate(button):
+        if page.viewport_size["width"] < 400:
+            button.tap()
+        else:
+            button.click()
+
+    expect(row(93).locator(".tree-count")).to_have_text("32")
+    expect(row(92).locator(".tree-count")).to_have_text("16")
+    expect(row(90).locator(".tree-toggle")).to_have_attribute("aria-expanded", "false")
+    activate(row(90).locator(".tree-toggle"))
+    expect(row(84).locator(".tree-name")).to_have_text("Shared name")
+    expect(row(85).locator(".tree-name")).to_have_text("Shared name")
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(page.locator("#followZoom")).to_be_checked()
+    expect(page.locator("#branchBack")).to_be_hidden()
+    assert "lower.gz" not in requested and "keywords.gz" not in requested
+    # A click on a map label reveals the corresponding branch in the open tree.
+    activate(page.locator('#mapLabels button[data-node="93"]'))
+    expect(row(93).locator(".tree-link")).to_have_attribute("aria-current", "true")
+    expect(page.locator("#count")).to_have_text("32 visible")
+    expect(page.locator("#activeCut")).to_have_text("3 clusters")
+    expect(tree.locator(".on-map > .tree-link")).to_have_count(2)
+    for node in (90, 91):
+        dot = row(node).locator(".tree-dot").evaluate("el=>getComputedStyle(el).backgroundColor")
+        label = page.locator(f'#mapLabels button[data-node="{node}"]')
+        assert dot == label.evaluate("el=>getComputedStyle(el,'::before').backgroundColor")
+    activate(row(90).locator(".tree-link"))
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    expect(row(90).locator(".tree-link")).to_have_attribute("aria-current", "true")
+    expect(page.locator("#count")).to_have_text("16 visible")
+    activate(row(85).locator(".tree-link"))
+    expect(page.locator("#activeCut")).to_have_text("11 clusters")
+    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(row(74).locator(".tree-name")).to_have_text("Words 74")
+    expect(row(75).locator(".tree-name")).to_have_text("Words 75")
+    expect(row(85).locator(".tree-link")).to_have_attribute("aria-current", "true")
+    activate(page.locator("#branchBack"))
+    expect(row(90).locator(".tree-link")).to_have_attribute("aria-current", "true")
+    expect(page.locator("#count")).to_have_text("16 visible")
+    # Select a different component, outside the previous branch.
+    activate(row(92).locator(".tree-link"))
+    expect(page.locator("#activeCut")).to_have_text("4 clusters")
+    expect(row(92).locator(".tree-link")).to_have_attribute("aria-current", "true")
+    expect(page.locator("#count")).to_have_text("16 visible")
+    page.locator("#clearBranch").click()
+    expect(page.locator("#followZoom")).to_be_checked()
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(tree.locator("[aria-current]")).to_have_count(0)
+    assert requested.count("lower.gz") == requested.count("keywords.gz") == 1
+    assert tree.evaluate("p=>p.scrollWidth<=p.clientWidth")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+
+
+def test_tree_disclosures_download_retry_filters_and_leaf(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    tree = page.locator("#treePanel")
+
+    def toggle(node):
+        return tree.locator(f'li[data-node="{node}"] > .tree-row .tree-toggle')
+
+    page.locator("#subject").select_option("cs.AI")
+    expect(tree.locator('li[data-node="93"] > .tree-row .tree-count')).to_have_text("11")
+    toggle(90).press("Enter")
+    expect(toggle(90)).to_be_focused()
+    page.route("**/tree/lower.gz", lambda route: route.fulfill(status=503))
+    toggle(84).press("Space")
+    expect(tree.locator("#treeStatus")).to_contain_text("retry")
+    expect(toggle(84)).to_have_attribute("aria-expanded", "false")
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    page.unroute("**/tree/lower.gz")
+    toggle(84).click()
+    expect(toggle(72)).to_be_visible()
+    toggle(72).click()
+    toggle(48).click()
+    leaf = tree.locator('li[data-node="0"] .tree-link')
+    expect(leaf.locator(".tree-name")).to_have_text("Optical fields record 0")
+    expect(tree.locator('li[data-node="1"] .tree-link')).to_be_disabled()
+    expect(page.locator("#count")).to_have_text("16 visible")
+    leaf.click()
+    expect(page.locator("#side h2")).to_have_text("Optical fields record 0")
+    page.locator("#treeTab").click()
+    expect(leaf).to_be_visible()
+    toggle(90).click()
+    expect(leaf).to_have_count(0)
+    page.locator("#topicMode").select_option("original")
+    expect(page.locator("#treeTab")).to_be_hidden()
+    expect(tree).to_be_hidden()
+    expect(page.locator("#side")).to_be_visible()
+
+
+@pytest.mark.parametrize("control", ["tree-toggle", "tree-link"])
+def test_tree_does_not_reopen_a_collapsed_branch_on_late_download(hierarchy_url, viewer, control):
+    page = viewer
+    _show(page, hierarchy_url)
+    pending = []
+    page.route("**/tree/lower.gz", lambda route: pending.append(route))
+    def toggle(node):
+        return page.locator(f'#treeList li[data-node="{node}"] > .tree-row .tree-toggle')
+
+    toggle(90).click()
+    with page.expect_request("**/tree/lower.gz"):
+        page.locator(f'#treeList li[data-node="84"] > .tree-row .{control}').click()
+    expect(page.locator("#treeStatus")).to_contain_text("Loading")
+    toggle(90).click()
+    with page.expect_request_finished(lambda request: request.url.endswith("/tree/lower.gz")):
+        pending.pop().continue_()
+    expect(toggle(90)).to_have_attribute("aria-expanded", "false")
+    expect(toggle(84)).to_have_count(0)
+    expect(page.locator("#treeStatus")).to_be_empty()
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    # Let the shared download finish validation, then reuse it for a different split.
+    toggle(90).click()
+    toggle(85).click()
+    expect(toggle(74)).to_be_visible()
+    expect(toggle(84)).to_have_attribute("aria-expanded", "false")
+    expect(page.locator("#branchBack")).to_be_hidden()
+    expect(page.locator("#count")).to_have_text("48 visible")
+
+
+def test_tree_back_restores_expansion_and_scroll_above_the_first_preset(hierarchy_url, viewer):
+    page = viewer
+
+    def broader_than_preset(route):
+        response = route.fetch()
+        data = response.json()
+        data["presets"] = data["presets"][-1:]
+        route.fulfill(response=response, json=data)
+
+    page.route("**/tree/manifest.json", broader_than_preset)
+    _show(page, hierarchy_url)
+    tree = page.locator("#treeList")
+    active = page.locator("#activeCut")
+    expect(active).to_have_text("6 clusters")
+    expect(page.locator("#cutCount")).to_have_attribute("min", "2")
+    # Expand enough rows to exercise the scroll position as well as an arbitrary cut.
+    for node in (84, 72, 48, 73, 85, 74, 75, 86):
+        tree.locator(f'li[data-node="{node}"] > .tree-row .tree-toggle').click()
+    before = tree.locator(".tree-name").all_text_contents()
+    position = tree.evaluate("el=>{el.scrollTop=70;return el.scrollTop}")
+    assert position > 0
+    page.locator('#mapLabels button[data-node="89"]').click()
+    tree.locator('li[data-node="92"] > .tree-row .tree-link').click()
+    expect(active).to_have_text("4 clusters")
+    page.locator("#branchBack").click()
+    expect(active).to_have_text("7 clusters")
+    page.locator("#branchBack").click()
+    expect(active).to_have_text("6 clusters")
+    expect(page.locator("#followZoom")).to_be_checked()
+    assert tree.locator(".tree-name").all_text_contents() == before
+    assert tree.evaluate("el=>el.scrollTop") == position
+    page.locator("#treeHome").click()
+    expect(tree.locator(".tree-name")).to_have_count(10)
+
+
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
 def test_click_cluster_name_opens_exact_children_and_back_restores_view(hierarchy_url, viewer):
     """Drill by node, even when two labels have the same text, and return level by level."""
     page = viewer
     _show(page, hierarchy_url)
+    page.locator("#paperTab").click()
     labels = page.locator("#mapLabels")
     back = page.locator("#branchBack")
     canvas = page.locator("#canvas")
@@ -169,6 +342,7 @@ def test_click_cluster_name_opens_exact_children_and_back_restores_view(hierarch
 def test_label_gestures_filters_keyboard_3d_and_original(hierarchy_url, viewer):
     page = viewer
     _show(page, hierarchy_url)
+    page.locator("#topicTab").click()
     names = page.locator("#mapLabels")
     label = names.locator('[data-node="93"]')
     expect(label).to_be_visible()
@@ -207,6 +381,7 @@ def test_label_gestures_filters_keyboard_3d_and_original(hierarchy_url, viewer):
 def test_open_label_waits_for_lower_tree_and_handles_paper_children(hierarchy_url, viewer):
     page = viewer
     _show(page, hierarchy_url)
+    page.locator("#paperTab").click()
     names = page.locator("#mapLabels")
     page.locator("#preset").select_option("6")
     page.route("**/tree/lower.gz", lambda route: route.fulfill(status=503))
@@ -575,6 +750,8 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     assert result["auto_node"] == 84 and result["support_at_auto"] == 3
     assert (tmp_path / "desktop-zoom.png").is_file()
     assert (tmp_path / "desktop-branch.png").is_file()
+    assert (tmp_path / "desktop-tree.png").is_file()
+    assert len(result["tree"]["rows"]) == 6 and result["tree"]["split_k"] == 3
     assert result["drill"]["papers"] == 32
     assert {r["node"] for r in result["drill"]["children"]} == {90, 91}
     assert result["drill"]["zoom"] > result["drill"]["restored_zoom"]

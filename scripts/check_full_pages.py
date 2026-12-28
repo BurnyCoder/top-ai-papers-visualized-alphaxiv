@@ -172,6 +172,63 @@ def check_labels(page, reference=None, k=None):
     return rows
 
 
+def check_tree(page,reference,broad,mobile):
+    """Check each displayed edge, count and map marker independently of the viewer."""
+    n=reference["manifest"]["count"]
+    parents,sizes=reference["parents"],reference["sizes"]
+    page.locator("#treeTab").click()
+    page.locator("#treeHome").click()
+    outline=page.locator("#treeList")
+    expect(outline).to_be_visible()
+    rows=outline.evaluate("""list=>{
+        if(list.scrollWidth>list.clientWidth)throw Error('Tree overflows the panel');
+        return [...list.querySelectorAll('li')].map(li=>{
+            const parent=li.parentElement.closest('li');
+            const row=li.firstElementChild,button=row.querySelector('.tree-toggle');
+            const count=row.querySelector('.tree-count').textContent.replaceAll(',','');
+            if(row.scrollWidth>row.clientWidth||button && button.offsetWidth<24)
+                throw Error('Clipped tree row or small arrow');
+            return {node:Number(li.dataset.node),parent:parent?Number(parent.dataset.node):null,
+                    name:row.querySelector('.tree-name').textContent,papers:Number(count),
+                    expanded:button?.getAttribute('aria-expanded')==='true',on_map:row.classList.contains('on-map')};
+        });
+    }""")
+    ids={row["node"] for row in rows}
+    roots=sizes.keys()-parents.keys()
+    if len(ids)!=len(rows) or not roots.issubset(ids):raise ValueError("Missing or repeated tree roots")
+    for row in rows:
+        node=row["node"]
+        if row["parent"]!=parents.get(node) or row["papers"]!=sizes[node]:
+            raise ValueError("Tree parent or count disagrees with the verified merges")
+        if node>=n and row["name"]!=reference["names"][str(node)]["name"]:
+            raise ValueError("Tree name disagrees with the verified node")
+        active=node<2*n-broad<=parents.get(node,2*n)
+        if row["on_map"]!=active:raise ValueError("Tree marker disagrees with the initial cut")
+        actual={r["node"] for r in rows if r["parent"]==node}
+        expected={child for child,parent in parents.items() if parent==node} if row["expanded"] else set()
+        if actual!=expected:raise ValueError("Tree displays the wrong children")
+    # Exercise the actual top of the hierarchy even when it is above the first preset.
+    root=max(roots,key=sizes.get)
+    target=outline.locator(f'li[data-node="{root}"] > .tree-row')
+    arrow=target.locator(".tree-toggle")
+    arrow.click()
+    expect(arrow).to_have_attribute("aria-expanded","false")
+    expect(page.locator("#followZoom")).to_be_checked()
+    expect(page.locator("#branchBack")).to_be_hidden()
+    arrow.click()
+    link=target.locator(".tree-link")
+    if mobile:link.tap()
+    else:link.click()
+    expect(link).to_have_attribute("aria-current","true")
+    expect(page.locator("#activeCut")).to_have_text(f"{2*n-root:,} clusters")
+    expect(page.locator("#count")).to_have_text(f"{sizes[root]:,} visible")
+    expect(outline.locator(".on-map")).to_have_count(2)
+    page.locator("#branchBack").click()
+    expect(page.locator("#followZoom")).to_be_checked()
+    expect(page.locator("#activeCut")).to_have_text(f"{broad:,} cluster"+("s" if broad!=1 else ""))
+    return dict(rows=rows,opened=root,split_k=2*n-root)
+
+
 def check_expand(page,reference,labels,broad,mobile,shots):
     """Activate a real annotation, compare both children with the linkage and return."""
     n=reference["manifest"]["count"]
@@ -189,14 +246,28 @@ def check_expand(page,reference,labels,broad,mobile,shots):
     expect(page.locator("#activeCut")).to_have_text(f"{k:,} clusters",timeout=45000)
     expect(page.locator("#followZoom")).not_to_be_checked()
     expect(page.locator("#count")).to_have_text(f"{reference['sizes'][node]:,} visible")
-    expect(page.locator("#side h2")).to_have_text(item["name"])
-    expect(page.locator("#side .topic-row")).to_have_count(2)
+    selected=page.locator(f'#treeList li[data-node="{node}"] > .tree-row .tree-link')
+    expect(selected).to_have_attribute("aria-current","true")
+    expect(page.locator("#treeList .on-map")).to_have_count(2)
     page.wait_for_function("old=>Number(document.querySelector('#canvas').dataset.zoom)>old",arg=float(before))
     after=float(canvas.get_attribute("data-zoom"))
     page.mouse.move(1,1)
     children=check_labels(page,reference,k)
     if {r["node"] for r in children}!=expected:
         raise ValueError("Click opened the wrong subcluster labels")
+    for child in children:
+        group=child["node"]
+        entry=page.locator(f'#treeList li[data-node="{group}"] > .tree-row.on-map')
+        expect(entry.locator(".tree-name")).to_have_text(child["name"])
+        expect(entry.locator(".tree-count")).to_have_text(f"{reference['sizes'][group]:,}")
+        label=page.locator(f'#mapLabels button[data-node="{group}"]')
+        if (entry.locator(".tree-dot").evaluate("el=>getComputedStyle(el).backgroundColor")!=
+                label.evaluate("el=>getComputedStyle(el,'::before').backgroundColor")):
+            raise ValueError("The tree and map disagree about the color of a child")
+    page.screenshot(path=shots/("mobile-tree.png" if mobile else "desktop-tree.png"),full_page=True)
+    page.locator("#topicTab").click()
+    expect(page.locator("#side h2")).to_have_text(item["name"])
+    expect(page.locator("#side .topic-row")).to_have_count(2)
     for child in children:
         group=child["node"]
         row=page.locator(f'#side .topic-row[data-node="{group}"]')
@@ -250,6 +321,7 @@ def check_hierarchy(page, reference, row, paper, mobile, shots):
     at(broad)
     annotations={}
     if "names" in reference:
+        annotations["tree"]=check_tree(page,reference,broad,mobile)
         annotations["broad_labels"]=check_labels(page,reference,broad)
         toggle=page.get_by_role("checkbox",name="Cluster names")
         toggle.uncheck()
@@ -341,7 +413,9 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                 link=page.locator("#report")
                 if display_only:expect(link).to_have_text("Seed 42 results ↗")
                 else:expect(link).to_have_attribute("href","paper.pdf")
-                if names:expect(page.locator("#mapLabels button").first).to_be_visible(timeout=45000)
+                if names:
+                    expect(page.locator("#treeTab")).to_have_attribute("aria-pressed","true")
+                    expect(page.locator("#mapLabels button").first).to_be_visible(timeout=45000)
                 page.screenshot(path=shots/("mobile.png" if mobile else "desktop.png"),full_page=True)
                 groups=check_hierarchy(page,tree,int(rank[0]),highest,mobile,shots) if tree else None
                 ranges = check_publication_dates(page, web.parent/"tables"/"papers.parquet")
@@ -385,7 +459,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
         result.update(xyz_revision=xyz_receipt["revision"],layouts=[*result["layouts"],"umap-3d"])
     if tree:
         result.update(hierarchy_manifest=tree["url"],hierarchy_revision=tree["revision"])
-        receipt="public-hierarchy-navigation-verification.json" if names else "public-hierarchy-browser-verification.json"
+        receipt="public-hierarchy-tree-verification.json" if names else "public-hierarchy-browser-verification.json"
         save_json(folder/receipt,result)
     elif xyz:
         save_json(folder/"public-umap-3d-browser-verification.json",result)
@@ -405,7 +479,7 @@ if __name__=="__main__":
     cli.add_argument("--display-only",action="store_true",help="Verify the pinned single-seed edition")
     cli.add_argument("--umap-3d",action="store_true",help="Verify the pinned 3D extension in desktop and touch browsers")
     cli.add_argument("--hierarchy",metavar="MANIFEST_URL",help="Wait for this hierarchy URL and verify the release")
-    cli.add_argument("--cluster-names",action="store_true",help="Verify name placement, parent and child membership, zoom and Back")
+    cli.add_argument("--cluster-names",action="store_true",help="Verify the cluster tree, map labels, membership, zoom and Back")
     cli.add_argument("--artifacts",help="External numeric archive for the 3D extension")
     args=cli.parse_args()
     folder=RESULTS/args.snapshot
