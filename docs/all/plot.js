@@ -100,11 +100,32 @@ export class Plot {
   zoomRatio(){return this.spatial?this.orbit.scale/this.orbit.fullScale:this.scale/this.fullScale;}
   sx(x){return (x-this.cx)*this.scale+this.w/2;}
   sy(y){return this.h/2-(y-this.cy)*this.scale;}
+  // Labels and selection rings use the same CSS-pixel projection, including the 3D orbit.
+  project(i){
+    return this.spatial?this.orbit.project(this.xyz,i,this.w,this.h):
+      [this.sx(this.xy[2*i]),this.sy(this.xy[2*i+1])];
+  }
   cell(value,min,max){return clamp(Math.floor(256*(value-min)/Math.max(1e-10,max-min)),0,255);}
   addToGrid(i) {
     const [x,X,y,Y]=this.bounds;
     const c=this.cell(this.xy[2*i],x,X)+256*this.cell(this.xy[2*i+1],y,Y);
     this.next[i]=this.head[c];this.head[c]=i;
+  }
+  // At high magnification use the picking grid to shortlist the entire 2D viewport.
+  // If the cells overflow, fall back to sampling across the whole view, never one corner.
+  localRows(limit){
+    if(this.spatial||this.zoomRatio()<8)return null;
+    const [x,X,y,Y]=this.bounds,dx=this.w/(2*this.scale),dy=this.h/(2*this.scale);
+    const left=this.cell(this.cx-dx,x,X),right=this.cell(this.cx+dx,x,X);
+    const bottom=this.cell(this.cy-dy,y,Y),top=this.cell(this.cy+dy,y,Y);
+    const rows=new Uint32Array(limit);
+    let count=0;
+    for(let b=bottom;b<=top;b++)for(let a=left;a<=right;a++)
+      for(let i=this.head[a+256*b];i>=0;i=this.next[i]){
+        if(count===limit)return null;
+        rows[count++]=i;
+      }
+    return rows.subarray(0,count);
   }
   put(start,bytes,active) {
     const ints=new Int32Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/4);
@@ -189,7 +210,7 @@ export class Plot {
       const zoom=this.zoomRatio();
       if(zoom!==this.lastZoom){this.lastZoom=zoom;this.events.zoom?.();}
       if(this.gl)this.paintGL();else this.paintCanvas(this.serial);
-      this.highlight();
+      this.events.frame?.();this.highlight();
     });
   }
   paintCanvas(serial) {
@@ -213,8 +234,7 @@ export class Plot {
   highlight() {
     const p=this.pen;p.clearRect(0,0,this.w,this.h);
     if(this.selected<0||!this.visible[this.selected])return;
-    const i=this.selected,[x,y]=this.spatial?this.orbit.project(this.xyz,i,this.w,this.h):
-      [this.sx(this.xy[2*i]),this.sy(this.xy[2*i+1])];
+    const i=this.selected,[x,y]=this.project(i);
     p.beginPath();p.arc(x,y,radius(this.likes[i])+3,0,Math.PI*2);p.lineWidth=4.5;p.strokeStyle="white";p.stroke();
     p.lineWidth=2;p.strokeStyle="#153c31";p.stroke();
   }

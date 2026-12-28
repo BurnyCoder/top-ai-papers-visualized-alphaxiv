@@ -1,0 +1,119 @@
+// Map annotations use the current membership and visibility mask. The sample below
+// affects only label placement. Point rendering and the topic counts use every row.
+const sampleSize=32768;
+
+function* anchors(plot,tree){
+  // A mean of distant islands can land in empty space or inside a different topic.
+  // Use a real member in a dense cell. Tie the grid to the projection so it pans with the map.
+  const cells=new Map(),size=24,columns=1+Math.ceil(plot.w/size);
+  const [ax,ay]=plot.project(0),dx=(size-ax%size)%size,dy=(size-ay%size)%size;
+  const n=plot.info.count,local=plot.localRows(sampleSize);
+  const length=local?local.length:2**Math.ceil(Math.log2(n));
+  let remaining=sampleSize,start=performance.now();
+  for(let i=0;i<length&&remaining;i++){
+    // An odd multiplier visits every row once modulo a power of two. Stop as soon
+    // as the sample is full. For sparse searches, give the browser time to paint.
+    if((i&65535)===0&&performance.now()-start>8){yield;start=performance.now();}
+    const row=local?local[i]:(Math.imul(i,0x9e3779b1)&(length-1));
+    if(row>=n||!plot.visible[row])continue;
+    const id=tree?tree.group(row):plot.groups[row];
+    if(id<(tree?n:0))continue;
+    const [x,y]=plot.project(row);
+    if(x<0||x>plot.w||y<0||y>plot.h)continue;
+    remaining--;
+    const cx=Math.floor((x+dx)/size),cy=Math.floor((y+dy)/size);
+    const key=(cy*columns+cx)*(2*n)+id;
+    const d=(x+dx-(cx+.5)*size)**2+(y+dy-(cy+.5)*size)**2;
+    let cell=cells.get(key);
+    if(!cell){cell={id,row,d,count:0};cells.set(key,cell);}
+    cell.count++;
+    if(d<cell.d){cell.d=d;cell.row=row;}
+  }
+  const groups=new Map();
+  for(const cell of cells.values()){
+    const group=groups.get(cell.id);
+    if(!group){groups.set(cell.id,{hits:cell.count,best:cell});continue;}
+    group.hits+=cell.count;
+    if(cell.count>group.best.count||
+        (cell.count===group.best.count&&plot.likes[cell.row]>plot.likes[group.best.row]))group.best=cell;
+  }
+  // A single visible point is not a neighborhood. Bound keyword decoding at fine cuts.
+  return [...groups.values()].filter(g=>g.hits>1).map(g=>g.best)
+    .sort((a,b)=>b.count-a.count||plot.likes[b.row]-plot.likes[a.row]||a.id-b.id).slice(0,256);
+}
+
+export class MapLabels {
+  constructor(plot,originalName){
+    this.plot=plot;this.originalName=originalName;
+    this.layer=document.getElementById("mapLabels");
+    this.toggle=document.getElementById("showNames");
+    this.toggle.onchange=()=>this.update(this.tree,this.layout);
+    this.zoom=plot.canvas.parentElement.querySelector(".zoom");
+  }
+  update(tree,layout){
+    this.tree=tree;this.layout=layout;
+    const shuffled=layout==="shuffle",individual=tree?.k===this.plot.info.count;
+    this.toggle.disabled=shuffled||individual||this.plot.loaded<this.plot.info.count;
+    this.toggle.parentElement.title=shuffled?"Shuffled positions have no topic neighborhoods.":
+      individual?"Each paper is its own group.":"Show cluster names on the map";
+    // Drop old names immediately when the cut or filter changes, including empty results.
+    this.candidates=null;this.layer.replaceChildren();
+    clearTimeout(this.timer);cancelAnimationFrame(this.pending);
+    if(!this.toggle.disabled&&this.toggle.checked)this.pending=requestAnimationFrame(()=>this.draw());
+  }
+  draw(){
+    if(this.toggle.disabled||!this.toggle.checked)return;
+    clearTimeout(this.timer);cancelAnimationFrame(this.pending);
+    if(!this.candidates||this.plot.info.count<=sampleSize){this.refresh();return;}
+    // Keep the anchors moving with their papers during gestures. Recount only at rest.
+    this.position();
+    this.timer=setTimeout(()=>this.refresh(),130);
+  }
+  refresh(){
+    const scan=anchors(this.plot,this.tree);
+    const next=()=>{
+      const {value,done}=scan.next();
+      if(done)this.measure(value);
+      else this.pending=requestAnimationFrame(next);
+    };
+    next();
+  }
+  measure(rows){
+    const style=getComputedStyle(this.layer),pen=this.plot.pen;
+    this.height=parseFloat(style.lineHeight);
+    pen.font=style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
+    // Match the threshold maps' measured single-line boxes in CSS pixels.
+    // https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/measureText
+    this.candidates=rows.map(({id,row})=>{
+      const text=this.tree?this.tree.label(id):this.originalName(id);
+      const width=Math.ceil(pen.measureText(text).width)+10;
+      return {id,row,text,width};
+    });
+    this.position();
+  }
+  position(){
+    const {plot,height,layer,zoom}=this,limit=Math.max(3,Math.round(plot.w/80));
+    const occupied=[{left:zoom.offsetLeft,right:zoom.offsetLeft+zoom.offsetWidth,top:zoom.offsetTop,bottom:plot.h}];
+    const names=document.createDocumentFragment();
+    for(const {id,row,text,width} of this.candidates){
+      const [x,y]=plot.project(row);
+      if(x<0||x>plot.w||y<0||y>plot.h||width>plot.w-12)continue;
+      const left=Math.round(Math.max(6,Math.min(x-width/2,plot.w-width-6))),right=left+width;
+      // Try both sides of the anchor before dropping a colliding label.
+      // https://maplibre.org/maplibre-style-spec/layers/#text-variable-anchor
+      for(const top of [Math.round(y)-height-2,Math.round(y)+2]){
+        const bottom=top+height;
+        if(top<6||bottom>plot.h-6||occupied.some(b=>
+          left<b.right+14&&right>b.left-14&&top<b.bottom+15&&bottom>b.top-15))continue;
+        occupied.push({left,right,top,bottom});
+        const label=document.createElement("span");
+        label.textContent=text;label.dataset.node=id;label.dataset.row=row;
+        label.style.left=left+"px";label.style.top=top+"px";label.style.width=width+"px";
+        names.append(label);
+        break;
+      }
+      if(names.childElementCount===limit)break;
+    }
+    layer.replaceChildren(names);
+  }
+}

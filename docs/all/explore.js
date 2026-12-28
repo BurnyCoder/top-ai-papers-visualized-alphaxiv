@@ -1,6 +1,7 @@
 import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js?v=fac69d6d480c";
 import {installDateRange} from "./date-range.js?v=4e2026ccd7d5";
-import {Plot,radius} from "./plot.js?v=0e056bf9c11e";
+import {Plot,radius} from "./plot.js?v=2976e9741c57";
+import {MapLabels} from "./map-labels.js?v=c32ffd35c789";
 
 const el=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("en-US");
@@ -205,7 +206,7 @@ async function main(){
     }
     el("clearBranch").hidden=!tree?.branch;
     if(tree?.branch)el("clearBranch").textContent="Within "+tree.branch.name+" ×";
-    plot.upload("visible",plot.visible);plot.draw();countText();limit=20;renderList();
+    plot.upload("visible",plot.visible);labels.update(tree,layout);plot.draw();countText();limit=20;renderList();
     if(!topicOnly)topicMenu.refresh();
   }
   function dismiss(){
@@ -375,7 +376,10 @@ async function main(){
   }
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const fit=()=>plot.fitVisible(displayed);
-  plot=new Plot(el("canvas"),el("overlay"),info,{hover,select:selectPaper,fit,zoom:()=>hierarchy?.zoom()});
+  plot=new Plot(el("canvas"),el("overlay"),info,{
+    hover,select:selectPaper,fit,zoom:()=>hierarchy?.zoom(),frame:()=>labels.draw()
+  });
+  const labels=new MapLabels(plot,titleFor);
   const dates=installDateRange(()=>{dismiss();filter();},async()=>{
     publicationDays=await readPublicationDays(edition,api);
   });
@@ -433,6 +437,7 @@ async function main(){
     help.textContent=dims.hidden?"":!plot.gl?"3D requires WebGL2 in this browser.":three?
       "Drag to rotate. Shift-drag or use two fingers to pan. Scroll or pinch to zoom.":"";
     help.hidden=!help.textContent;
+    labels.update(tree,layout);
   }
   async function setDimension(three){
     const ticket=++changeLayout;
