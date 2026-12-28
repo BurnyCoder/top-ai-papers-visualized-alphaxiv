@@ -1,5 +1,12 @@
 # Reproducing the full-catalog census
 
+The [multiscale map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
+opens with the searchable [cluster tree](hierarchy-map.md). The tree reuses
+the full catalog and its similarity graph. [Build the hierarchy](hierarchy.md),
+[reproduce the local naming study](hierarchy-naming.md) or
+[reconstruct a level from the download](hierarchy-export.md).
+The original HDBSCAN assignments remain available under **Clustering method**.
+
 ## Filter by first publication date
 
 In any edition, choose **Year → Custom date range…**. Enter the same day in **From** and **To** to see a single day, enter both dates to include every day between them, or leave one end open. Clearing both includes papers with unknown dates. A reversed range keeps the last valid selection on screen until corrected. Choosing a year or resetting the filters clears both dates. The collector records the calendar day from alphaXiv’s `first_publication_date`. [Collection code](../src/atlas/collect.py) · [Native date inputs](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/date)

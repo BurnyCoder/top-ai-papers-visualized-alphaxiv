@@ -1,39 +1,69 @@
-# Paper Atlas: semantic maps of alphaXiv papers
+# Paper Atlas · Multiscale clustering of alphaXiv papers
 
 <!-- nested-topics:start -->
 
-**Nested topics for all papers · exploratory extension.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The pilot selected 25,000 groups for automatic zoom. On fresh pairs, Qwen name matching scored 77.00% (73.50%–80.62%) with a 95% interval.
+**[Open the multiscale map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)** · [Download the full tree and paper paths](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release) · [Map guide](docs/hierarchy-map.md)
 
-[Explore the map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Full tree and paths](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release) · [Technical supplement](reports/experiments/2026-11-30-all/hierarchy/paper.pdf) · [Map guide](docs/hierarchy-map.md) · [Results and limitations](reports/experiments/2026-11-30-all/hierarchy/summary.md) · [Protocol](reports/posthoc/2026-12-27-hierarchy.md) · [Offline pipeline](docs/hierarchy.md)
+Explore **3,502,876 papers** from the alphaXiv snapshot in one searchable tree. Zoom in to split broad fields into finer topics. Every paper belongs to one cluster at each level.
+
+With **Follow zoom** on, the map splits into up to **25,000 clusters**. Choose **100,000 clusters** manually or move the slider all the way to individual papers.
+
+<a href="https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/images/multiscale-mobile.png">
+    <img src="docs/images/multiscale.png" alt="The multiscale alphaXiv map after one zoom step. Labels identify topics such as dark matter and large language models.">
+  </picture>
+</a>
+
+## Explore the cluster tree
+
+1. [Search cluster names](docs/hierarchy-map.md#search-cluster-names) for `mechanist` to find mechanistic interpretability across branches. Equally close matches rank by **total likes**.
+2. Select a name to [zoom to its two subclusters](docs/hierarchy-map.md#open-a-branch). Each parent shows the most liked child first. Paper filters update the order. **Back** restores your view.
+3. [Hover over a paper](docs/hierarchy-map.md#highlight-a-cluster) to see its title and highlight the whole cluster. Select the paper to find its closest neighbors in the original embedding space.
+
+### How reliable are the names?
+
+Local [Qwen3.5](docs/hierarchy-naming.md) named **49,999 clusters** across the automatic levels. Finer manual levels use extracted terms. Names can repeat or describe just part of a cluster.
+
+The [exploratory naming check](reports/experiments/2026-11-30-all/hierarchy/summary.md#local-naming-and-held-out-comparisons) asked whether a held-out paper shared more vocabulary with its own cluster label than with a neighboring label. Ties earned half credit. This measures word overlap and leaves reader preference open.
+
+| Label source | Matching score (95% interval) |
+|---|---|
+| Local Qwen3.5 | 77.00% (73.50%–80.62%) |
+| Extracted terms | 78.38% (74.62%–81.88%) |
+| Shuffled names | 49.38% (47.38%–51.50%) |
+
+[First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Technical supplement](reports/experiments/2026-11-30-all/hierarchy/paper.pdf) · [Results and limitations](reports/experiments/2026-11-30-all/hierarchy/summary.md) · [Protocol](reports/posthoc/2026-12-27-hierarchy.md) · [Offline pipeline](docs/hierarchy.md)
 
 <!-- nested-topics:end -->
 
-The [all-papers map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) opens with a [cluster tree](docs/hierarchy-map.md#browse-the-cluster-tree). Under each parent, subclusters rank by **total likes** on matching papers, highest first. Each cluster shows its paper count below the likes. [Search cluster names](docs/hierarchy-map.md#search-cluster-names) to find topics inside collapsed branches. Equally close matches follow the same ranking. Select a name to zoom into its [two subclusters](docs/hierarchy-map.md#open-a-branch), or use the parent line to see where it sits in the tree. **Back** returns to the results. Hover over a point to [highlight its cluster](docs/hierarchy-map.md#highlight-a-cluster) and read the paper title.
+## Maps, papers and data
 
-[![Paper Atlas map of papers with more than 10 likes. Dot area shows likes and color shows topic. Search filters appear above the map and the topic index is on the right.](docs/images/paper-atlas-over-10.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/)
+The [homepage](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) opens the full catalog with the hierarchy turned on. Choose **Original HDBSCAN** to see the earlier flat topics. The other four maps were fitted independently to papers above each like threshold.
 
-Paper Atlas draws every paper on [alphaXiv](https://www.alphaxiv.org/about) as a dot on an interactive map. Papers whose titles and abstracts say similar things sit close together, and topics get readable names. The project also measures how far you can trust the map. For each paper it checks how many of its ten most similar papers still appear among the ten nearest dots, and it compares the map with a simpler baseline and with random positions. When you select a paper, the explorer lists its ten most similar papers computed from the full embedding rather than from the flat picture.
+Every dot represents a paper in a dated [alphaXiv](https://www.alphaxiv.org/about) snapshot. The map uses titles and abstracts to place related work nearby. The [projection study](#at-a-glance) measures how often those visual neighbors agree with the closest papers in the original high-dimensional data.
 
-**Maps:** [All papers](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [More than 10 likes](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [More than 20](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/) · [More than 50](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-50/) · [More than 100](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-100/)
+**Maps:** [All papers · multiscale](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [More than 10 likes](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [More than 20](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/) · [More than 50](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-50/) · [More than 100](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-100/)
 
-**Papers:** [All papers](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [More than 10](reports/over-10/paper.pdf) · [More than 20](reports/over-20/paper.pdf) · [More than 50](reports/over-50/paper.pdf) · [More than 100](reports/paper.pdf) · [Conference poster](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
+**Papers:** [Multiscale clustering](reports/experiments/2026-11-30-all/hierarchy/paper.pdf) · [All papers · projection study](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [More than 10](reports/over-10/paper.pdf) · [More than 20](reports/over-20/paper.pdf) · [More than 50](reports/over-50/paper.pdf) · [More than 100](reports/paper.pdf) · [Conference poster](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
 
-**Data:** [Hugging Face dataset](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas) · [Hugging Face collection](https://huggingface.co/collections/BurnyCoder/alphaxiv-paper-atlas-6b0813ca579f3a0893eb123a) · [Embedding downloads](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/blob/main/EMBEDDINGS.md)
+**Data:** [Reconstruct any level](docs/hierarchy-export.md) · [Hugging Face dataset](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas) · [Hugging Face collection](https://huggingface.co/collections/BurnyCoder/alphaxiv-paper-atlas-6b0813ca579f3a0893eb123a) · [Embedding downloads](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/blob/main/EMBEDDINGS.md)
 
-**Contents:** [At a glance](#at-a-glance) · [Visual summary](#visual-summary) · [Explained two ways](#explained-two-ways) · [Concrete examples](#concrete-examples-inputs-outputs-and-reference-neighbors) · [Results by edition](#results-by-edition) · [Post-hoc audit](#post-hoc-audit-analyses-exploratory) · [Methodology](#methodology) · [Run matrix](#run-matrix) · [What happens when you run it](#what-happens-when-you-run-it) · [Install and use](#install-set-up-and-use) · [Features and technologies](#features) · [Repository layout](#repository-layout) · [Study records](#study-records-and-documentation) · [Sources](#related-work-and-sources) · [To-do](#to-do)
+**Contents:** [Cluster tree](#explore-the-cluster-tree) · [Naming checks](#how-reliable-are-the-names) · [At a glance](#at-a-glance) · [Visual summary](#visual-summary) · [Explained two ways](#explained-two-ways) · [Concrete examples](#concrete-examples-inputs-outputs-and-reference-neighbors) · [Results by edition](#results-by-edition) · [Post-hoc audit](#post-hoc-audit-analyses-exploratory) · [Methodology](#methodology) · [Run matrix](#run-matrix) · [What happens when you run it](#what-happens-when-you-run-it) · [Install and use](#install-set-up-and-use) · [Features and technologies](#features) · [Repository layout](#repository-layout) · [Study records](#study-records-and-documentation) · [Sources](#related-work-and-sources) · [To-do](#to-do)
 
 ## At a glance
 
-- **What it is.** There are five dated editions: the full alphaXiv catalog and the papers above 10, 20, 50 and 100 public likes. Each edition has a searchable map, a research paper and a frozen dataset.
-- **How it works.** OpenAI [`text-embedding-3-large`](https://developers.openai.com/api/docs/models/text-embedding-3-large) turns each title and abstract into a vector. Exact cosine nearest neighbors in that vector space define each paper's ten reference neighbors. They describe relatedness as this one embedding model sees it, not an external ground truth. [UMAP](https://arxiv.org/pdf/1802.03426) lays the vectors out in two dimensions for the map. A separate ten-dimensional UMAP fit feeds [HDBSCAN](https://joss.theoj.org/papers/10.21105/joss.00205), which groups papers into topics, and [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) names each topic from representative papers. This follows the [UMAP clustering guide](https://umap-learn.readthedocs.io/en/latest/clustering.html).
+- **Multiscale clustering.** [ParHAC](https://arxiv.org/abs/2206.11654) builds a hierarchy from similarities between papers. Each split divides one cluster into two. Likes order the branches in the tree. They do not determine the clusters. The [exploratory hierarchy](reports/experiments/2026-11-30-all/hierarchy/summary.md) uses the frozen full catalog and covers papers that the original clustering left unassigned.
+- **Original study.** There are five dated editions: the full alphaXiv catalog and the papers above 10, 20, 50 and 100 public likes. Each edition has a searchable map, a research paper and a frozen dataset.
+- **How the original maps work.** OpenAI [`text-embedding-3-large`](https://developers.openai.com/api/docs/models/text-embedding-3-large) turns each title and abstract into a vector. Exact cosine nearest neighbors in that vector space define each paper's ten reference neighbors. They describe relatedness as this one embedding model sees it, not an external ground truth. [UMAP](https://arxiv.org/pdf/1802.03426) lays the vectors out in two dimensions for the map. A separate ten-dimensional UMAP fit feeds [HDBSCAN](https://joss.theoj.org/papers/10.21105/joss.00205), which groups papers into topics, and [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) names each original topic from representative papers. This follows the [UMAP clustering guide](https://umap-learn.readthedocs.io/en/latest/clustering.html).
 - **Motivation.** A flat picture cannot keep every neighborhood of a 3,072-dimensional space. Readers still treat "close on the map" as "related". The atlas measures how often that holds, so the interface can list the closest papers in the embedding space when the map misleads. [Literature review](reports/literature-review.md)
 - **Preregistered question.** Does two-dimensional UMAP keep more of each paper's ten original neighbors than two-dimensional PCA? The primary endpoint is the paired difference in recall@10, which is the standard quality measure Q_NX(10) of [Lee & Verleysen 2009](https://doi.org/10.1016/j.neucom.2008.12.017), averaged over seeds 42–51, with a two-sided 95% Student t interval across seeds. A positive lower bound supports the hypothesis, and an upper bound at or below zero falsifies it. [Preregistration](reports/preregistration.md) · [Run matrix](reports/planned-runs.md)
 - **What this repository adds.** It replaces sampling with a census of a live public-likes feed: two independent passes plus rank certificates for tied vote counts. It then gives a preregistered, seed-replicated measurement of neighborhood retention for a public paper map. That measurement uses a PCA baseline, a shuffled-position control and a PCA-clustering ablation, and it repeats at five corpus sizes. Finally, every number regenerates offline from checksummed frozen data. The closest precedent, [Murray et al.](https://arxiv.org/html/2511.02601v1), embedded scientific titles and abstracts, clustered them and evaluated language-model labels.
 - **Positive results.** UMAP kept more original neighbors than PCA, and PCA more than shuffled positions, at every measured seed of every edition. The registered test was supported in every edition with ten seeds. Papers in the same primary topic shared an arXiv subject more often than under shuffled tags.
-- **Negative results.** In every edition most of a paper's ten embedding-space neighbors were *not* among its ten nearest dots, so the map alone is a poor guide to a paper's closest papers. Retention was lower in larger editions. This is an observational trend, because each edition differs in corpus and fit. In the full catalog most papers received no topic, and the PCA-clustering ablation collapsed into a few groups that matched subjects no better than chance. The full catalog's cross-seed test is still pending.
+- **Negative results.** In every edition most of a paper's ten embedding-space neighbors were *not* among its ten nearest dots, so the map alone is a poor guide to a paper's closest papers. Retention was lower in larger editions. This is an observational trend, because each edition differs in corpus and fit. In the original full-catalog HDBSCAN analysis most papers received no topic, and the PCA-clustering ablation collapsed into a few groups that matched subjects no better than chance. The full catalog's cross-seed test is still pending.
 - **Post-hoc audit (exploratory).** An independent audit reproduced every registered number from the frozen files. It then ran CPU-only analyses that the registered design lacked; these were published before they ran. [t-SNE](https://jmlr.org/papers/v9/vandermaaten08a.html), a second neighbor-graph method, kept more embedding-space neighbors than UMAP in every edition tested. UMAP's clear win over PCA therefore does not make it the best layout for local neighborhoods. With equal numbers of topics and every paper assigned, 10D UMAP space still grouped papers by arXiv subject better than PCA space. In the three larger threshold editions the margin was much smaller than the registered ablation suggested. Within one population at a fixed epoch budget, retention fell as the map grew. Within the sizes this test covered, corpus size rather than the change of population accounts for most of the decline across editions. [Post-hoc results](#post-hoc-audit-analyses-exploratory)
 
-The two tables and the bullet points below them are generated from the result files by `uv run atlas readme`.
+The next two tables report the original projection and flat clustering study. The unassigned percentages refer to HDBSCAN. The multiscale tree assigns every paper. Run `uv run atlas readme` to regenerate the tables and comparisons from the result files.
 
 <!-- overview:start -->
 
@@ -69,6 +99,10 @@ The two tables and the bullet points below them are generated from the result fi
 
 ## Visual summary
 
+[![The multiscale explorer with the Large Language Models branch open and two subclusters highlighted on the map](docs/images/multiscale-branch.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
+
+Select **Large Language Models** on the opening map to explore its two child clusters. Their dots in the tree match the map colors. [See the same branch on a phone](docs/images/multiscale-branch-mobile.png) · [How to open a branch](docs/hierarchy-map.md#open-a-branch)
+
 [![Conference poster summarizing the full-catalog study](reports/experiments/2026-11-30-all/seed-42/poster.png)](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
 
 Click the poster for a PDF in NeurIPS board format. The diagrams below show how the map is built, the full-catalog figure compares layouts, and the walkthrough videos show the explorer in use.
@@ -80,6 +114,10 @@ flowchart LR
   A["alphaXiv public feed"] -->|"two independent passes"| B["Verified census: paper groups and likes"]
   B -->|"title + abstract"| C["text-embedding-3-large vectors"]
   C --> D["Exact cosine kNN graph"]
+  D --> P["Full catalog similarity graph"]
+  P --> Q["ParHAC nested clusters"]
+  Q --> R["Local Qwen3.5 labels and finer keywords"]
+  R --> S["Multiscale map and downloadable tree"]
   D --> E["Ten original neighbors (embedding-space reference)"]
   D --> F["UMAP 2D: map positions (method)"]
   D --> G["UMAP 10D"]
@@ -99,7 +137,7 @@ flowchart LR
   I --> O
 ```
 
-[![Full-catalog paper map and display-seed comparison of UMAP, PCA and shuffled positions](reports/experiments/2026-11-30-all/seed-42/social.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/)
+[![Full-catalog paper map and display-seed comparison of UMAP, PCA and shuffled positions](reports/experiments/2026-11-30-all/seed-42/social.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
 
 [Watch the map walkthrough](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/walkthrough.mp4) (more than 10 likes) · [Watch the map walkthrough](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/walkthrough.mp4) (more than 20 likes)
 
@@ -123,6 +161,8 @@ for UMAP (method), centered PCA (baseline) and a per-seed random permutation of 
 | UMAP | A method that flattens high-dimensional points while trying to keep neighbors together | Uniform Manifold Approximation and Projection: a weighted kNN graph with a low-dimensional layout optimized against it; cosine metric, 30 neighbors, minimum distance 0.1 in 2D and 0 in 10D; umap-learn's default optimization length, 500 epochs up to 10,000 papers and 200 above, so 500 for the more-than-100-likes edition and 200 for the others ([paper](https://arxiv.org/pdf/1802.03426), [precomputed neighbors](https://umap-learn.readthedocs.io/en/latest/precomputed_k-nn.html), [defaults in `umap_.py`](https://github.com/lmcinnes/umap/blob/master/umap/umap_.py)) |
 | PCA (baseline) | The simplest flat view: the two directions in which papers vary most | Centered principal component analysis: full SVD in the threshold editions ([`geometry.py`](src/atlas/geometry.py)), an eigendecomposition of the exact centered covariance in the full catalog ([`full_geometry.py`](src/atlas/full_geometry.py)); deterministic up to component signs, which leave distances unchanged; first 2 components for the map baseline, first 10 for the clustering ablation |
 | Shuffled positions (control) | The same dots dealt out to papers at random, which shows what chance gives | A seeded random permutation of the paper-to-UMAP-position mapping, one per seed |
+| Multiscale clustering | One tree links broad fields, topics and individual papers | [ParHAC](reports/posthoc/2026-12-27-hierarchy-methods.md) uses approximate average linkage on the sparse similarity graph. A cut selects one level of that tree. |
+| Cluster name | A short description of a group of papers | [Local Qwen3.5](docs/hierarchy-naming.md) labels nodes through the automatic zoom limit. Finer internal nodes use extracted terms. |
 | HDBSCAN and "unassigned" | Groups papers that sit in dense regions; papers in sparse regions get no topic | Hierarchical density clustering with minimum cluster size 20, minimum samples 5 and excess-of-mass selection; label −1 is noise. Minimum samples follows the scikit-learn convention, which counts the point itself; the full catalog's `hdbscan`-library call passes 4 for the same neighborhood, because that library excludes the point ([parameters](https://hdbscan.readthedocs.io/en/latest/parameter_selection.html)) |
 | Ablation | Swap out one component to see whether it matters | HDBSCAN on the first ten PCA components in place of 10D UMAP, all other settings equal |
 | Shared subject and shuffled-tag control | Do grouped papers carry the same arXiv category more often than chance? | Share of tagged within-cluster pairs with at least one common arXiv category, pooled over all pairs, so large clusters weigh more; the control shuffles whole tag sets among tagged papers and keeps cluster sizes. Finer partitions tend to score higher, so comparisons between clusterings of different granularity are confounded |
@@ -213,9 +253,11 @@ Each block below is written by the build for that edition (`uv run atlas build -
 
 ### All papers (full catalog)
 
+Start with the [multiscale map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) or [download the hierarchy](docs/hierarchy-export.md). The [hierarchy results](reports/experiments/2026-11-30-all/hierarchy/summary.md) cover group sizes, naming checks and limitations. The seed results below describe the original flat clustering and the quality of the plotted positions.
+
 Select **UMAP → 3D** to explore the independently fitted three-dimensional map. Drag to rotate, Shift-drag to pan and scroll to zoom. On touchscreens, use two fingers to pan and pinch. Selecting a dot opens the paper. Switching back to **2D** restores the previous view. The score beneath each map measures how many of the original ten nearest papers it retains. [Open All papers](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [3D method and measurement](reports/all/umap-3d.md)
 
-<a href="https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/">
+<a href="https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/images/paper-atlas-all-3d-mobile.png">
     <img src="docs/images/paper-atlas-all-3d.png" alt="Rotated All papers UMAP with topic-colored papers, the 3D toggle selected and the measured neighbor retention beneath the map">
@@ -226,7 +268,7 @@ Select **UMAP → 3D** to explore the independently fitted three-dimensional map
 
 <!-- results-all:start -->
 
-Explore all 3,502,876 papers in the dated full-catalog atlas. Point area shows positive like counts and hollow markers show zero likes. Seed 42 supplies the layout and topic assignments. The sensitivity runs are deferred. [Open the map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Seed 42 results](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all/seed-42-report/paper.pdf) · [Download the data](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all)
+Explore all 3,502,876 papers in the dated full-catalog atlas. Point area shows positive like counts and hollow markers show zero likes. Seed 42 supplies the layout and original HDBSCAN assignments. The sensitivity runs are deferred. [Open the map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [Seed 42 results](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all/seed-42-report/paper.pdf) · [Download the data](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all)
 
 <!-- results-all:end -->
 
@@ -235,6 +277,8 @@ Explore all 3,502,876 papers in the dated full-catalog atlas. Point area shows p
 Download the verified embedding matrices and the paper IDs for their rows from one index. [Hugging Face embedding downloads](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/blob/main/EMBEDDINGS.md)
 
 ### More than 10 likes
+
+[![Paper Atlas map of papers with more than 10 likes. Dot area shows likes and color shows topic. Search filters appear above the map and the topic index is on the right.](docs/images/paper-atlas-over-10.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/)
 
 Explore all alphaXiv papers with **more than 10 likes**. Each dot’s area is proportional to the paper’s likes at collection time. Its color shows the topic assigned by a separate ten-dimensional clustering. Search by title, author or ID, inspect the ten closest papers in the original embeddings, or switch between UMAP, PCA and shuffled positions. [Open the atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [Paper](reports/over-10/paper.pdf) · [Dataset and embeddings](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/atlas-2026-11-26-over-10) · [Preregistration](reports/over-10/preregistration.md) · [Run matrix](reports/over-10/planned-runs.md)
 
@@ -401,6 +445,8 @@ Differences are in Q_NX percentage points with Welch 95% intervals over three se
 
 ## Methodology
 
+**Multiscale clustering (exploratory).** The [hierarchy pipeline](docs/hierarchy.md) uses the original cosine neighbor graph. It retains positive similarities and uses the larger value when an edge appears in both directions. [ParHAC](https://github.com/google/graph-mining/tree/dca52ed1c35ca530d11ea7f76b0bf74634cdeb5c) merges clusters using approximate average linkage. Missing edges contribute zero, so a sparse graph can miss relationships. The [method review](reports/posthoc/2026-12-27-hierarchy-methods.md) describes the approximation and [pilot](reports/posthoc/2026-12-27-hierarchy.md) for choosing the automatic zoom limit.
+
 **Data.** The unit is one alphaXiv paper group. The threshold editions read the all-time likes feed (`public_total_votes` above the cutoff). The full catalog reads the chronological feed across all like counts. Every edition is collected in two independent passes with different page sizes and requires identical eligible group IDs. Where tied vote counts made pages overlap (the more-than-10 and more-than-20 editions), supplementary queries recovered skipped groups and rank certificates record the accounting. The full catalog certifies overlapping chronological pages instead. External blog posts are excluded. Each snapshot is frozen with a content hash. [alphaXiv API](https://api-dev.alphaxiv.org/api.json) · [Collection amendments](reports/over-20/collection-amendment.md) · [Full-catalog amendment](reports/all/collection-amendment.md)
 
 **Models (nothing is trained).** All models are pretrained and used for inference only. Embeddings come from OpenAI `text-embedding-3-large` on title and abstract, with a title-only fallback flagged in the manifest. Topic names come from GPT-6 Luna, called after cluster membership is fixed, with structured JSON output. The cited evidence IDs must belong to the topic. Prompts, responses and usage receipts are logged with timestamps. Spending runs under fixed credit ceilings with per-request reservations: USD 50 for the more-than-10 and more-than-20 editions, and USD 65 via the Batch API for the full catalog. [OpenAI embeddings](https://developers.openai.com/api/docs/guides/embeddings) · [Batch-priced full run](reports/all/planned-runs.md)
@@ -420,11 +466,14 @@ Differences are in Q_NX percentage points with Welch 95% intervals over three se
 | [More than 20 likes](reports/over-20/planned-runs.md) | Above 20 | 42–51 | UMAP, PCA, shuffled | Same | Same | USD 50 | Complete |
 | [More than 10 likes](reports/over-10/planned-runs.md) | Above 10 | 42–51 | UMAP, PCA, shuffled | Same | Same | USD 50 | Complete |
 | [All papers](reports/all/planned-runs.md) | Chronological feed, every like count | 42 (43–51 deferred) | UMAP, PCA, shuffled | Same, GPU graph | Same | USD 65 Batch | Display seed published; repeats pending |
+| [Multiscale hierarchy (exploratory)](reports/posthoc/2026-12-27-hierarchy.md) | All papers in the frozen full catalog | [Pilot and audit](reports/experiments/2026-11-30-all/hierarchy/summary.md#local-naming-and-held-out-comparisons) | Reuses the map positions | ParHAC and local Qwen3.5 | Extracted terms and shuffled names | Local inference | [Tree and checks published](reports/experiments/2026-11-30-all/hierarchy/summary.md) |
 | [Post-hoc audit (exploratory)](reports/posthoc/2026-12-18-audit-analyses.md) | Statistics: all five; t-SNE: over-100, over-50, over-20; topics: the four threshold editions; corpus size: over-20 population | 42–51 (t-SNE); 42–44 (k-means, corpus size) | Adds a t-SNE baseline; subsets of one population at 200 epochs | k-means at the primary topic count on 10D UMAP and 10 PCs | — | None (CPU only, no API) | Complete 19 Dec 2026 ([results](#post-hoc-audit-analyses-exploratory)) |
 
-The editions differ only in population, census route, credit limit and, for the full catalog, the out-of-core numerical path. All other settings are shared. [Full-catalog run status](reports/all/run-status.md)
+The five original editions differ in population, census route, credit limit and, for the full catalog, the out-of-core numerical path. The hierarchy reuses the full-catalog data in a separate post hoc analysis. [Full-catalog run status](reports/all/run-status.md)
 
 ## What happens when you run it
+
+The [multiscale pipeline](docs/hierarchy.md) starts from the saved graph, fits the tree, checks its first partition, selects a zoom limit, [names and audits the clusters](docs/hierarchy-naming.md), then [exports assignments and merge paths](docs/hierarchy-export.md). It can run separately from the original study below.
 
 1. **Collect** (`collect.py`, `full_catalog.py`). The census reads the feed in two passes, checks the boundary and ties, and freezes `manifest.json` and the paper table.
 2. **Embed** (`inference.py`, `batch_*.py`, `budget.py`). Uncached title-and-abstract inputs are priced, reserved against the credit ceiling and embedded. Vectors are checksummed.
@@ -436,6 +485,8 @@ The editions differ only in population, census route, credit limit and, for the 
 `uv run atlas monitor --port 0` serves a live loopback dashboard of the current stage, its progress and the counters it reports while a run is active. Every invocation writes a timestamped log under `logs/`.
 
 ## Install, set up and use
+
+To browse, [open Paper Atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/). To use the tree in your own analysis, follow the [offline download and reconstruction guide](docs/hierarchy-export.md). To serve the checked-in site locally, run `uv run python -m http.server 8000 --bind 127.0.0.1 --directory docs` and open [the homepage](http://127.0.0.1:8000/). The full map streams its pinned public data from Hugging Face.
 
 Run `uv sync --frozen` at the repository root. For a fresh full-feed snapshot, copy `.env.example` to `.env`, set `ALPHAXIV_API_KEY` and `OPENAI_API_KEY`, and run `uv run atlas refresh`. The full edition uses the two-pass census and the registered USD 65 Batch ceiling. The public, credential-free build reads saved results with `uv run atlas build --snapshot <id>`. To repeat a popularity-filtered study, pass `--threshold 10`, `20`, `50` or `100` to refresh. In a second terminal, `uv run atlas monitor --port 0` prints the local dashboard URL. [Install uv](https://docs.astral.sh/uv/getting-started/installation/) · [Full-edition instructions](docs/full-catalog.md)
 
@@ -458,6 +509,7 @@ To reproduce the over-10 atlas offline, download its three tagged numerical arra
 
 ## Features
 
+- The [multiscale explorer](docs/hierarchy-map.md) supports automatic zoom, named presets, a resolution slider, an exact cluster count and a searchable tree with clickable labels and total likes.
 - All five explorers filter by first publication date. Choose **Year → Custom date range…** and enter **From**, **To**, or both. Both endpoints are included. [Explorer guide](docs/full-catalog.md#filter-by-first-publication-date)
 - Search by title, author or paper ID, combine subject, topic and like filters, and browse the evidence behind each Luna topic name
 - Original-space related papers for any selected paper, independent of map distortion
@@ -470,7 +522,7 @@ To reproduce the over-10 atlas offline, download its three tagged numerical arra
 
 ## Technologies
 
-[OpenAI API](https://developers.openai.com/api/docs) (embeddings, Batch, GPT-6 Luna) · [umap-learn](https://umap-learn.readthedocs.io/) · [scikit-learn](https://scikit-learn.org/) (PCA, HDBSCAN, adjusted Rand) · [hdbscan](https://hdbscan.readthedocs.io/) · [SciPy](https://scipy.org/) (exact KD-tree queries, t interval) · [NumPy](https://numpy.org/) · [CuPy](https://cupy.dev/) (GPU kNN graph) · [PyArrow](https://arrow.apache.org/docs/python/) (Parquet) · [Matplotlib](https://matplotlib.org/) and [ReportLab](https://www.reportlab.com/) (figures, paper) · [httpx](https://www.python-httpx.org/) · [tiktoken](https://github.com/openai/tiktoken) · SQLite · static HTML, JavaScript and Canvas on [GitHub Pages](https://pages.github.com/) · [Hugging Face Hub](https://huggingface.co/docs/hub) · [uv](https://docs.astral.sh/uv/) · [pytest](https://pytest.org/) and [Playwright](https://playwright.dev/python/)
+[ParHAC](https://arxiv.org/abs/2206.11654) · [Local Qwen3.5](docs/hierarchy-naming.md) · [OpenAI API](https://developers.openai.com/api/docs) (embeddings, Batch, GPT-6 Luna) · [umap-learn](https://umap-learn.readthedocs.io/) · [scikit-learn](https://scikit-learn.org/) (PCA, HDBSCAN, adjusted Rand) · [hdbscan](https://hdbscan.readthedocs.io/) · [SciPy](https://scipy.org/) (exact KD-tree queries, t interval) · [NumPy](https://numpy.org/) · [CuPy](https://cupy.dev/) (GPU kNN graph) · [PyArrow](https://arrow.apache.org/docs/python/) (Parquet) · [Matplotlib](https://matplotlib.org/) and [ReportLab](https://www.reportlab.com/) (figures, paper) · [httpx](https://www.python-httpx.org/) · [tiktoken](https://github.com/openai/tiktoken) · SQLite · static HTML, JavaScript and Canvas on [GitHub Pages](https://pages.github.com/) · [Hugging Face Hub](https://huggingface.co/docs/hub) · [uv](https://docs.astral.sh/uv/) · [pytest](https://pytest.org/) and [Playwright](https://playwright.dev/python/)
 
 A paper can belong to several arXiv subjects. UMAP, scikit-learn, SciPy and NumPy compute the projections and comparisons. The browser uses static HTML, JavaScript and Canvas. Parquet and NumPy carry the downloadable data.
 
@@ -478,7 +530,7 @@ A paper can belong to several arXiv subjects. UMAP, scikit-learn, SciPy and NumP
 
 | Path | Contents |
 |---|---|
-| `src/atlas/` | Pipeline modules: census (`collect.py`, `full_catalog.py`), inference and budgets, geometry and evaluation, publication (`publish.py`, `full_*.py`), README tables (`readme.py`), CLI (`cli.py`) |
+| `src/atlas/` | Multiscale clustering (`hierarchy*.py`), census (`collect.py`, `full_catalog.py`), inference and budgets, geometry and evaluation, publication (`publish.py`, `full_*.py`), README tables (`readme.py`), CLI (`cli.py`) |
 | `src/atlas/web/`, `src/atlas/full_web/` | Explorer HTML, JavaScript and CSS |
 | `scripts/` | Release, verification, profiling and recovery tools for the full catalog |
 | `tests/` | Regression tests on synthetic fixtures |
@@ -488,6 +540,8 @@ A paper can belong to several arXiv subjects. UMAP, scikit-learn, SciPy and NumP
 | `logs/` | Timestamped local run logs, including every model prompt and response |
 
 ## Study records and documentation
+
+[Hierarchy protocol](reports/posthoc/2026-12-27-hierarchy.md) · [Hierarchy methods](reports/posthoc/2026-12-27-hierarchy-methods.md) · [Naming and evaluation](docs/hierarchy-naming.md) · [Deployment checks](reports/reviews/2026-12-28-multiscale-home.md)
 
 [Research plan](reports/plan.md) · [Literature review](reports/literature-review.md) · [State of the art](reports/state-of-the-art-review.md) · [Preregistration](reports/preregistration.md) · [Planned runs and controls](reports/planned-runs.md) · [Progress](reports/progress.md)
 
