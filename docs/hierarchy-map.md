@@ -10,8 +10,8 @@ change which papers you see. They leave the group memberships intact.
 
 [Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Tree checks](../results/2026-11-30-all/public-hierarchy-tree-verification.json) · [Click and tap checks](../results/2026-11-30-all/public-hierarchy-navigation-verification.json) · [Original label checks](../results/2026-11-30-all/public-hierarchy-labels-verification.json) · [Earlier navigation checks](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
 
-<a href="images/hierarchy-likes-overview.png"><img src="images/hierarchy-likes-overview.png" width="72%" alt="Desktop map beside the cluster tree with total likes shown in bold above paper counts."></a>
-<a href="images/hierarchy-likes-overview-mobile.png"><img src="images/hierarchy-likes-overview-mobile.png" width="17%" alt="Phone layout with the expandable tree and total likes below the map."></a>
+<a href="images/hierarchy-siblings.png"><img src="images/hierarchy-siblings.png" width="72%" alt="Desktop map with the tree showing the most liked subcluster first under each parent."></a>
+<a href="images/hierarchy-siblings-mobile.png"><img src="images/hierarchy-siblings-mobile.png" width="17%" alt="Phone layout with the same ordering and total likes above paper counts."></a>
 
 ## Search cluster names
 
@@ -74,6 +74,10 @@ Under each parent, the subcluster with the most total likes appears first.
 Paper filters update this order without moving any paper to a different cluster.
 Ties favor more matching papers, then the higher node ID.
 
+Try setting **Year** to **2000**. Under **All papers**, **Quantum theory**
+moves above **Learning-based analysis**. Choose **All years** to restore
+the original order.
+
 - Use the **arrow** beside a name to show or hide its children without
   changing the map. Each row shows the total likes in bold. A cluster with
   zero likes can still contain papers and open on the map.
@@ -94,8 +98,10 @@ The topic selection and **Within** narrow the map. The tree keeps other branches
 available so you can jump directly to a sibling. **Topics** ranks the groups
 in the current selection by total likes. **Papers** lists matching records.
 
-<a href="images/hierarchy-likes-tree.png"><img src="images/hierarchy-likes-tree.png" width="72%" alt="The selected Large Language Models parent and its two child clusters with separate totals. Their dots match the two colors on the map."></a>
-<a href="images/hierarchy-likes-tree-mobile.png"><img src="images/hierarchy-likes-tree-mobile.png" width="17%" alt="The selected parent and child rows with likes and paper counts on a phone."></a>
+<a href="images/hierarchy-siblings-tree.png"><img src="images/hierarchy-siblings-tree.png" width="72%" alt="The selected Large Language Models parent and its two children ordered by likes. Their dots match the colors on the map."></a>
+<a href="images/hierarchy-siblings-tree-mobile.png"><img src="images/hierarchy-siblings-tree-mobile.png" width="17%" alt="Children of the selected cluster ranked by total likes on a phone."></a>
+
+[How the order was checked](../reports/reviews/2026-12-28-subcluster-order.md) · [Public tree rows and filters](../results/2026-11-30-all/public-hierarchy-sibling-order-verification.json)
 
 The [tree review](../reports/reviews/2026-12-28-cluster-tree.md) checks the
 displayed parent links and counts against the published hierarchy.
