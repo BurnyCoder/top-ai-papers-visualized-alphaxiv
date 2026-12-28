@@ -1,7 +1,7 @@
 // Read the merge order in the same child, child, next node convention as
 // https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.hierarchy.linkage.html
 // The automatic cut replaces the lowest merges until a visitor requests finer detail.
-import {sha256} from "./data.js?v=fac69d6d480c";
+import {sha256} from "./data.js?v=ebe0334fc04a";
 import {topIndices} from "./ranking.js?v=8fff6385f77a";
 
 const decoder=new TextDecoder("utf-8",{fatal:true});

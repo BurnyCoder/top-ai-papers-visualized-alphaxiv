@@ -1,23 +1,120 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Explore highly liked alphaXiv research papers by semantic similarity, topic and first publication date.">
-<title>Paper Atlas · alphaXiv research map</title><link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><script type="module" src="atlas.js?v=380110b72aeb"></script></head>
-<body><header class="mast"><div class="wrap top"><a class="brand" href="./" aria-label="Paper Atlas home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
-<nav aria-label="Research resources"><select id="edition" aria-label="Atlas edition" hidden></select><a href="paper.pdf">Research paper <span>↗</span></a><a id="datasetLink" href="https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas">Dataset <span>↗</span></a></nav></div></header>
-<main class="wrap"><div class="heading"><div><p class="kicker">alphaXiv collection</p><h1>Research <em>landscape</em></h1><p id="subtitle">Loading the paper collection…</p></div><div class="snapshot"><span class="light"></span> <span id="stamp">Dated snapshot</span></div></div>
-<section class="toolbar" aria-label="Search and filters"><label class="search"><span class="glass" aria-hidden="true"></span><input id="query" type="search" placeholder="Search title, author or paper ID" aria-label="Search title, author or paper ID"></label>
-<label>Topic<select id="cluster"><option value="">All clusters</option></select></label><label>Subject<select id="subject"><option value="">All subjects</option></select></label>
-<label><span id="yearLabel">Year</span><select id="year" aria-labelledby="yearLabel"><option value="">All years</option><option value="custom">Custom date range…</option></select></label><label>Min. likes<input id="likes" type="number" min="101" step="1" value="101" aria-label="Minimum likes"></label>
-<button class="reset" id="reset">Reset</button>
-<fieldset id="dateRange" class="date-range" hidden><legend>First publication date</legend>
-  <label>From<input type="date" id="dateFrom" aria-describedby="dateFeedback"></label>
-  <label>To<input type="date" id="dateTo" aria-describedby="dateFeedback"></label>
-  <span id="dateFeedback" role="status"></span><button type="button" class="smallbtn" id="retryDates" hidden>Retry dates</button>
-</fieldset></section>
-<div class="work"><section class="plotpanel" aria-label="Paper map"><div class="plothead"><div class="sectionlabel"><span class="mapicon">⌖</span> <span id="mapLabel">Semantic map</span><select id="projection" aria-label="Map projection" hidden><option value="umap">UMAP</option><option value="pca">PCA</option><option value="shuffled">Shuffled UMAP</option></select></div><div id="visible" aria-live="polite"></div></div>
-<div class="plot" id="plot"><canvas id="canvas" tabindex="0" aria-label="Each dot is one paper. Dot area shows likes and color shows topic. Use arrow keys to pan and plus or minus to zoom. Papers are also available in the paper list."></canvas>
-<div id="tip" class="tip" hidden></div><div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit visible papers">⛶</button></div></div>
-<div class="plotfoot"><span id="sizeKey" role="group" aria-label="Likes per paper"><span>Likes per paper</span></span><span>Color shows topic</span><span class="gesture">Drag to pan · Scroll to zoom</span></div><div id="layoutScore" aria-live="polite" hidden></div></section>
-<aside class="side" aria-label="Explore the collection"><div class="tabs" role="group" aria-label="Browse by"><button id="topicTab" aria-pressed="true">Topics</button><button id="paperTab" aria-pressed="false">Papers</button></div><div id="sideBody" class="sidebody"><p>Loading topics…</p></div></aside></div>
-<footer><span id="footnote">Positions reflect title and abstract similarity.</span><div><a id="csvDownload" href="papers.csv" download>Download CSV ↓</a><a href="progress.html?v=6a6d414b0108">Run details</a><a href="https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv">Source ↗</a></div></footer>
-</main></body></html>
+<html lang="en"><head><base href="all/">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore alphaXiv papers with multiscale clustering. Zoom from broad research fields to fine topics, search the cluster tree and open individual papers.">
+  <title>Paper Atlas · Multiscale clustering of alphaXiv papers</title>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=9ce228090083">
+  <script type="module" src="explore.js?v=51697727df27"></script>
+</head><body>
+  <header class="mast"><div class="wrap top"><a class="brand" href="../" aria-label="Paper Atlas home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
+    <nav aria-label="Research resources">
+      <select id="edition" aria-label="Atlas edition"><option value="../">All papers</option><option value="../over-10/">Over 10 likes</option><option value="../over-20/">Over 20 likes</option><option value="../over-50/">Over 50 likes</option><option value="../over-100/">Over 100 likes</option></select>
+      <a id="guide" href="https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv/blob/main/docs/hierarchy-map.md">Map guide <span>↗</span></a>
+      <a id="hub" href="https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas">Dataset <span>↗</span></a>
+    </nav>
+  </div></header>
+  <main class="wrap">
+    <div class="heading"><div>
+      <p class="kicker" id="modeLabel">Multiscale clustering</p>
+      <h1>alphaXiv <em>at every scale</em></h1>
+      <p id="subtitle">Loading the paper collection…</p>
+    </div><span class="snapshot" id="stamp"></span></div>
+    <section class="toolbar" aria-label="Search and filters">
+      <label class="search"><span>Search papers</span><input type="search" id="query" autocomplete="off" placeholder="Title, author or paper ID"></label>
+      <div id="topicPicker" class="topic-picker">
+        <label for="topic">Topic</label>
+        <div class="topic-field">
+          <input id="topic" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="topicOptions" placeholder="All topics" autocomplete="off" disabled>
+          <button type="button" id="topicToggle" aria-label="Toggle topic menu" aria-haspopup="listbox" aria-controls="topicOptions" aria-expanded="false" tabindex="-1" disabled></button>
+        </div>
+        <div id="topicOptions" role="listbox" aria-label="Topic choices" hidden></div>
+      </div>
+      <label>Subject<select id="subject"><option value="">All subjects</option></select></label>
+      <label><span id="yearLabel">Year</span><select id="year" aria-labelledby="yearLabel"><option value="">All years</option><option value="custom" disabled>Custom date range…</option></select></label>
+      <fieldset class="like-range"><legend>Likes</legend><input id="likes" aria-label="Minimum likes" type="number" step="1" placeholder="Min"><input id="maxLikes" aria-label="Maximum likes" type="number" step="1" placeholder="Max"></fieldset>
+      <button type="button" class="reset" id="reset">Reset filters</button>
+      <fieldset id="dateRange" class="date-range" hidden><legend>First publication date</legend>
+        <label>From<input type="date" id="dateFrom" aria-describedby="dateFeedback"></label>
+        <label>To<input type="date" id="dateTo" aria-describedby="dateFeedback"></label>
+        <span id="dateFeedback" role="status"></span><button type="button" class="smallbtn" id="retryDates" hidden>Retry dates</button>
+      </fieldset>
+    </section>
+    <section id="hierarchy" aria-label="Topic hierarchy" hidden>
+      <select id="topicMode" aria-label="Clustering method" hidden>
+        <option value="hierarchy">Hierarchy</option><option value="original">Original HDBSCAN</option>
+      </select>
+      <div id="treeControls" hidden>
+        <label class="follow"><input id="followZoom" type="checkbox" checked> Follow zoom</label>
+        <select id="preset" aria-label="Resolution preset"><option value="" disabled>Custom</option></select>
+        <label class="scale">Broad<input id="resolution" type="range" min="0" max="10000" step="1" aria-label="Topic resolution">Papers</label>
+        <input id="cutCount" type="number" step="1" aria-label="Exact cluster count" required>
+        <output id="activeCut" for="resolution cutCount preset"></output>
+      </div>
+      <span id="cutMessage" role="status"></span>
+      <button type="button" class="smallbtn" id="retryCut" hidden>Retry hierarchy</button>
+      <button type="button" class="smallbtn" id="clearBranch" hidden></button>
+    </section>
+    <div class="work">
+      <section class="mapcard" aria-label="Interactive paper map">
+        <div class="plothead"><button id="branchBack" type="button" class="smallbtn" hidden>← Back</button>
+          <span id="count" role="status" aria-live="polite">Loading points…</span>
+          <label class="name-switch"><input id="showNames" type="checkbox" checked disabled> Cluster names</label>
+          <div class="view-controls"><label>Projection <select id="projection" disabled><option value="umap">UMAP</option><option value="pca">PCA</option><option value="shuffle">Shuffled</option></select></label>
+            <div class="dimensions" id="dimensions" role="group" aria-label="UMAP dimensions" hidden>
+              <button type="button" id="mode2" aria-pressed="true">2D</button><button type="button" id="mode3" aria-pressed="false" aria-describedby="viewHelp">3D</button>
+            </div></div></div>
+        <div class="plot" id="plot"><canvas id="canvas" data-view="2d" tabindex="0" aria-label="Paper map. Use arrow keys to pan, plus and minus to zoom, or select papers in the results list."></canvas>
+          <div id="mapLabels" role="group" aria-label="Map topics" aria-describedby="labelHint"></div>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+          <div id="tip" class="tip" hidden></div>
+          <div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit the map">⛶</button></div></div>
+        <div class="plotfoot"><span id="sizeKey" role="group" aria-label="Likes per paper"><span>Likes per paper</span></span><span>Color shows topic</span>
+          <span id="labelHint" hidden></span></div>
+        <div id="layoutScore" aria-live="polite"></div>
+        <div id="viewHelp" role="status" hidden></div>
+      </section>
+      <aside class="side" aria-label="Explore topics and papers">
+        <div class="tabs" role="group" aria-label="Browse by">
+          <button id="treeTab" aria-pressed="false" aria-controls="treePanel" hidden>
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M4 5v8h5M4 8h5"/><rect x="2" y="1" width="4" height="4" rx="1"/><rect x="9" y="6" width="4" height="4" rx="1"/><rect x="9" y="11" width="4" height="4" rx="1"/>
+            </svg> Tree
+          </button>
+          <button id="paperTab" aria-pressed="true" disabled>Papers</button>
+          <button id="topicTab" aria-pressed="false" disabled>Topics</button>
+        </div>
+        <section id="treePanel" aria-labelledby="treeTitle" hidden>
+          <div class="tree-head">
+            <div class="tree-title"><h2 id="treeTitle">Cluster tree</h2>
+              <button id="treeUp" type="button" class="textbutton" hidden>↑ Up</button>
+              <button id="treeHome" type="button" class="textbutton">Overview</button>
+            </div>
+            <div class="tree-search">
+              <span class="glass" aria-hidden="true"></span>
+              <input id="treeSearch" type="search" aria-label="Search cluster names" placeholder="Search cluster names"
+                aria-controls="treeList" autocomplete="off" spellcheck="false">
+              <button id="treeClear" type="button" aria-label="Clear cluster search" hidden>×</button>
+            </div>
+            <p id="treeHelp">Arrows expand branches. Names zoom the map.</p>
+            <div id="treeOptions" hidden>
+              <p>Names zoom the map. ↳ shows the branch.</p>
+              <label><input id="treeKeywords" type="checkbox"> Include finer keyword labels</label>
+            </div>
+            <div class="tree-key"><span id="treeLegend"><i class="tree-dot"></i> On map</span>
+              <span id="treeMatches" role="status"></span>
+              <div id="treePages" hidden>
+                <button id="treePrev" type="button" aria-label="Previous matches">‹</button>
+                <span id="treeRange"></span>
+                <button id="treeNext" type="button" aria-label="Next matches">›</button>
+              </div>
+              <span class="tree-metric" title="Likes on matching papers across all branches">Total likes</span></div>
+            <div id="treeStatus" role="status"></div>
+          </div>
+          <ul id="treeList" aria-label="Cluster hierarchy"></ul>
+        </section>
+        <div class="sidebody" id="side" aria-live="polite"></div>
+      </aside>
+    </div>
+    <footer><span id="note"></span><div><a id="treeDownload" hidden>Download hierarchy ↗</a><a id="csv">Download CSV ↓</a><a id="report" href="paper.pdf">Paper ↗</a><a href="progress.html">Run details</a><a href="https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv">Source ↗</a></div></footer>
+  </main>
+</body></html>

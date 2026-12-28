@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from atlas.editions import edition_path
+from atlas.editions import edition_path, threshold_route
 from atlas.io import HUB, PAGES, ROOT, read_json
 from atlas.web_assets import THRESHOLD_VIEWER
 
@@ -48,7 +48,6 @@ def main():
     folder=ROOT/"results"/args.snapshot
     manifest=read_json(folder/"manifest.json")
     edition=edition_path(manifest["threshold_exclusive"])
-    url=PAGES if not edition.parts else PAGES+edition.as_posix()+"/"
     public=read_json(ROOT/"docs"/edition/"atlas.json")
     assets=[*THRESHOLD_VIEWER,"atlas.json",public.get("csv","papers.csv"),"paper.pdf",
             "progress.html","progress.json",*public.get("paper_parts",[])]
@@ -59,9 +58,11 @@ def main():
         count=public.get("paper_count") or len(public["papers"])
         assets.extend(f"abstracts/{i//size}.json" for i in range(0,count,size))
     def pages_asset(name):
-        with (ROOT/"docs"/edition/name).open("rb") as stream:
+        route=threshold_route(manifest["threshold_exclusive"]) if name=="index.html" else edition
+        path=route/name
+        with (ROOT/"docs"/path).open("rb") as stream:
             local=hashlib.file_digest(stream,"sha256").hexdigest()
-        verify(url+name,local)
+        verify(PAGES+path.as_posix(),local)
     with ThreadPoolExecutor(max_workers=4) as pool:list(pool.map(pages_asset,assets))
     print("Pages files verified:",len(assets),flush=True)
     tag=args.hub_revision or "atlas-"+args.snapshot

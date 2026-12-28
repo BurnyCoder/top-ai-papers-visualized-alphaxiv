@@ -8,7 +8,7 @@ from .io import save_bytes
 THRESHOLD_VIEWER = ("date-range.js", "paper-hover.js", "atlas.css", "atlas.js", "progress.html", "index.html")
 
 
-def install_assets(target, sources):
+def install_assets(target, sources, *, entries=()):
     """Install dependencies first so each importer references the bytes actually served."""
     versions = {}
     for source in sources:
@@ -16,6 +16,15 @@ def install_assets(target, sources):
         for name, version in versions.items():
             ref = f"./{name}" if source.suffix == ".js" else name
             content = content.replace(f'"{ref}"', f'"{ref}?v={version}"')
+        if source.name == "index.html" and entries:
+            # Keep one set of versioned assets and data even when the map has two entry URLs.
+            # https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/base
+            for entry in entries:
+                relative = target.relative_to(entry, walk_up=True)
+                base = f'<base href="{relative.as_posix()}/">' if relative.parts else ""
+                page = content.replace("<head>", "<head>" + base, 1)
+                save_bytes(entry / source.name, page.encode())
+            continue
         data = content.encode()
         save_bytes(target / source.name, data)
         versions[source.name] = hashlib.sha256(data).hexdigest()[:12]

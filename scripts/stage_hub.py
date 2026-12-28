@@ -4,7 +4,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from atlas.editions import edition_path
+from atlas.editions import edition_path, threshold_route
 
 
 def main():
@@ -33,7 +33,7 @@ def main():
         threshold=manifest["threshold_exclusive"]
         route=edition_path(threshold)
         base="https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/"
-        site=base if threshold==100 else base+route.as_posix()+"/"
+        site=base+threshold_route(threshold).as_posix()+"/"
         paper=(Path("reports")/route/"paper.pdf").as_posix()
         # Both published tables remain selectable in the Hub dataset viewer.
         configs=[]
@@ -65,7 +65,7 @@ configs:
 
 **[Open the interactive map]({site}) · [Code and preregistration](https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv) · [Research paper]({paper})**
 
-The {args.snapshot} snapshot contains {manifest['count']:,} distinct research papers with strictly more than {threshold} public alphaXiv likes. Two accepted passes used different page sizes. The collection covers all subjects and includes alphaXiv-exclusive manuscripts. Titles, abstracts and authors are credited to the individual papers. Consult the linked original publications for their licenses. [Original 100-like atlas]({base}) · [Original dataset tag](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/atlas-2026-11-26)
+The {args.snapshot} snapshot contains {manifest['count']:,} distinct research papers with strictly more than {threshold} public alphaXiv likes. Two accepted passes used different page sizes. The collection covers all subjects and includes alphaXiv-exclusive manuscripts. Titles, abstracts and authors are credited to the individual papers. Consult the linked original publications for their licenses. [Original 100-like atlas]({base}over-100/) · [Original dataset tag](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/atlas-2026-11-26)
 
 Two-dimensional UMAP displays OpenAI text-embedding-3-large vectors. A separate ten-dimensional UMAP and HDBSCAN generated {r['clusters']} clusters. GPT-6 Luna named each cluster from representative evidence. {r['unassigned']:,} unassigned papers remain visible. Exact original-space neighbors are listed by public paper ID. See [the evaluation](results/{args.snapshot}/evaluation.json) for all seeds and uncertainty. This descriptive snapshot conditions on platform attention. The train split is a Hub viewer convention covering the entire census.
 

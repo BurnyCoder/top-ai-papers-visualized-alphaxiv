@@ -8,6 +8,7 @@ import json
 import os
 import re
 from runpy import run_path
+from shutil import copyfile
 from threading import Thread
 
 import httpx
@@ -16,8 +17,10 @@ import pytest
 from PIL import Image
 from playwright.sync_api import Error as BrowserError, expect, sync_playwright
 
-from atlas.full_site import install_site
-from atlas.io import read_json, save_json
+from atlas.full_site import install_site, install_viewer
+from atlas.io import ROOT, read_json, save_json
+from atlas.publish import install_web_assets
+from atlas.web_assets import THRESHOLD_VIEWER
 from atlas.umap3d import export_tiles
 from test_full_browser import StaticSiteHandler
 from test_full_release import fixture
@@ -100,6 +103,68 @@ def viewer(request):
 def _show(page, url):
     page.goto(url)
     page.wait_for_function("document.documentElement.dataset.ready === 'true'")
+
+
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
+def test_multiscale_home_and_original_edition(tmp_path, viewer):
+    """Rebuild both entry points under a project prefix, then follow real edition links."""
+    release, info = fixture(tmp_path / "snapshot")
+    docs = tmp_path / "docs"
+    site = docs / "all"
+    base = (release / "web").relative_to(site, walk_up=True).as_posix() + "/"
+    install_site(site, info["snapshot"], base=base,
+                 hierarchy="tree/manifest.json", paper_table=release / "tables/papers.parquet")
+    _hierarchy(site / "tree", info)
+    home = docs / "index.html"
+    before = home.read_bytes()
+    copyfile(ROOT / "docs/atlas.json", docs / "atlas.json")
+    install_web_assets(docs)
+    install_web_assets(docs, THRESHOLD_VIEWER)
+    assert home.read_bytes() == before
+    original = docs / "over-100/index.html"
+    saved = original.read_bytes()
+    install_viewer(site)
+    assert home.read_bytes() == before and original.read_bytes() == saved
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(StaticSiteHandler, directory=tmp_path))
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    page = viewer
+    url = f"http://127.0.0.1:{server.server_port}/docs/"
+    try:
+        for route in ("", "all/"):
+            _show(page, url + route)
+            assert page.url == url + route
+            expect(page.locator("#topicMode")).to_have_value("hierarchy")
+            expect(page.locator("#followZoom")).to_be_checked()
+            expect(page.locator("#treePanel")).to_be_visible()
+            expect(page.locator("#count")).to_have_text("48 visible")
+            expect(page.locator(".heading")).to_contain_text("Multiscale clustering")
+            assert page.locator(".brand").evaluate("a=>a.href") == url
+            assert page.locator('a[href="progress.html"]').evaluate("a=>a.href") == url + "all/progress.html"
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.locator("#year").select_option("custom")
+            page.locator("#dateFrom").fill("2020-02-29")
+            page.locator("#dateTo").fill("2020-02-29")
+            expect(page.locator("#count")).to_have_text("1 visible")
+            page.locator("#edition").select_option(label="Over 100 likes")
+            page.wait_for_url(url + "over-100/")
+            expect(page.locator("#edition")).to_have_value("100")
+            expect(page.locator("#likes")).to_have_value("101")
+            assert page.locator("#csvDownload").evaluate("a=>a.href") == url + "papers.csv"
+            assert page.locator(".brand").evaluate("a=>a.href") == url
+            page.locator("#paperTab").click()
+            page.locator("#sideBody .row").first.click()
+            assert page.url.startswith(url + "over-100/#paper=")
+            page.reload()
+            expect(page.locator("#sideBody h2")).to_be_visible()
+            page.locator("#edition").select_option("all")
+            page.wait_for_url(url)
+            expect(page.locator("#treePanel")).to_be_visible()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
 
 
 def _rim(page):
@@ -1197,6 +1262,7 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     result = audit["check_hierarchy"](viewer, reference, 4, paper, False, tmp_path)
     assert result["auto_node"] == 84 and result["support_at_auto"] == 3
     assert (tmp_path / "desktop-zoom.png").is_file()
+    assert (tmp_path / "desktop-multiscale.png").is_file()
     assert (tmp_path / "desktop-branch.png").is_file()
     assert (tmp_path / "desktop-tree.png").is_file()
     assert (tmp_path / "desktop-likes.png").is_file()

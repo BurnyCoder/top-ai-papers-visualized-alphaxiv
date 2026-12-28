@@ -21,7 +21,7 @@ export async function readPublicationDays(edition,catalog) {
   const index=edition.publication_dates,info=catalog.info;
   if(edition.snapshot!==info.snapshot || index.count!==info.count ||
      index.ordered_group_sha256!==info.ordered_group_sha256)throw Error("Publication date catalog mismatch");
-  const bytes=await catalog.bytes(new URL(index.url,location.href),{cache:"no-cache"});
+  const bytes=await catalog.bytes(new URL(index.url,document.baseURI),{cache:"no-cache"});
   if(bytes.byteLength!==4*info.count || await sha256(bytes)!==index.sha256)throw Error("Invalid publication date index");
   return new Uint32Array(bytes.buffer,bytes.byteOffset,info.count);
 }

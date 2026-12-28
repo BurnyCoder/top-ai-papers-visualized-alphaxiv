@@ -259,7 +259,8 @@ function openPaper(i){
   if(!filteredSet.has(i)){resetFields();updateFilter();}
   selected=i;tab="papers";hideTip();
   const [x,y]=toScreen(papers[i]);if(x<12||x>width-12||y<12||y>height-12){cx=papers[i].x;cy=papers[i].y;}
-  history.replaceState(null,"","#paper="+encodeURIComponent(papers[i].paper_id));renderSide();queueDraw();
+  // Keep the edition in the address even when its data comes from a different base directory.
+  history.replaceState(null,"",location.pathname+location.search+"#paper="+encodeURIComponent(papers[i].paper_id));renderSide();queueDraw();
 }
 function renderSide(){
   const b=by("sideBody");b.replaceChildren();b.scrollTop=0;
@@ -352,11 +353,12 @@ async function load(){
   showSizeKey(threshold);
   if(data.controls)enableProjectionControls(data.controls);
   by("likes").min=String(threshold+1);by("likes").value=by("likes").min;
-  const root=threshold===100?"./":"../";
+  const root=new URL("../",location.href);
+  document.querySelector(".brand").href=root;
   option("edition","all","All papers");
   for(const n of [10,20,50,100])option("edition",n,"Over "+n+" likes");
   by("edition").value=String(threshold);by("edition").hidden=false;
-  by("edition").onchange=e=>{const n=e.target.value;location.href=root+(n==="all"?"all/":n==="100"?"":"over-"+n+"/");};
+  by("edition").onchange=e=>{const n=e.target.value;location.href=new URL(n==="all"?"":"over-"+n+"/",root);};
   const subjects=new Set(),years=new Set();
   papers.forEach((p,i)=>{ids.set(p.paper_id,i);p.search=[p.title,p.paper_id,p.id,...p.authors].join(" ").toLocaleLowerCase();
     p.date??="";p.publicationDay=paperDay(p.date);

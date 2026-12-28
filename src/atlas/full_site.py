@@ -11,11 +11,14 @@ def install_viewer(target: Path):
     """Update static assets independently of the pinned metadata and numerical release."""
     target.mkdir(parents=True,exist_ok=True)
     shared, full = PACKAGE/"web", PACKAGE/"full_web"
+    # Pages serves the multiscale map at the project root and at its existing /all/ URL.
+    # Standalone exports never write into the parent of the requested destination.
+    entries = (target, target.parent) if target.parts[-2:] == ("docs", "all") else ()
     install_assets(target, [shared/"atlas.css", shared/"date-range.js", shared/"paper-hover.js",
                             full/"full.css", full/"data.js", full/"ranking.js",
                             full/"hierarchy-data.js", full/"hierarchy.js", full/"orbit.js", full/"plot.js",
                             full/"map-labels.js", full/"cluster-search.js", full/"cluster-tree.js",
-                            full/"explore.js", full/"index.html"])
+                            full/"explore.js", full/"index.html"], entries=entries)
     progress=(PACKAGE/"web"/"progress.html").read_text(encoding="utf-8")
     progress=progress.replace("'progress.json'",repr(HUB+"/resolve/main/studies/all/progress.json")).replace("3500)","60000)")
     (target/"progress.html").write_text(progress,encoding="utf-8",newline="\n")

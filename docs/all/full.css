@@ -1,3 +1,12 @@
+/* Leave room for the map and its resolution controls on small screens. */
+.heading { margin:24px 0 20px; }
+.heading .kicker { margin-bottom:5px; }
+@media (max-width:630px) {
+  .heading { margin:18px 0 14px; }
+  .heading h1 { font-size:clamp(28px,9vw,42px); }
+  .heading p:last-child { font-size:14px; margin-top:7px; }
+  .top .brand { white-space:nowrap; gap:7px; }
+}
 .toolbar .search { grid-column:auto; }
 .toolbar .search span { display:block; margin-bottom:3px; color:var(--muted); font:650 11px/1.45 system-ui; }
 .toolbar .search input { padding-left:10px; }

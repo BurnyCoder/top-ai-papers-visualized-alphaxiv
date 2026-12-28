@@ -7,8 +7,13 @@ CAPPED = {10,20}
 
 
 def edition_path(threshold):
-    """The original atlas owns the root URL; additional cutoffs each have their own route."""
-    return Path() if threshold == 100 else Path(f"over-{threshold}")
+    """Keep the original edition's reports and downloadable files at their historical paths."""
+    return Path() if threshold == 100 else threshold_route(threshold)
+
+
+def threshold_route(threshold):
+    """All four filtered maps have their own entry pages, including the original edition."""
+    return Path(f"over-{threshold}")
 
 
 def above_threshold(page):
