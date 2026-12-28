@@ -2,6 +2,10 @@
 
 28 December 2026 · All-papers viewer
 
+This review covers the initial overlay. The later
+[navigation review](2026-12-28-topic-navigation.md) covers the change from
+selecting papers through labels to opening subclusters with label buttons.
+
 The change concerns placement of existing names. The [frozen hierarchy](../posthoc/2026-12-27-hierarchy.md),
 its name evaluation, download and paper assignments stay unchanged.
 
