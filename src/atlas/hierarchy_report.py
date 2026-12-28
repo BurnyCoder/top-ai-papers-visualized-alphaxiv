@@ -292,7 +292,7 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
             f"partition. {status}")
     links = f"[First partition]({first_url})"
     if download_url:
-        links += f" · [Full tree and paths]({download_url})"
+        links = f"[Explore the map]({PAGES}all/) · {links} · [Full tree and paths]({download_url})"
     receipts = [f"[{label} · {r['completed']}]({RESULTS}posthoc-hierarchy{suffix}.json)"
                 for label, suffix, r in (("Fit", "", data), ("Pilot", "-pilot", pilot), ("Names", "-names", names),
                                          ("Audit", "-audit", audit)) if r]
@@ -332,6 +332,18 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
         sections.insert(sections.index("## Group sizes")+1,
                         "![Papers per group by resolution. Whiskers cover the fifth to 95th percentiles.](size.png)")
         links += f" · [Technical supplement]({Path(REPORT).with_name('paper.pdf').as_posix()})"
+    if download_url and (folder / "public-hierarchy-browser-verification.json").is_file():
+        check = read_json(folder / "public-hierarchy-browser-verification.json")
+        installed = read_json(folder / "posthoc-hierarchy-release.json")
+        if (check["hierarchy_manifest"] != installed["manifest"] or check["hierarchy_revision"] != installed["revision"]
+                or {r["viewport"] for r in check["browser"]} != {"desktop", "mobile"}
+                or any(r["all_points"] != fit["papers"] or r["hierarchy"]["auto_k"] != pilot["auto_k"]
+                       or r["hierarchy"]["first_k"] != first["groups"] for r in check["browser"])):
+            raise ValueError("Public verification does not cover this release")
+        sections.insert(4, f"[Desktop and phone checks]({RESULTS}public-hierarchy-browser-verification.json) · "
+                        f"[Controls and screenshots]({ROOT}docs/hierarchy-map.md) · "
+                        f"[Download checksums]({RESULTS}posthoc-hierarchy-release.json)")
+        links += " · [Map guide](docs/hierarchy-map.md)"
     introduction = (f"{LEAD} {lead}\n\n{links} · [Results and limitations]({REPORT}) · "
                     f"[Protocol]({PROTOCOL}) · [Offline pipeline](docs/hierarchy.md)")
     readme = repo / "README.md"

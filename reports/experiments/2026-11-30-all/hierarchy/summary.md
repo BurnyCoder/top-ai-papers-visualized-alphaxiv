@@ -2,9 +2,11 @@
 
 **Post hoc extension of the 2026-11-30-all snapshot.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The pilot selected 25,000 groups for automatic zoom. On fresh pairs, Qwen name matching scored 77.00% (73.50%–80.62%) with a 95% interval.
 
-[First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Full tree and paths](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release) · [Protocol and run matrix](../../../../reports/posthoc/2026-12-27-hierarchy.md) · [Reproduce the stages](../../../../docs/hierarchy.md) · [Download format](../../../../docs/hierarchy-export.md)
+[Explore the map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Full tree and paths](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release) · [Protocol and run matrix](../../../../reports/posthoc/2026-12-27-hierarchy.md) · [Reproduce the stages](../../../../docs/hierarchy.md) · [Download format](../../../../docs/hierarchy-export.md)
 
 [Technical supplement](paper.pdf) · [Methods and limitations](../../../../reports/posthoc/2026-12-27-hierarchy-methods.md)
+
+[Desktop and phone checks](../../../../results/2026-11-30-all/public-hierarchy-browser-verification.json) · [Controls and screenshots](../../../../docs/hierarchy-map.md) · [Download checksums](../../../../results/2026-11-30-all/posthoc-hierarchy-release.json)
 
 ## Recorded stages
 
