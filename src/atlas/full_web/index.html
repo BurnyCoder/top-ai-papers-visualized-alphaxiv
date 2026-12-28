@@ -65,7 +65,31 @@
         <div id="layoutScore" aria-live="polite"></div>
         <div id="viewHelp" role="status" hidden></div>
       </section>
-      <aside class="side" aria-label="Explore topics and papers"><div class="tabs" role="group" aria-label="Browse by"><button id="paperTab" aria-pressed="true" disabled>Papers</button><button id="topicTab" aria-pressed="false" disabled>Topics</button></div><div class="sidebody" id="side" aria-live="polite"></div></aside>
+      <aside class="side" aria-label="Explore topics and papers">
+        <div class="tabs" role="group" aria-label="Browse by">
+          <button id="treeTab" aria-pressed="false" aria-controls="treePanel" hidden>
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M4 5v8h5M4 8h5"/><rect x="2" y="1" width="4" height="4" rx="1"/><rect x="9" y="6" width="4" height="4" rx="1"/><rect x="9" y="11" width="4" height="4" rx="1"/>
+            </svg> Tree
+          </button>
+          <button id="paperTab" aria-pressed="true" disabled>Papers</button>
+          <button id="topicTab" aria-pressed="false" disabled>Topics</button>
+        </div>
+        <section id="treePanel" aria-labelledby="treeTitle" hidden>
+          <div class="tree-head">
+            <div class="tree-title"><h2 id="treeTitle">Cluster tree</h2>
+              <button id="treeUp" type="button" class="textbutton" hidden>↑ Up</button>
+              <button id="treeHome" type="button" class="textbutton">Overview</button>
+            </div>
+            <p>Arrows expand branches. Names zoom the map.</p>
+            <div class="tree-key"><span><i class="tree-dot"></i> On map</span>
+              <span title="Counts include all branches and respect paper filters">Papers</span></div>
+            <div id="treeStatus" role="status"></div>
+          </div>
+          <ul id="treeList" aria-label="Cluster hierarchy"></ul>
+        </section>
+        <div class="sidebody" id="side" aria-live="polite"></div>
+      </aside>
     </div>
     <footer><span id="note"></span><div><a id="treeDownload" hidden>Download hierarchy ↗</a><a id="csv">Download CSV ↓</a><a href="progress.html">Run details</a><a href="https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv">Source ↗</a></div></footer>
   </main>

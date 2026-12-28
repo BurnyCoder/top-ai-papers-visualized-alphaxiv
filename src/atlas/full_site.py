@@ -13,7 +13,7 @@ def install_viewer(target: Path):
     shared, full = PACKAGE/"web", PACKAGE/"full_web"
     install_assets(target, [shared/"atlas.css", shared/"date-range.js", full/"full.css", full/"data.js",
                             full/"hierarchy-data.js", full/"hierarchy.js", full/"orbit.js", full/"plot.js",
-                            full/"map-labels.js", full/"explore.js", full/"index.html"])
+                            full/"map-labels.js", full/"cluster-tree.js", full/"explore.js", full/"index.html"])
     progress=(PACKAGE/"web"/"progress.html").read_text(encoding="utf-8")
     progress=progress.replace("'progress.json'",repr(HUB+"/resolve/main/studies/all/progress.json")).replace("3500)","60000)")
     (target/"progress.html").write_text(progress,encoding="utf-8",newline="\n")

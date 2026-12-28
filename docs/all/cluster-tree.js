@@ -1,0 +1,171 @@
+// Indented hierarchy with independent disclosure and map controls. Keep the native
+// list/button semantics from https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/.
+const el=id=>document.getElementById(id);
+const fmt=new Intl.NumberFormat("en-US");
+const maxDepth=5;
+
+function item(tag,cls,text){
+  const node=document.createElement(tag);
+  if(cls)node.className=cls;
+  if(text!==undefined)node.textContent=text;
+  return node;
+}
+
+export class ClusterTree {
+  constructor(api,included,activate){
+    this.api=api;this.included=included;this.activate=activate;
+    this.list=el("treeList");this.status=el("treeStatus");this.ticket=0;
+    el("treeHome").onclick=()=>{this.cancel();this.overview();this.draw();this.list.scrollTop=0;};
+    el("treeUp").onclick=()=>{
+      this.cancel();
+      const previous=this.root;
+      this.root=this.tree.parents[previous]||null;
+      if(this.root!==null)this.expanded.add(this.root);
+      this.draw(previous);
+    };
+    this.list.onkeydown=event=>this.move(event);
+  }
+  cancel(){
+    this.ticket++;this.status.textContent="";
+  }
+  overview(){
+    const {manifest,n,roots,first,parents}=this.tree;
+    this.root=null;this.expanded=new Set();
+    // Reveal the broadest preset and at least one generation in each available root.
+    const broad=Math.min(...manifest.presets.map(p=>p.k));
+    for(let id=Math.max(first,2*n-broad);id<parents.length;id++)this.expanded.add(id);
+    for(const id of roots)if(id>=first)this.expanded.add(id);
+  }
+  invalidate(){this.dirty=true;}
+  snapshot(){
+    return {root:this.root,expanded:new Set(this.expanded),scrollTop:this.list.scrollTop};
+  }
+  render(tree,{locate,restore}={}){
+    this.cancel();
+    if(this.tree!==tree){
+      this.tree=tree;this.overview();this.current=null;
+      this.counts=new Uint32Array(tree.parents.length);this.invalidate();
+    }
+    const current=tree.branch?.id??null;
+    const changed=current!==this.current;
+    this.current=current;
+    if(restore){
+      this.root=restore.root;this.expanded=restore.expanded;
+      this.draw();this.list.scrollTop=restore.scrollTop;return;
+    }
+    if(changed&&current===null){this.overview();this.list.scrollTop=0;}
+    const target=locate??(changed?current:null);
+    if(target!==null)this.reveal(target);
+    this.draw(target);
+  }
+  reveal(id){
+    // Recenter deep paths instead of narrowing the text column at every generation.
+    const path=[id];
+    for(let parent=this.tree.parents[id];parent;parent=this.tree.parents[parent])path.push(parent);
+    // A leaf needs only its own row. Reserve the next generation for a cluster.
+    const depth=path.length-1,needed=depth+(id>=this.tree.n?1:0);
+    this.root=needed>maxDepth?path[2]:null;
+    for(const node of path)if(this.tree.children(node))this.expanded.add(node);
+  }
+  async choose(id,depth,zoom){
+    this.cancel();
+    if(!zoom&&this.expanded.has(id)&&depth<maxDepth)this.expanded.delete(id);
+    else{
+      const ticket=this.ticket;
+      // Validate before moving the map. A later collapse, filter or tab change
+      // supersedes this action even if the same download completes successfully.
+      if(id>=this.tree.n&&!this.tree.children(id)){
+        this.status.textContent="Loading finer topics…";
+        try{await this.tree.ensureLower();}
+        catch{
+          if(ticket===this.ticket)this.status.textContent="Could not load this branch. Select it again to retry.";
+          return;
+        }
+        if(ticket!==this.ticket)return;
+        this.status.textContent="";
+      }
+      if(zoom){this.activate(id);return;}
+      if(depth===maxDepth)this.reveal(id);
+      this.expanded.add(id);
+    }
+    this.draw(id,true);
+  }
+  draw(target,focus=false){
+    const {tree,list}=this;
+    if(this.dirty||this.lower!==tree.lowerPairs){
+      tree.rollup(this.included,this.counts);
+      this.lower=tree.lowerPairs;this.dirty=false;
+    }
+    el("treeUp").hidden=this.root===null;
+    const roots=this.root===null?tree.roots:[this.root];
+    list.replaceChildren(...roots.map(id=>this.branch(id,0)));
+    if(target==null)return;
+    const row=list.querySelector('li[data-node="'+target+'"] > .tree-row');
+    if(!row)return;
+    // Scroll only the panel. Selecting a name on a phone should leave the map in view.
+    const top=row.getBoundingClientRect().top-list.getBoundingClientRect().top;
+    if(top<0||top+100>list.clientHeight)list.scrollTop+=top-list.clientHeight*.3;
+    if(focus)row.querySelector("button").focus({preventScroll:true});
+  }
+  branch(id,depth){
+    const {tree}=this,leaf=id<tree.n,li=item("li"),row=item("div","tree-row");
+    const children=tree.children(id),open=depth<maxDepth&&this.expanded.has(id)&&!!children;
+    const label=tree.label(id),count=this.counts[id];
+    li.dataset.node=id;li.append(row);
+    const slot=tree.slots[id];
+    if(tree.ids[slot]===id&&tree.counts[slot]&&(!tree.match||tree.match[slot])){
+      row.classList.add("on-map");row.style.setProperty("--color","rgb("+tree.color(id)+")");
+    }
+    if(leaf)row.append(item("span","tree-leaf"));
+    else{
+      const toggle=item("button","tree-toggle");
+      toggle.type="button";toggle.setAttribute("aria-expanded",String(open));
+      toggle.setAttribute("aria-label",(open?"Collapse ":"Expand ")+label);
+      toggle.onclick=()=>this.choose(id,depth,false);
+      row.append(toggle);
+    }
+    const link=item("button","tree-link"),name=item("span","tree-name",label);
+    link.type="button";link.disabled=!count;
+    if(id===this.current)link.setAttribute("aria-current","true");
+    link.onclick=()=>this.choose(id,depth,true);
+    const total=item("span","tree-count",fmt.format(count));
+    total.title=total.textContent+(count===1?" matching paper":" matching papers")+" across all branches";
+    // The single top node is the entire collection, even when the sampled name
+    // describes only one field. Keep that name visible with its provenance.
+    if(!leaf&&!tree.parents[id]&&tree.roots.length===1){
+      const root=item("span","tree-catalog",count===tree.n?"All papers":"All matching papers");
+      const sample=item("small",null,"Qwen label · ");
+      sample.append(name);root.append(sample);
+      link.append(item("i","tree-dot"),root,total);
+    }else link.append(item("i","tree-dot"),name,total);
+    row.append(link);
+    if(leaf){
+      // Fetch light metadata only for the paper leaves actually in the outline.
+      this.api.paper(id).then(paper=>{name.textContent=paper[2];}).catch(()=>{ /* Keep the row ID. */ });
+    }
+    if(open){
+      const group=item("ul");
+      for(const child of children)group.append(this.branch(child,depth+1));
+      li.append(group);
+    }
+    return li;
+  }
+  move(event){
+    // Native Tab/Enter/Space still work. Arrow keys move between visible rows.
+    const row=event.target.closest(".tree-row");
+    if(!row||!event.key.startsWith("Arrow"))return;
+    const toggle=row.querySelector(".tree-toggle"),open=toggle?.getAttribute("aria-expanded")==="true";
+    const rows=[...this.list.querySelectorAll(".tree-row")];
+    let dest;
+    event.preventDefault();
+    if(event.key==="ArrowLeft"){
+      if(open){toggle.click();return;}
+      dest=row.parentElement.parentElement.closest("li")?.firstElementChild;
+    }else if(event.key==="ArrowRight"){
+      if(!toggle)return;
+      if(!open){toggle.click();return;}
+      dest=rows[rows.indexOf(row)+1];
+    }else dest=rows[rows.indexOf(row)+(event.key==="ArrowDown"?1:-1)];
+    dest?.querySelector("button:enabled")?.focus();
+  }
+}

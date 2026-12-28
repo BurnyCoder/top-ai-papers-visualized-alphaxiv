@@ -53,7 +53,7 @@ export async function readHierarchy(url,api){
 class Hierarchy {
   constructor(manifest,bytes,base,upper,names){
     const {count:n,auto_k:auto,components}=manifest,first=2*n-auto;
-    this.manifest=manifest;this.bytes=bytes;this.base=base;this.names=names;
+    this.manifest=manifest;this.bytes=bytes;this.base=base;this.names=names;this.upper=upper;
     this.n=n;this.auto=auto;this.first=first;
     this.parents=new Uint32Array(2*n-components);
     this.slots=new Uint32Array(this.parents.length);
@@ -66,6 +66,11 @@ class Hierarchy {
     }
     check(distinct===auto);
     connect(upper,first,this.parents,this.slots);
+    // The highest ID alone is insufficient for a disconnected forest.
+    this.roots=[];
+    for(const id of this.boundary)if(!this.parents[id])this.roots.push(id);
+    for(let id=first;id<this.parents.length;id++)if(!this.parents[id])this.roots.push(id);
+    check(this.roots.length===components);
     // Both upper nodes and multi-paper boundary nodes require names.
     const named=id=>{
       if(id<n)return;
@@ -84,7 +89,8 @@ class Hierarchy {
     const {n,auto,first}=this;
     const [lower,words]=await Promise.all([this.bytes("lower"),this.bytes("keywords")]);
     const parents=this.parents.slice();
-    connect(integers(lower,2*(n-auto)),n,parents);
+    const pairs=integers(lower,2*(n-auto));
+    connect(pairs,n,parents);
     const roots=new Uint32Array(first);
     for(let id=first-1;id>=0;id--){
       const parent=parents[id];
@@ -96,11 +102,32 @@ class Hierarchy {
     let lines=0;
     for(let i=0;i<words.length;i++)if(words[i]===10)offsets[++lines]=i+1;
     check(lines===n-auto&&offsets[lines]===words.length);
-    this.words=words;this.offsets=offsets;this.parents=parents;
+    this.words=words;this.offsets=offsets;this.parents=parents;this.lowerPairs=pairs;
+  }
+  ensureLower(){
+    return this.lower??=this.loadLower().catch(error=>{this.lower=null;throw error;});
   }
   async prepare(k){
-    if(k>this.auto&&k<this.n)
-      await (this.lower??=this.loadLower().catch(error=>{this.lower=null;throw error;}));
+    if(k>this.auto&&k<this.n)await this.ensureLower();
+  }
+  // Each pair occupies one row in the same linkage used by the resolution control.
+  children(id){
+    if(id<this.n)return null;
+    const upper=id>=this.first,pairs=upper?this.upper:this.lowerPairs;
+    const offset=2*(id-(upper?this.first:this.n));
+    return pairs?.subarray(offset,offset+2);
+  }
+  // Count across branches, before the topic selection, so users can compare siblings.
+  // Read just the automatic boundary until someone requests a finer split.
+  rollup(included,counts){
+    counts.fill(0);
+    const {upper,lowerPairs,first,n,base}=this;
+    for(let i=0;i<n;i++)if(included(i))counts[lowerPairs?i:base[i]]++;
+    function sum(pairs,id){
+      for(let j=0;j<pairs.length;j+=2)counts[id++]=counts[pairs[j]]+counts[pairs[j+1]];
+    }
+    if(lowerPairs)sum(lowerPairs,n);
+    sum(upper,first);
   }
   label(id){
     if(id<this.n)return "Paper #"+id;
@@ -164,6 +191,7 @@ class Hierarchy {
     if(repaint&&split)this.firstChild=ids.find(id=>this.parents[id]===split);
     counts.fill(0);totals.fill(0);
     const match=query?new Uint8Array(this.k):null;
+    this.match=match;
     if(match)for(let s=0;s<this.k;s++)match[s]=this.label(ids[s]).toLowerCase().includes(query);
     let displayed=0;
     for(let i=0;i<this.n;i++){
