@@ -97,12 +97,169 @@ def _show(page, url):
     page.wait_for_function("document.documentElement.dataset.ready === 'true'")
 
 
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
+def test_click_cluster_name_opens_exact_children_and_back_restores_view(hierarchy_url, viewer):
+    """Drill by node, even when two labels have the same text, and return level by level."""
+    page = viewer
+    _show(page, hierarchy_url)
+    labels = page.locator("#mapLabels")
+    back = page.locator("#branchBack")
+    canvas = page.locator("#canvas")
+
+    def open_label(node):
+        label = labels.locator(f'button[data-node="{node}"]')
+        expect(label).to_be_visible()
+        if page.viewport_size["width"] < 400:
+            label.tap()
+        else:
+            label.click()
+
+    def snapshot():
+        # Center the entire plot. A fractional pixel at the viewport edge can clip
+        # the last row of the screenshot even when the canvas pixels are identical.
+        expect(labels.locator("button")).to_have_count(2)
+        canvas.evaluate("el=>el.scrollIntoView({block:'center'})")
+        page.mouse.move(1, 1)
+        return canvas.screenshot()
+
+    before = snapshot()
+    expect(page.locator("#labelHint")).to_contain_text("subclusters")
+    open_label(93)
+    expect(page.locator("#activeCut")).to_have_text("3 clusters")
+    expect(page.locator("#followZoom")).not_to_be_checked()
+    expect(page.locator("#count")).to_have_text("32 visible")
+    expect(page.locator("#clearBranch")).to_contain_text("Group 93")
+    expect(page.locator("#topicTab")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#side .topic-row")).to_have_count(2)
+    expect(page.locator("#side h2")).to_have_text("Group 93")
+    expect(labels.locator("button")).to_have_count(2)
+    assert set(labels.locator("button").all_text_contents()) == {"Group 90", "Group 91"}
+    page.wait_for_function("Number(document.querySelector('#canvas').dataset.zoom) > 1")
+    colors = page.locator("#side .topic-swatch").evaluate_all("els=>els.map(e=>e.style.backgroundColor)")
+    assert len(set(colors)) == 2
+    assert set(colors) == set(labels.locator("button").evaluate_all(
+        "els=>els.map(e=>getComputedStyle(e,'::before').backgroundColor)"))
+    middle = snapshot()
+    open_label(90)
+    expect(page.locator("#count")).to_have_text("16 visible")
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    expect(labels.locator("button")).to_have_text(["Shared name", "Shared name"])
+    open_label(85)
+    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(page.locator("#activeCut")).to_have_text("11 clusters")
+    expect(page.locator("#side .topic-row")).to_have_count(2)
+    assert set(page.locator("#side .topic-name").all_text_contents()) == {"Words 74", "Words 75"}
+    back.click()
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    expect(page.locator("#count")).to_have_text("16 visible")
+    back.click()
+    expect(page.locator("#count")).to_have_text("32 visible")
+    expect(page.locator("#activeCut")).to_have_text("3 clusters")
+    assert snapshot() == middle
+    back.click()
+    expect(page.locator("#followZoom")).to_be_checked()
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(back).to_be_hidden()
+    expect(canvas).to_have_attribute("data-zoom", "1")
+    assert snapshot() == before
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_label_gestures_filters_keyboard_3d_and_original(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    names = page.locator("#mapLabels")
+    label = names.locator('[data-node="93"]')
+    expect(label).to_be_visible()
+    label.hover()
+    page.mouse.down()
+    box = label.bounding_box()
+    page.mouse.move(box["x"]+box["width"]/2+40, box["y"]+10, steps=4)
+    page.mouse.up()
+    expect(page.locator("#branchBack")).to_be_hidden()
+    expect(page.locator("#count")).to_have_text("48 visible")
+    page.locator("#fit").click()
+    page.locator("#mode3").click()
+    expect(page.locator("#canvas")).to_have_attribute("data-view", "3d")
+    page.locator("#canvas").press("ArrowRight")
+    page.locator("#subject").select_option("cs.AI")
+    expect(page.locator("#count")).to_have_text("16 visible")
+    label.press("Enter")
+    expect(page.locator("#count")).to_have_text("11 visible")
+    expect(page.locator("#activeCut")).to_have_text("3 clusters")
+    expect(page.locator("#side .topic-row")).to_have_count(2)
+    expect(page.locator("#subject")).to_have_value("cs.AI")
+    page.locator("#branchBack").click()
+    expect(page.locator("#count")).to_have_text("16 visible")
+    expect(page.locator("#followZoom")).to_be_checked()
+    page.locator("#reset").click()
+    page.locator("#mode2").click()
+    page.locator("#topicMode").select_option("original")
+    expect(page.locator("#labelHint")).to_have_text("Select a name to zoom in.")
+    names.get_by_role("button", name="Optical fields", exact=True).click()
+    expect(page.locator("#count")).to_have_text("20 visible")
+    expect(page.locator("#side h2")).to_have_text("Optical fields")
+    page.locator("#branchBack").click()
+    expect(page.locator("#count")).to_have_text("48 visible")
+
+
+def test_open_label_waits_for_lower_tree_and_handles_paper_children(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    names = page.locator("#mapLabels")
+    page.locator("#preset").select_option("6")
+    page.route("**/tree/lower.gz", lambda route: route.fulfill(status=503))
+    names.locator('[data-node="84"]').click()
+    expect(page.locator("#retryCut")).to_be_visible()
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(page.locator("#branchBack")).to_be_hidden()
+    page.unroute("**/tree/lower.gz")
+    page.locator("#retryCut").click()
+    expect(page.locator("#activeCut")).to_have_text("12 clusters")
+    expect(page.locator("#count")).to_have_text("8 visible")
+    names.locator('[data-node="72"]').click()
+    expect(page.locator("#count")).to_have_text("4 visible")
+    expect(names.locator("button")).to_have_count(2)
+    names.locator('[data-node="48"]').click()
+    expect(page.locator("#count")).to_have_text("2 visible")
+    expect(page.locator("#side .paper-row")).to_have_count(2)
+    expect(names.locator("button")).to_have_count(0)
+    expect(page.locator("#labelHint")).to_be_hidden()
+    page.locator("#clearBranch").click()
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    expect(page.locator("#followZoom")).not_to_be_checked()
+    expect(page.locator("#branchBack")).to_be_hidden()
+
+
+def test_filter_cancels_pending_label_without_losing_the_download(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#preset").select_option("6")
+    pending = []
+    page.route("**/tree/lower.gz", lambda route: pending.append(route))
+    with page.expect_request("**/tree/lower.gz"):
+        page.locator('#mapLabels button[data-node="84"]').click()
+    page.locator("#subject").select_option("cs.AI")
+    with page.expect_request_finished(lambda request: request.url.endswith("/tree/lower.gz")):
+        pending.pop().continue_()
+    expect(page.locator("#cutCount")).to_have_value("6")
+    expect(page.locator("#count")).to_have_text("16 visible")
+    expect(page.locator("#branchBack")).to_be_hidden()
+    page.locator('#mapLabels button[data-node="85"]').click()
+    expect(page.locator("#activeCut")).to_have_text("11 clusters")
+    expect(page.locator("#count")).to_have_text("3 visible")
+    assert not pending
+
+
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas-phone"])
-def test_map_names_follow_visible_groups_and_allow_picking(hierarchy_url, viewer):
+def test_map_names_follow_visible_groups_and_receive_clicks(hierarchy_url, viewer):
     """The same on-map names must work for WebGL, canvas fallback and branch filters."""
     page = viewer
     _show(page, hierarchy_url)
-    labels = page.locator("#mapLabels span")
+    labels = page.locator("#mapLabels button")
     toggle = page.get_by_role("checkbox", name="Cluster names")
     expect(toggle).to_be_checked()
     expect(labels).to_have_count(2)
@@ -110,7 +267,7 @@ def test_map_names_follow_visible_groups_and_allow_picking(hierarchy_url, viewer
     check_labels = run_path("scripts/check_full_pages.py")["check_labels"]
     assert len(check_labels(page)) == 2
     # A real obstruction must still fail after scrolling and waiting for layout.
-    blocker = page.add_style_tag(content="#mapLabels span { pointer-events: auto }")
+    blocker = page.add_style_tag(content="#mapLabels button { pointer-events: none }")
     with pytest.raises(BrowserError, match="Invalid map label"):
         check_labels(page)
     blocker.evaluate("style => style.remove()")
@@ -168,7 +325,7 @@ def test_label_anchors_move_with_the_camera(hierarchy_url, viewer):
     page = viewer
     _show(page, hierarchy_url)
     canvas = page.locator("#canvas")
-    labels = page.locator("#mapLabels span")
+    labels = page.locator("#mapLabels button")
     page.locator("#preset").select_option("6")
     expect(labels.first).to_be_visible()
     page.locator("#topic").fill("Group 86")
@@ -177,7 +334,7 @@ def test_label_anchors_move_with_the_camera(hierarchy_url, viewer):
     label = labels.first
     before = label.bounding_box()
     canvas.press("ArrowRight")
-    page.wait_for_function("""old => document.querySelector('#mapLabels span')
+    page.wait_for_function("""old => document.querySelector('#mapLabels button')
                            ?.getBoundingClientRect().left < old - 30""", arg=before["x"])
     for _ in range(12):
         canvas.press("ArrowRight")
@@ -194,7 +351,7 @@ def test_label_anchors_move_with_the_camera(hierarchy_url, viewer):
     # A quarter rotation projects the planar fixture onto a single vertical line.
     page.wait_for_function("""() => {
         const plot = document.querySelector('#plot').getBoundingClientRect();
-        const names = [...document.querySelectorAll('#mapLabels span')];
+        const names = [...document.querySelectorAll('#mapLabels button')];
         return names.length >= 2 && names.every(name => {
             const box = name.getBoundingClientRect();
             return Math.abs(box.left + box.width/2 - plot.left - plot.width/2) < 2;
@@ -369,12 +526,11 @@ def test_all_cuts_match_forward_replay(hierarchy_url, viewer):
         const {readHierarchy} = await import('./hierarchy-data.js');
         const api = new Catalog(new URL('web/', location.href), await (await fetch('web/catalog.json')).json());
         const tree = await readHierarchy(new URL('tree/manifest.json', location.href), api);
-        const plot = {colors: new Uint8Array(3*tree.n), upload(){}};
         const rows = Array.from({length:tree.n}, (_, i) => i);
         const cuts = [];
         for(let k=tree.n;k>=tree.manifest.components;k--){
             await tree.prepare(k);
-            tree.cut(k,plot);
+            tree.cut(k);
             cuts.push(rows.map(i => tree.group(i)));
         }
         return cuts;
@@ -418,6 +574,10 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     result = audit["check_hierarchy"](viewer, reference, 4, paper, False, tmp_path)
     assert result["auto_node"] == 84 and result["support_at_auto"] == 3
     assert (tmp_path / "desktop-zoom.png").is_file()
+    assert (tmp_path / "desktop-branch.png").is_file()
+    assert result["drill"]["papers"] == 32
+    assert {r["node"] for r in result["drill"]["children"]} == {90, 91}
+    assert result["drill"]["zoom"] > result["drill"]["restored_zoom"]
     assert result["manual_k"] == 12 and result["singleton"] == 4
     assert {label["name"] for label in result["broad_labels"]} == {"Group 92", "Group 93"}
     assert all(84 <= label["node"] <= 89 for label in result["auto_labels"])

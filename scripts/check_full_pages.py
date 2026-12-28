@@ -117,20 +117,26 @@ def hierarchy_reference(folder, url, info, *, names=False):
     if len(raw)!=4*n:
         raise ValueError("Published hierarchy assignments failed verification")
     labels=np.frombuffer(raw,dtype="<u4")
-    if np.unique(labels).size!=auto or labels.max()>=2*n-auto:
+    ids,counts=np.unique(labels,return_counts=True)
+    if ids.size!=auto or labels.max()>=2*n-auto:
         raise ValueError("Unexpected number or IDs of hierarchy clusters")
     ref=dict(manifest=manifest,revision=release["revision"],url=url,first=first,labels=labels)
     if names:
         children=np.frombuffer(resource("upper"),dtype="<u4")
         ref["parents"]={int(child):2*n-auto+i//2 for i,child in enumerate(children)}
         ref["names"]=json.loads(resource("names"))
+        # Replay the frozen merges forward to count papers independently of the viewer.
+        sizes=dict(zip(ids.tolist(),counts.tolist(),strict=True))
+        for i,(a,b) in enumerate(children.reshape(-1,2)):
+            sizes[2*n-auto+i]=sizes[int(a)]+sizes[int(b)]
+        ref["sizes"]=sizes
     return ref
 
 
 def check_labels(page, reference=None, k=None):
     """Verify rendered boxes and independently replay upper merges for their anchor papers."""
     expect(page.get_by_role("checkbox",name="Cluster names")).to_be_checked()
-    labels=page.locator("#mapLabels span")
+    labels=page.locator("#mapLabels button")
     expect(labels.first).to_be_visible(timeout=45000)
     # The mobile controls can reflow when the download message disappears. Wait
     # for stable bounds before hit testing in viewport coordinates.
@@ -145,7 +151,7 @@ def check_labels(page, reference=None, k=None):
             const r=el.getBoundingClientRect();
             const target=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
             const overlap=boxes.find(b=>r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top);
-            if(target?.id!=='canvas' || r.left<plot.left || r.right>plot.right ||
+            if(target!==el || r.width<24 || r.height<24 || r.left<plot.left || r.right>plot.right ||
                r.top<plot.top || r.bottom>plot.bottom || el.scrollWidth>el.clientWidth || overlap)
                 throw Error('Invalid map label '+JSON.stringify({name:el.textContent,r,plot,overlap,
                     target:target?.id,screen:[innerWidth,innerHeight],width:[el.scrollWidth,el.clientWidth]}));
@@ -164,6 +170,53 @@ def check_labels(page, reference=None, k=None):
             if item["node"]!=node or node<n or item["name"]!=reference["names"][str(node)]["name"]:
                 raise ValueError("Map label disagrees with the verified membership or name")
     return rows
+
+
+def check_expand(page,reference,labels,broad,mobile,shots):
+    """Activate a real annotation, compare both children with the linkage and return."""
+    n=reference["manifest"]["count"]
+    # Use the guide's example when available and the largest labeled group on other editions.
+    item=max(labels,key=lambda x:(x["name"]=="Large Language Models",reference["sizes"][x["node"]]))
+    node=item["node"]
+    k=2*n-node
+    expected={child for child,parent in reference["parents"].items() if parent==node}
+    if len(expected)!=2:raise ValueError("Selected label requires two verified children")
+    canvas=page.locator("#canvas")
+    before=canvas.get_attribute("data-zoom")
+    button=page.locator(f'#mapLabels button[data-node="{node}"]')
+    if mobile:button.tap()
+    else:button.click()
+    expect(page.locator("#activeCut")).to_have_text(f"{k:,} clusters",timeout=45000)
+    expect(page.locator("#followZoom")).not_to_be_checked()
+    expect(page.locator("#count")).to_have_text(f"{reference['sizes'][node]:,} visible")
+    expect(page.locator("#side h2")).to_have_text(item["name"])
+    expect(page.locator("#side .topic-row")).to_have_count(2)
+    page.wait_for_function("old=>Number(document.querySelector('#canvas').dataset.zoom)>old",arg=float(before))
+    after=float(canvas.get_attribute("data-zoom"))
+    page.mouse.move(1,1)
+    children=check_labels(page,reference,k)
+    if {r["node"] for r in children}!=expected:
+        raise ValueError("Click opened the wrong subcluster labels")
+    for child in children:
+        group=child["node"]
+        row=page.locator(f'#side .topic-row[data-node="{group}"]')
+        expect(row.locator(".topic-name")).to_have_text(child["name"])
+        child["papers"]=reference["sizes"][group]
+        expect(row.locator(".topic-stats")).to_contain_text(f"{child['papers']:,} papers")
+    if not page.evaluate("document.documentElement.scrollWidth <= innerWidth"):
+        raise ValueError("The focused branch overflows the viewport")
+    page.screenshot(path=shots/("mobile-branch.png" if mobile else "desktop-branch.png"),full_page=True)
+    back=page.locator("#branchBack")
+    if mobile:back.tap()
+    else:back.click()
+    expect(back).to_be_hidden()
+    expect(page.locator("#followZoom")).to_be_checked()
+    expect(page.locator("#activeCut")).to_have_text(f"{broad:,} cluster"+("s" if broad!=1 else ""))
+    expect(page.locator("#count")).to_have_text(f"{n:,} visible")
+    expect(canvas).to_have_attribute("data-zoom",before)
+    expect(button).to_be_visible(timeout=45000)
+    return dict(parent=item,papers=reference["sizes"][node],k=k,children=children,
+                zoom=after,restored_zoom=float(before),gesture="tap" if mobile else "click")
 
 
 def check_hierarchy(page, reference, row, paper, mobile, shots):
@@ -200,8 +253,9 @@ def check_hierarchy(page, reference, row, paper, mobile, shots):
         annotations["broad_labels"]=check_labels(page,reference,broad)
         toggle=page.get_by_role("checkbox",name="Cluster names")
         toggle.uncheck()
-        expect(page.locator("#mapLabels span")).to_have_count(0)
+        expect(page.locator("#mapLabels button")).to_have_count(0)
         toggle.check()
+        annotations["drill"]=check_expand(page,reference,annotations["broad_labels"],broad,mobile,shots)
     canvas.press("+")
     zoom=min(auto,int(broad*1.5**2+.5))
     at(zoom)
@@ -240,7 +294,7 @@ def check_hierarchy(page, reference, row, paper, mobile, shots):
     at(n)
     if annotations:
         expect(page.get_by_role("checkbox",name="Cluster names")).to_be_disabled()
-        expect(page.locator("#mapLabels span")).to_have_count(0)
+        expect(page.locator("#mapLabels button")).to_have_count(0)
     expect(current).to_have_attribute("data-node",str(row))
     expect(current).to_contain_text(paper["title"])
     expect(page.locator("#side .paper-row")).to_have_count(10,timeout=45000)
@@ -287,7 +341,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                 link=page.locator("#report")
                 if display_only:expect(link).to_have_text("Seed 42 results ↗")
                 else:expect(link).to_have_attribute("href","paper.pdf")
-                if names:expect(page.locator("#mapLabels span").first).to_be_visible(timeout=45000)
+                if names:expect(page.locator("#mapLabels button").first).to_be_visible(timeout=45000)
                 page.screenshot(path=shots/("mobile.png" if mobile else "desktop.png"),full_page=True)
                 groups=check_hierarchy(page,tree,int(rank[0]),highest,mobile,shots) if tree else None
                 ranges = check_publication_dates(page, web.parent/"tables"/"papers.parquet")
@@ -331,7 +385,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
         result.update(xyz_revision=xyz_receipt["revision"],layouts=[*result["layouts"],"umap-3d"])
     if tree:
         result.update(hierarchy_manifest=tree["url"],hierarchy_revision=tree["revision"])
-        receipt="public-hierarchy-labels-verification.json" if names else "public-hierarchy-browser-verification.json"
+        receipt="public-hierarchy-navigation-verification.json" if names else "public-hierarchy-browser-verification.json"
         save_json(folder/receipt,result)
     elif xyz:
         save_json(folder/"public-umap-3d-browser-verification.json",result)
@@ -351,7 +405,7 @@ if __name__=="__main__":
     cli.add_argument("--display-only",action="store_true",help="Verify the pinned single-seed edition")
     cli.add_argument("--umap-3d",action="store_true",help="Verify the pinned 3D extension in desktop and touch browsers")
     cli.add_argument("--hierarchy",metavar="MANIFEST_URL",help="Wait for this hierarchy URL and verify the release")
-    cli.add_argument("--cluster-names",action="store_true",help="Verify overlay geometry, picking, names and membership")
+    cli.add_argument("--cluster-names",action="store_true",help="Verify name placement, parent and child membership, zoom and Back")
     cli.add_argument("--artifacts",help="External numeric archive for the 3D extension")
     args=cli.parse_args()
     folder=RESULTS/args.snapshot
