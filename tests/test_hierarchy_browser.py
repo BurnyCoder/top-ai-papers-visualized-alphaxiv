@@ -1205,6 +1205,9 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     assert [r["likes"] for r in result["search"]["rows"]] == [3412, 1724]
     assert [r["likes"] for r in result["search"]["filtered_rows"]] == [3411, 1722]
     assert len(result["tree"]["rows"]) == 6 and result["tree"]["split_k"] == 3
+    for key in ("rows", "filtered_rows"):
+        assert [r["node"] for r in result["tree"][key] if r["parent"] == 92] == [89, 88]
+    assert result["drill"]["tree_order"] == [91, 90]
     assert result["drill"]["papers"] == 32
     assert {r["node"] for r in result["drill"]["children"]} == {90, 91}
     assert result["drill"]["zoom"] > result["drill"]["restored_zoom"]

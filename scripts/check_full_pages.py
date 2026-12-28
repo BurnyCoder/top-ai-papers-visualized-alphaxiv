@@ -229,8 +229,13 @@ def check_labels(page, reference=None, k=None):
     return rows
 
 
+def ranked_siblings(nodes,sizes,totals):
+    """Order a single parent's children using the independently summed paper table."""
+    return sorted(nodes,key=lambda node:(totals[node],sizes[node],node),reverse=True)
+
+
 def check_tree(page,reference,broad,mobile):
-    """Check each displayed edge, count and map marker independently of the viewer."""
+    """Check each displayed edge, sibling rank, count and map marker before and after filtering."""
     n=reference["manifest"]["count"]
     parents,sizes=reference["parents"],reference["sizes"]
     page.locator("#treeTab").click()
@@ -238,7 +243,7 @@ def check_tree(page,reference,broad,mobile):
     outline=page.locator("#treeList")
     expect(outline).to_be_visible()
     expect(page.locator(".tree-key")).to_contain_text("Total likes")
-    rows=outline.evaluate("""list=>{
+    read_rows="""list=>{
         if(list.scrollWidth>list.clientWidth)throw Error('Tree overflows the panel');
         return [...list.querySelectorAll('li')].map(li=>{
             const parent=li.parentElement.closest('li');
@@ -251,21 +256,38 @@ def check_tree(page,reference,broad,mobile):
                     name:row.querySelector('.tree-name').textContent,papers:Number(count),likes:Number(likes),
                     expanded:button?.getAttribute('aria-expanded')==='true',on_map:row.classList.contains('on-map')};
         });
-    }""")
-    ids={row["node"] for row in rows}
+    }"""
     roots=sizes.keys()-parents.keys()
-    if len(ids)!=len(rows) or not roots.issubset(ids):raise ValueError("Missing or repeated tree roots")
-    for row in rows:
-        node=row["node"]
-        if row["parent"]!=parents.get(node) or row["papers"]!=sizes[node] or row["likes"]!=reference["likes"][node]:
-            raise ValueError("Tree parent, count or total likes disagree with the release")
-        if node>=n and row["name"]!=reference["names"][str(node)]["name"]:
-            raise ValueError("Tree name disagrees with the verified node")
-        active=node<2*n-broad<=parents.get(node,2*n)
-        if row["on_map"]!=active:raise ValueError("Tree marker disagrees with the initial cut")
-        actual={r["node"] for r in rows if r["parent"]==node}
-        expected={child for child,parent in parents.items() if parent==node} if row["expanded"] else set()
-        if actual!=expected:raise ValueError("Tree displays the wrong children")
+    children={}
+    for child,parent in parents.items():
+        children.setdefault(parent,[]).append(child)
+
+    def verify(sizes,totals):
+        rows=outline.evaluate(read_rows)
+        actual={}
+        for row in rows:
+            node=row["node"]
+            actual.setdefault(row["parent"],[]).append(node)
+            if row["parent"]!=parents.get(node) or row["papers"]!=sizes[node] or row["likes"]!=totals[node]:
+                raise ValueError("Tree parent, count or total likes disagree with the release")
+            if node>=n and row["name"]!=reference["names"][str(node)]["name"]:
+                raise ValueError("Tree name disagrees with the verified node")
+            active=node<2*n-broad<=parents.get(node,2*n) and sizes[node]>0
+            if row["on_map"]!=active:raise ValueError("Tree marker disagrees with the initial cut")
+        expected={None:ranked_siblings(roots,sizes,totals)}
+        for row in rows:
+            if row["expanded"]:
+                node=row["node"]
+                expected[node]=ranked_siblings(children[node],sizes,totals)
+        if actual!=expected:raise ValueError("Incorrect tree membership or sibling order")
+        return rows
+
+    rows=verify(sizes,reference["likes"])
+    minimum=page.get_by_role("spinbutton",name="Minimum likes")
+    minimum.fill(str(reference["minimum"]))
+    filtered=verify(reference["filtered_sizes"],reference["filtered_likes"])
+    minimum.fill("")
+    if verify(sizes,reference["likes"])!=rows:raise ValueError("Clearing the like filter changed the tree")
     # Exercise the actual top of the hierarchy even when it is above the first preset.
     root=max(roots,key=sizes.get)
     target=outline.locator(f'li[data-node="{root}"] > .tree-row')
@@ -285,7 +307,8 @@ def check_tree(page,reference,broad,mobile):
     page.locator("#branchBack").click()
     expect(page.locator("#followZoom")).to_be_checked()
     expect(page.locator("#activeCut")).to_have_text(f"{broad:,} cluster"+("s" if broad!=1 else ""))
-    return dict(rows=rows,opened=root,split_k=2*n-root)
+    return dict(rows=rows,opened=root,split_k=2*n-root,
+                minimum_likes=reference["minimum"],filtered_rows=filtered)
 
 
 def check_tree_search(page,reference,broad,mobile,shots):
@@ -378,6 +401,10 @@ def check_expand(page,reference,labels,broad,mobile,shots):
     selected=page.locator(f'#treeList li[data-node="{node}"] > .tree-row .tree-link')
     expect(selected).to_have_attribute("aria-current","true")
     expect(page.locator("#treeList .on-map")).to_have_count(2)
+    siblings=page.locator(f'#treeList li[data-node="{node}"] > ul > li')
+    tree_order=siblings.evaluate_all("items=>items.map(li=>Number(li.dataset.node))")
+    if tree_order!=ranked_siblings(expected,reference["sizes"],reference["likes"]):
+        raise ValueError("Focused branch has incorrect subcluster order")
     page.wait_for_function("old=>Number(document.querySelector('#canvas').dataset.zoom)>old",arg=float(before))
     after=float(canvas.get_attribute("data-zoom"))
     page.mouse.move(1,1)
@@ -416,7 +443,7 @@ def check_expand(page,reference,labels,broad,mobile,shots):
     expect(page.locator("#count")).to_have_text(f"{n:,} visible")
     expect(canvas).to_have_attribute("data-zoom",before)
     expect(button).to_be_visible(timeout=45000)
-    return dict(parent=item,papers=reference["sizes"][node],k=k,children=children,
+    return dict(parent=item,papers=reference["sizes"][node],k=k,children=children,tree_order=tree_order,
                 zoom=after,restored_zoom=float(before),gesture="tap" if mobile else "click")
 
 
@@ -594,7 +621,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
         result.update(xyz_revision=xyz_receipt["revision"],layouts=[*result["layouts"],"umap-3d"])
     if tree:
         result.update(hierarchy_manifest=tree["url"],hierarchy_revision=tree["revision"])
-        receipt="public-hierarchy-likes-verification.json" if names else "public-hierarchy-browser-verification.json"
+        receipt="public-hierarchy-sibling-order-verification.json" if names else "public-hierarchy-browser-verification.json"
         save_json(folder/receipt,result)
     elif xyz:
         save_json(folder/"public-umap-3d-browser-verification.json",result)
