@@ -160,6 +160,7 @@ def test_branch_selection_preserves_filters_and_support(hierarchy_url, viewer):
     page = viewer
     _show(page, hierarchy_url)
     expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    expect(page.locator("#note")).to_contain_text("sampled papers")
     page.locator("#topicTab").click()
     page.locator(".topic-row", has_text="Group 93").click()
     expect(page.locator("#count")).to_have_text("32 visible")

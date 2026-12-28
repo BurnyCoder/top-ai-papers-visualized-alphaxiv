@@ -4,13 +4,36 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .hierarchy import FIRST_K, PROTOCOL, SNAPSHOT
-from .io import HUB, LOG, markers, read_json, save_bytes, splice_block
+from .io import GITHUB, HUB, LOG, PAGES, markers, read_json, save_bytes, splice_block
 
 REPORT = f"reports/experiments/{SNAPSHOT}/hierarchy/summary.md"
 ROOT = "../../../../"
 RESULTS = f"{ROOT}results/{SNAPSHOT}/"
 LEAD = "**Nested topics for all papers · exploratory extension.**"
 BLOCK = "nested-topics"
+
+
+def card(path, data, pilot, receipt):
+    """Insert a measured block in a fresh copy of the dataset README, outside the flat study."""
+    if receipt.get("snapshot") != SNAPSHOT or data["inputs"]["snapshot"] != SNAPSHOT or not pilot["auto_k"]:
+        raise ValueError("A published hierarchy is required")
+    text = path.read_text(encoding="utf-8")
+    anchor = "<!-- full-feed:open -->"
+    start, end = markers(BLOCK)
+    if text.count(anchor) != 1 or text.count(start) != text.count(end) or text.count(start)>1:
+        raise ValueError("Unexpected dataset card structure")
+    if start not in text:
+        text = text.replace(anchor, start+end+"\n\n"+anchor, 1)
+    content = (f"## Nested topics for all papers\n\n"
+               f"The [interactive map]({PAGES}all/) assigns each of the {data['inputs']['count']:,} papers to one "
+               f"group at every level. Zoom follows the hierarchy up to {pilot['auto_k']:,} groups. "
+               f"Choose {data['first']['groups']:,} manually or continue to individual papers. "
+               "Local Qwen3.5 names the automatic levels. Deeper splits use extracted terms. "
+               "The original flat topics remain available.\n\n"
+               f"[Download the tree, paths, names and evidence]({receipt['download']}) · "
+               f"[Reconstruct a cut]({GITHUB}/blob/main/docs/hierarchy-export.md) · "
+               f"[Exploratory results and limitations]({GITHUB}/blob/main/{REPORT})")
+    save_bytes(path, splice_block(text, BLOCK, content).encode())
 
 
 def _read(folder):
@@ -188,7 +211,9 @@ def _naming(pilot, names, audit):
     if names:
         sections.append(f"The completed production pass recorded {names['count']:,} validated names, including "
                         f"{names['cached']:,} restored from cache, in {names['seconds']:,.2f} seconds. "
-                        "Validation checks format and citations. It cannot certify each title's meaning.")
+                        "Validation checks format and citations. It cannot certify each title's meaning. "
+                        "Names reflect sampled papers and can describe only part of a broad group. "
+                        "Different groups may share the same name. Use the numeric node ID for joins.")
         if "recovered" in names:
             sections.append(f"Extra constrained retries recovered {names['recovered']:,} production names. "
                             f"These [post hoc retries]({ROOT}{PROTOCOL}#release-criteria) are excluded from all "

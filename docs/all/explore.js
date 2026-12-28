@@ -267,7 +267,7 @@ async function main(){
         const namedAt=Math.min(tree.auto,2*n-id-1);
         if(evidence.some(row=>tree.ancestor(row,namedAt)!==id))throw Error("Mismatched topic examples.");
         body.append(node("h3","Papers supporting this name"),
-          node("small","Qwen3.5 examples from the full cluster, independent of filters.","paper-meta"),
+          node("small","Qwen3.5 used examples from this group before filtering. The name may describe only part of a broad group.","paper-meta"),
           ...await Promise.all(evidence.map(paperButton)));
       }else body.append(node("p","Keywords from the papers in this cluster.","paper-meta"));
       return;
@@ -398,7 +398,7 @@ async function main(){
     el("topic").disabled=el("topicToggle").disabled=single;
     el("topic").placeholder=single?"Use paper search":"All topics";
     el("note").textContent=tree?
-      "Zoom changes resolution up to "+fmt(tree.auto)+" clusters. Select a preset or move the slider to lock a level. Neighbors use original title and abstract embeddings.":originalNote;
+      "Zoom adjusts up to "+fmt(tree.auto)+" clusters. Presets and the slider lock the level. Qwen names reflect sampled papers and can be narrow or repeated. Neighbors use title and abstract embeddings.":originalNote;
     if(pick!==undefined&&pick>=n){pickTopic(pick);return;}
     filter();
     if(sel>=0)selectPaper(sel);
