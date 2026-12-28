@@ -32,4 +32,6 @@ body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,
 .tip-title { margin:5px 0; font:600 14px system-ui; }
 .tip-likes { color:#c8ddd6; font:500 11px system-ui; font-variant-numeric:tabular-nums; }
 .side .point-hover { color:#073f34; background:#d5f0e2; box-shadow:inset 3px 0 #086654; }
-.side .point-hover:is(.row,.topic-row,.paper-row,h2) { box-shadow:-4px 0 #086654; }
+/* Extend the highlight into the panel padding without reflowing a long title. */
+.side .point-hover:is(.row,.topic-row,.paper-row,h2) { color:#073f34; background:#d5f0e2;
+  box-shadow:-5px 0 #d5f0e2,-8px 0 #086654,5px 0 #d5f0e2; }
