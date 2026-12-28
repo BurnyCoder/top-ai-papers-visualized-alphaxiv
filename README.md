@@ -2,9 +2,9 @@
 
 <!-- nested-topics:start -->
 
-**Nested topics for all papers · exploratory extension.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The pilot selected 25,000 groups for automatic zoom. On fresh pairs, Qwen name matching scored 77.00% (73.50%–80.62%) with a 95% interval. The full download is pending.
+**Nested topics for all papers · exploratory extension.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The pilot selected 25,000 groups for automatic zoom. On fresh pairs, Qwen name matching scored 77.00% (73.50%–80.62%) with a 95% interval.
 
-[First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Technical supplement](reports/experiments/2026-11-30-all/hierarchy/paper.pdf) · [Results and limitations](reports/experiments/2026-11-30-all/hierarchy/summary.md) · [Protocol](reports/posthoc/2026-12-27-hierarchy.md) · [Offline pipeline](docs/hierarchy.md)
+[First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Full tree and paths](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release) · [Technical supplement](reports/experiments/2026-11-30-all/hierarchy/paper.pdf) · [Results and limitations](reports/experiments/2026-11-30-all/hierarchy/summary.md) · [Protocol](reports/posthoc/2026-12-27-hierarchy.md) · [Offline pipeline](docs/hierarchy.md)
 
 <!-- nested-topics:end -->
 

@@ -1,0 +1,26 @@
+{
+  "snapshot": "2026-11-30-all",
+  "revision": "443c372331d9081830fb26b7b065c6a1387178db",
+  "verified_at": "2026-12-28T03:28:06+00:00",
+  "files": {
+    "manifest.json": "82d1795b7b8b6c5f7ff0c46e82270fd9174078f05c093631f7b1679f11d238a6",
+    "base.bin.gz": "997ed2b8a8090a12e42d896d11372a18faf7c0c192a2a057ce2e251d4fe8202f",
+    "cut-100000.parquet": "f8655759d5ce93dd020b4ccaa0a95d9e0d3ab0280170b6d2d316ce3aa87982dc",
+    "keywords.txt.gz": "e7ffe20ff328053e98303013b192fc1246d683177e76f11002240f3467ead8ec",
+    "lower.bin.gz": "ac2fe09c3aa5826d9a22d8bd497e058d18e924147f7403bb07d15362a39842f4",
+    "merges.parquet": "bf4e6cb5d74b2a1a91e5d93010f5e6418c4d140f9503673e35f4057e79e7020a",
+    "names.json.gz": "f41198dbc139627607c77091f03f00645a600c872d21d779a12c2453086bd36f",
+    "names.parquet": "1815b52e85601f17f79400ccc79d04a8dd3b7e1a6bd0d216d5c72309f0234709",
+    "paths.csv.gz": "1cade6bacc2aa460d68be1b59c9e7bf20fa35c4b9d29b2d61a44ce9c9389661b",
+    "paths.parquet": "7077a6cfb31d8a71978eda91242bad35c363978536a34214f70013331686c897",
+    "upper.bin.gz": "cb085fad8c9b3b3368ea104981a22bad35a86d2b75ba08dc12f982276eb79a2a",
+    "posthoc-hierarchy-pilot.json": "a6d9fe16a9ed5714508b2659e692781ea0488b9045e77b82791d47acc82eda05",
+    "posthoc-hierarchy-names.json": "d4e258f15a9ed353faa7d367688abefe58e1a7d4ee27b7da220520561bff161b",
+    "posthoc-hierarchy-audit.json": "be956eb0c53b4543a4683b14261500832a45f3514a6ac41610511b3ba1a19928",
+    "posthoc-hierarchy-export.json": "8409c28695ee98ba1727fc06b10228a86e8a1807584ed3e41197c24632923db2"
+  },
+  "download": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release",
+  "base": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release/",
+  "manifest": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release/manifest.json",
+  "manifest_sha256": "82d1795b7b8b6c5f7ff0c46e82270fd9174078f05c093631f7b1679f11d238a6"
+}
