@@ -3,6 +3,7 @@ from functools import partial
 import gzip
 import hashlib
 from http.server import ThreadingHTTPServer
+from io import BytesIO
 import json
 import os
 import re
@@ -12,6 +13,7 @@ from threading import Thread
 import httpx
 import numpy as np
 import pytest
+from PIL import Image
 from playwright.sync_api import Error as BrowserError, expect, sync_playwright
 
 from atlas.full_site import install_site
@@ -95,6 +97,130 @@ def viewer(request):
 def _show(page, url):
     page.goto(url)
     page.wait_for_function("document.documentElement.dataset.ready === 'true'")
+
+
+def _rim(page):
+    """Locate a fixture paper from its known angle without reading application hover state."""
+    plot = page.locator("#canvas")
+    plot.scroll_into_view_if_needed()
+    box = plot.bounding_box()
+    radius = (min(box["width"], box["height"]) - 45) / 2
+
+    def point(row):
+        angle = row * 2 * np.pi / 48
+        return (round(box["width"] / 2 + np.cos(angle) * radius),
+                round(box["height"] / 2 - np.sin(angle) * radius))
+
+    def move(row):
+        x, y = point(row)
+        page.mouse.move(box["x"] + x, box["y"] + y)
+
+    return point, move
+
+
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas"])
+def test_hover_lights_the_current_cluster_without_navigating(hierarchy_url, viewer):
+    """Compare actual pixels of a second member and an outsider before and after a hover."""
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#showNames").uncheck()
+    point, move = _rim(page)
+    tip = page.locator("#tip")
+    plot = page.locator("#plot")
+
+    def contrast(row):
+        pixels = Image.open(BytesIO(plot.screenshot())).convert("RGB")
+        # The large fixture markers have opaque centers in both renderers.
+        center = np.array(pixels.getpixel(point(row)))
+        return np.linalg.norm(center - pixels.getpixel((4, 4)))
+
+    same, other = contrast(4), contrast(34)
+    assert min(same, other) > 80
+    move(19)
+    expect(tip.locator(".tip-topic")).to_have_text("Group 93")
+    expect(tip.locator(".tip-title")).to_have_text("Optical fields record 19")
+    expect(tip).to_contain_text("1,600 likes")
+    expect(page.locator("#treeList .tree-row.point-hover .tree-name")).to_have_text("Group 93")
+    assert contrast(4) > .85 * same
+    assert contrast(34) < .35 * other
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(page.locator("#branchBack")).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+    expect(page.locator(".point-hover")).to_have_count(0)
+    assert abs(contrast(34) - other) < 3
+    move(34)
+    expect(tip.locator(".tip-topic")).to_have_text("Group 92")
+    expect(tip.locator(".tip-title")).to_have_text("Quantum inference record 34")
+    page.mouse.move(1, 1)
+    expect(tip).to_be_hidden()
+    assert abs(contrast(4) - same) < 3
+
+
+def test_hover_uses_ids_and_keeps_paper_and_cluster_clicks(hierarchy_url, viewer):
+    """Rows 4 and 12 belong to different clusters with the same display name."""
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#preset").select_option("6")
+    page.locator("#topicTab").click()
+    names = page.locator("#mapLabels")
+    expect(names.locator("button", has_text="Shared name")).to_have_count(2)
+    tip = page.locator("#tip")
+    _, move = _rim(page)
+    for row, node_id in ((3, 84), (11, 85)):
+        move(row)
+        expect(tip.locator(".tip-title")).to_have_text(f"Optical fields record {row}")
+        expect(tip.locator(".tip-topic")).to_have_text("Shared name")
+        for selector in ("#mapLabels button", "#side .topic-row"):
+            expect(page.locator(selector + ".point-hover")).to_have_attribute("data-node", str(node_id))
+    page.mouse.down()
+    page.mouse.up()
+    expect(page.locator("#side h2")).to_have_text("Optical fields record 11")
+    expect(tip).to_be_hidden()
+    names.locator('[data-node="85"]').click()
+    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(tip).to_be_hidden()
+    page.locator("#branchBack").click()
+    expect(page.locator("#side h2")).to_have_text("Optical fields record 11")
+
+
+def test_hover_follows_3d_keywords_singletons_and_original_topics(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#showNames").uncheck()
+    page.locator("#preset").select_option("6")
+    page.locator("#mode3").click()
+    expect(page.locator("#canvas")).to_have_attribute("data-view", "3d")
+    tip = page.locator("#tip")
+    _, move = _rim(page)
+    move(19)
+    expect(tip.locator(".tip-topic")).to_have_text("Group 86")
+    expect(tip.locator(".tip-title")).to_have_text("Optical fields record 19")
+    page.mouse.wheel(0, -180)
+    expect(tip).to_be_hidden()
+    page.locator("#mode2").click()
+    page.locator("#cutCount").fill("12")
+    page.locator("#cutCount").press("Enter")
+    expect(page.locator("#activeCut")).to_have_text("12 clusters")
+    _, move = _rim(page)
+    move(19)
+    expect(tip.locator(".tip-topic")).to_have_text("Words 76")
+    page.locator("#preset").select_option("48")
+    expect(tip).to_be_hidden()
+    move(19)
+    expect(tip.locator(".tip-topic")).to_have_text("Individual paper")
+    expect(tip.locator(".tip-title")).to_have_text("Optical fields record 19")
+    page.locator("#topicMode").select_option("original")
+    move(19)
+    expect(tip.locator(".tip-topic")).to_have_text("Optical fields")
+    move(44)
+    expect(tip.locator(".tip-topic")).to_contain_text("Unassigned")
+    expect(tip.locator(".tip-title")).to_have_text("Quantum inference record 44")
+    expect(page.locator("#mapLabels .point-hover")).to_have_count(0)
+    page.locator("#likes").fill("10001")
+    expect(page.locator("#count")).to_have_text("0 visible")
+    expect(tip).to_be_hidden()
 
 
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
