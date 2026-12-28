@@ -1,6 +1,6 @@
 # Nested topics for all papers
 
-**Post hoc extension of the 2026-11-30-all snapshot.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The pilot selected 25,000 groups for automatic zoom. Production names and the independent audit are pending.
+**Post hoc extension of the 2026-11-30-all snapshot.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The pilot selected 25,000 groups for automatic zoom. The 49,999 validated names await a separate audit.
 
 [First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Protocol and run matrix](../../../../reports/posthoc/2026-12-27-hierarchy.md) · [Reproduce the stages](../../../../docs/hierarchy.md) · [Download format](../../../../docs/hierarchy-export.md)
 
@@ -8,7 +8,7 @@
 
 ## Recorded stages
 
-[Fit · 2026-12-27T22:15:26+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy.json) · [Pilot · 2026-12-27T22:40:30+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy-pilot.json)
+[Fit · 2026-12-27T22:15:26+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy.json) · [Pilot · 2026-12-27T22:40:30+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy-pilot.json) · [Names · 2026-12-28T03:13:16+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy-names.json)
 
 Each merge joins two existing groups, so each paper belongs to exactly one group at every reachable level from one connected component to 3,502,876 individual papers. Disconnected components remain separate. The first export checks every ID, assignment and group size. Complete coverage does not guarantee that each paper fits its topic.
 
@@ -76,6 +76,10 @@ Timing includes retries and validation. Only new accepted names count toward thr
 | Intermediate | — | 198 | 0 | 2 | 204 | 71.93 | 2.753 | 0.363 |
 
 The pilot projected 5.25 hours of naming across the endpoint and its ancestors. This estimate excludes evidence preparation, extra production-only retries and publication.
+
+The completed production pass recorded 49,999 validated names, including 0 restored from cache, in 16,220.43 seconds. Validation checks format and citations. It cannot certify each title's meaning.
+
+Extra constrained retries recovered 422 production names. These [post hoc retries](../../../../reports/posthoc/2026-12-27-hierarchy.md#release-criteria) are excluded from all selection and audit scores.
 
 ### First held-out pair from each available sample
 
