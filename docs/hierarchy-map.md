@@ -13,7 +13,33 @@ change which papers you see. They leave the group memberships intact.
 <a href="images/hierarchy-desktop.png"><img src="images/hierarchy-desktop.png" width="72%" alt="Desktop map with cluster names over the colored points and the resolution slider above"></a>
 <a href="images/hierarchy-mobile.png"><img src="images/hierarchy-mobile.png" width="17%" alt="Phone layout with fewer names over the points and the paper list below"></a>
 
-The public map opens with **Follow zoom** enabled. On a phone the paper list moves under the map. Selecting a paper opens its topic path. Names can repeat or describe a narrower topic than the whole group. Use the paper examples to judge whether a label fits.
+## Browse the cluster tree
+
+The map opens with **Tree** selected and **Follow zoom** enabled. On a phone
+the panel sits below the map. The tree starts with the broad fields and
+the parents that connect them. A filled dot marks a group with matching
+papers at the current resolution and shows its map color.
+
+- Use the **arrow** beside a name to show or hide its children without
+  changing the map. Read across a row for its paper count.
+- Select a **name** to focus the map on that branch. Selecting a label on
+  the map while **Tree** is open reveals the same branch and highlights
+  the parent. Select a paper title at the end of a branch to read its details.
+- Deep paths shift the top of the panel down the tree to leave room for
+  names. **Up** shows an earlier parent. **Overview** resets just the tree.
+  **Back** restores the previous map view, expanded rows and scroll position.
+- With the keyboard, use Tab to reach a control and Enter or Space to activate
+  it. Right and Left open and close a branch or move between parent and child.
+  Up and Down move between rows.
+
+Counts reflect paper search, subject, date and like filters across all branches.
+The topic selection and **Within** narrow the map. The tree keeps other branches
+available so you can jump directly to a sibling. **Topics** ranks the groups
+in the current selection by total likes. **Papers** lists matching records.
+
+Selecting a paper opens its topic path. Return to **Tree** to see where it
+belongs in the loaded hierarchy. Names can repeat or describe a narrower
+topic than the whole group. Use the paper examples to judge whether a label fits.
 
 ## Open a branch
 
@@ -52,6 +78,8 @@ visual learning* in this desktop view.
    return to larger groups. The finest automatic level comes from the release.
 2. Select a preset, move the **Broad → Papers** slider or type an exact cluster
    count to lock the resolution. The slider's arrow keys change the count by one.
+   You can go above the broadest preset to inspect earlier parents, all the
+   way to the roots of the saved forest.
    **Follow zoom** switches back to automatic mode. The
    [first planned partition](../reports/posthoc/2026-12-27-hierarchy.md) at
    100,000 clusters remains a preset even if it exceeds the automatic range.
@@ -68,7 +96,8 @@ visual learning* in this desktop view.
    cluster and may fall outside active filters. At finer levels, previously
    unnamed groups use extracted keywords. Singletons use the paper title.
 5. To compare with the historical grouping, select **Original HDBSCAN**.
-   Its names zoom to the topic and open its details. This grouping is flat.
+   Its names zoom to the topic and open its details. This grouping is flat, so
+   **Tree** is hidden until you switch back to **Hierarchy**.
    Gray points there represent papers without an assigned topic. The positions,
    like sizes, hollow zero-like markers and stored neighbor lists stay the same
    across grouping methods.
@@ -103,6 +132,14 @@ At *k* groups, exactly the first *n − k* merges are active. An assignment
 follows parent IDs below *2n − k*. The browser processes parents before
 children, with one typed-array slot per active node. A forest with *C*
 components stops at *C* roots. No synthetic merge joins separate components.
+
+The [tree panel](../src/atlas/full_web/cluster-tree.js) renders expanded
+branches as connected nested lists with separate [disclosure buttons](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
+and map controls. It draws only a few generations at a time. The
+[data reader](../src/atlas/full_web/hierarchy-data.js) counts matching papers
+at the automatic boundary and adds child counts in merge order. After the
+lower tree loads, it can start the same calculation at individual papers.
+Collapsing a pending branch prevents a late download from reopening it.
 
 The first request reads the upper merges, automatic boundary assignments
 and names. A manually selected intermediate cut beyond that boundary
@@ -174,7 +211,8 @@ with Playwright's Chromium installed. On Windows set
 leave it unset to use Microsoft Edge. The [hierarchy tests](../tests/test_hierarchy_browser.py)
 build a synthetic release. They exercise the installed application, both renderers,
 automatic and manual zoom, dated filtering, supporting examples, singletons,
-failed requests and a late download. This checks software behavior separately
+disconnected roots, repeated names, tree history, failed requests and a late
+download. This checks software behavior separately
 from the scientific evaluation of the catalog.
 
 After publication, use the public manifest URL from `edition.json` in the
@@ -192,8 +230,9 @@ checks the selected paper's node and neighbor count independently. With
 `--cluster-names` it replays the upper merges for each label's anchor paper
 at the opening, zoomed and finest automatic cuts. It checks placement and
 pointer targeting there, at the manual preset and after a 3D rotation. It also
-opens a name on desktop and phone, checks both children and their paper counts
-against the release, then tests **Back**. It writes
-`public-hierarchy-navigation-verification.json` in the snapshot folder,
+compares the opening tree rows with the released parents, names, paper counts
+and cut. It opens a root and a map label on desktop and phone, checks both
+children, then tests **Back**. It writes
+`public-hierarchy-tree-verification.json` in the snapshot folder,
 keeping the earlier browser receipts intact. Screenshots go under
 `tmp/full-public-browser/`.
