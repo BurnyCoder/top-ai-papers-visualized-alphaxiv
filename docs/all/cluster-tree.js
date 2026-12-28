@@ -1,6 +1,6 @@
 // Indented hierarchy with independent disclosure and map controls. Keep the native
 // list/button semantics from https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/.
-import {ClusterSearch} from "./cluster-search.js?v=ac92676de093";
+import {ClusterSearch} from "./cluster-search.js?v=d03aa003fa28";
 
 const el=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat("en-US");
@@ -13,9 +13,23 @@ function item(tag,cls,text){
   return node;
 }
 
+// Keep both units in the accessible name, including for a cluster with no likes.
+function statistics(likes,count,leaf){
+  const box=item("span","tree-stats");
+  const unit=likes===1?" like":" likes",papers=count===1?" paper":" papers";
+  box.append(item("strong","tree-likes",fmt.format(likes)),item("span","tree-unit",unit));
+  if(!leaf){
+    const detail=item("small","tree-papers");
+    detail.append(item("span","tree-count",fmt.format(count)),papers);
+    box.append(detail);
+  }
+  box.title=fmt.format(likes)+unit+(leaf?"":" · "+fmt.format(count)+" matching"+papers+" across all branches");
+  return box;
+}
+
 export class ClusterTree {
-  constructor(api,included,activate){
-    this.api=api;this.included=included;this.activate=activate;
+  constructor(api,likes,included,activate){
+    this.api=api;this.likes=likes;this.included=included;this.activate=activate;
     this.list=el("treeList");this.status=el("treeStatus");this.ticket=0;
     this.search=new ClusterSearch(this);
     el("treeHome").onclick=()=>{this.clearSearch();this.overview();this.draw();this.list.scrollTop=0;};
@@ -49,7 +63,8 @@ export class ClusterTree {
     this.cancel();
     if(this.tree!==tree){
       this.search.close();this.tree=tree;this.overview();this.current=null;
-      this.counts=new Uint32Array(tree.parents.length);this.invalidate();
+      this.counts=new Uint32Array(tree.parents.length);
+      this.totals=new Float64Array(tree.parents.length);this.invalidate();
     }
     const current=tree.branch?.id??null;
     const changed=current!==this.current;
@@ -57,7 +72,7 @@ export class ClusterTree {
     if(restore){
       this.search.close();
       this.root=restore.root;this.expanded=restore.expanded;
-      if(restore.search){this.refreshCounts();this.search.restore(restore.search);return;}
+      if(restore.search){this.refreshStats();this.search.restore(restore.search);return;}
       this.draw();this.list.scrollTop=restore.scrollTop;return;
     }
     if(changed||locate!==undefined)this.search.close();
@@ -98,16 +113,17 @@ export class ClusterTree {
     }
     this.draw(id,true);
   }
-  refreshCounts(){
+  refreshStats(){
     const {tree}=this;
     if(this.dirty||this.lower!==tree.lowerPairs){
-      tree.rollup(this.included,this.counts);
+      tree.rollup(this.included,this.likes,this.counts,this.totals);
+      this.search.rankKeywords();
       this.lower=tree.lowerPairs;this.dirty=false;
     }
   }
   draw(target,focus=false){
     const {tree,list}=this;
-    this.refreshCounts();
+    this.refreshStats();
     if(this.search.active){this.search.draw(this.list.scrollTop);return;}
     el("treeUp").hidden=this.root===null;
     const roots=this.root===null?tree.roots:[this.root];
@@ -141,8 +157,7 @@ export class ClusterTree {
     link.type="button";link.disabled=!count;
     if(id===this.current)link.setAttribute("aria-current","true");
     link.onclick=()=>this.choose(id,depth,true);
-    const total=item("span","tree-count",fmt.format(count));
-    total.title=total.textContent+(count===1?" matching paper":" matching papers")+" across all branches";
+    const total=statistics(this.totals[id],count,leaf);
     // The single top node is the entire collection, even when the sampled name
     // describes only one field. Keep that name visible with its provenance.
     if(!leaf&&!tree.parents[id]&&tree.roots.length===1){

@@ -130,6 +130,8 @@
   padding:0; width:26px; height:26px; border-radius:5px; }
 #treePages button:disabled { opacity:.4; cursor:default; }
 .tree-key:has(#treePages:not([hidden])) { flex-wrap:wrap; gap:0 4px; letter-spacing:.03em; }
+.tree-metric { color:var(--teal); margin-left:auto; }
+#treePages:not([hidden]) { margin-left:auto; }
 .tree-head p,#treeStatus { margin:5px 0 10px; color:var(--muted); font-size:12px; }
 #treeStatus:empty { display:none; }
 .tree-key { display:flex; align-items:center; justify-content:space-between; color:var(--muted);
@@ -165,7 +167,12 @@
 .tree-catalog { font-weight:650; }
 .tree-catalog small { display:block; font-size:11px; font-weight:400; color:var(--muted); }
 .on-map .tree-name { font-weight:600; }
-.tree-count { color:var(--muted); font:500 11px/18px system-ui; font-variant-numeric:tabular-nums; }
+.tree-stats { flex:none; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.tree-likes { font-weight:700; color:var(--teal); }
+/* The column header gives the unit visually. Include it in each button's accessible name. */
+.tree-unit { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.tree-papers { display:block; font-size:11px; font-weight:400; line-height:15px; color:var(--muted); }
+.tree-link:has(.tree-papers) { padding-bottom:4px; }
 .tree-result { flex-direction:column; padding:1px 5px 4px; border-bottom:1px solid var(--rule); }
 .tree-result .tree-link { width:100%; min-height:28px; padding:6px 2px 2px; font-weight:550; }
 .tree-result mark { color:inherit; background:#ffedaf; border-radius:2px; }

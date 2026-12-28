@@ -10,14 +10,12 @@ function literal(text){
   return new RegExp(escaped,"iu");
 }
 
-function namedMatches(tree,ids,pattern,counts){
+function namedMatches(tree,ids,pattern,compare){
   const exact=[],prefix=[],inside=[];
   for(const id of ids){
     const name=tree.names[id].name,hit=pattern.exec(name);
     if(hit)(hit.index?inside:hit[0].length===name.length?exact:prefix).push(id);
   }
-  // The numeric tie-breaker keeps identically named siblings distinct.
-  const compare=(a,b)=>counts[b]-counts[a]||b-a;
   return exact.sort(compare).concat(prefix.sort(compare),inside.sort(compare));
 }
 
@@ -50,6 +48,8 @@ async function keywordMatches(tree,pattern,stale){
 export class ClusterSearch {
   constructor(outline){
     this.outline=outline;this.input=el("treeSearch");this.keywords=el("treeKeywords");
+    // Keep match quality first. Use paper counts and node IDs only to break ties in likes.
+    this.compare=(a,b)=>outline.totals[b]-outline.totals[a]||outline.counts[b]-outline.counts[a]||b-a;
     // The standard input event also covers paste and a browser's native clear action.
     // https://developer.mozilla.org/en-US/docs/Web/API/Element/input_event
     this.input.oninput=this.keywords.onchange=event=>{
@@ -79,6 +79,7 @@ export class ClusterSearch {
     });
   }
   get active(){return this.before!==undefined;}
+  rankKeywords(){this.fine?.sort(this.compare);}
   snapshot(){
     return this.active?{query:this.input.value,keywords:this.keywords.checked,start:this.start,
       before:this.before,scroll:this.outline.list.scrollTop}:null;
@@ -105,9 +106,9 @@ export class ClusterSearch {
     el("treeClear").hidden=el("treeOptions").hidden=false;
     list.setAttribute("aria-label","Matching clusters");
     this.pattern=literal(this.input.value.trim());
-    this.named=namedMatches(tree,this.ids,this.pattern,outline.counts);
+    this.named=namedMatches(tree,this.ids,this.pattern,this.compare);
     this.page(this.start,scroll);
-    // A changed filter or cut can reuse keyword IDs. Only the counts have changed.
+    // Reuse keyword IDs after filtering. The outline has already refreshed their order.
     if(!this.keywords.checked||this.fine)return;
     outline.status.textContent=tree.words?"Searching finer labels…":"Loading finer topics…";
     try{
@@ -117,10 +118,10 @@ export class ClusterSearch {
       }
       await tree.ensureLower();
       if(stale())return;
-      outline.refreshCounts();
+      outline.refreshStats();
       const matches=await keywordMatches(tree,this.pattern,stale);
       if(stale())return;
-      outline.status.textContent="";this.fine=matches;
+      outline.status.textContent="";this.fine=matches;this.rankKeywords();
       this.page(this.start,list.scrollTop||scroll,true);
     }catch{
       if(stale())return;

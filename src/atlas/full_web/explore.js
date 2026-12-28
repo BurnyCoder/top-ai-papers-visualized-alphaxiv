@@ -171,7 +171,7 @@ async function main(){
   const active=i=>included(i)&&(!topicSet||topicSet.has(plot.groups[i]));
   let ranking=null,hierarchy,tree=null;
   let firstTree=true,treeView;
-  const outline=new ClusterTree(api,included,id=>{
+  const outline=new ClusterTree(api,plot.likes,included,id=>{
     if(id>=n)openCluster(id);
     else if(plot.visible[id])selectPaper(id,true);
     else openCluster(tree.parents[id],undefined,id);

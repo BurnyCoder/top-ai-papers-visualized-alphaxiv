@@ -18,8 +18,10 @@ change which papers you see. They leave the group memberships intact.
 In **Tree**, type part of a name in **Search cluster names**. This searches the
 Qwen labels across all branches, including collapsed ones. Capitalization does
 not matter. Exact names come first, followed by names that start with your text
-and then other matches. Within each set, larger matching paper counts come first.
-Paper filters update counts. Typing in the tree leaves the map and filters alone.
+and then other matches. Within each set, **total likes** on matching papers
+determine the order, highest first. The paper count breaks ties and appears
+below the likes. Paper filters update both numbers and the ranking.
+Typing in the tree leaves the map and filters alone.
 
 * **Select a name** to zoom to its children. **Back** restores your results.
 * **Select the line below a name** to reveal its branch without zooming. The
@@ -28,7 +30,7 @@ Paper filters update counts. Typing in the tree leaves the map and filters alone
   **Escape** or **×** restores the original outline.
 * **Include finer keyword labels** searches below the named levels too. The
   first use downloads the finer branches and their keyword labels. These
-  results follow the Qwen names, in reverse merge order.
+  results follow the Qwen names and rank by total likes too.
 
 Use **Search papers** above the map for individual titles, authors or paper IDs.
 
@@ -66,7 +68,8 @@ the parents that connect them. A filled dot marks a group with matching
 papers at the current resolution and shows its map color.
 
 - Use the **arrow** beside a name to show or hide its children without
-  changing the map. Read across a row for its paper count.
+  changing the map. Each row shows the total likes in bold. A cluster with
+  zero likes can still contain papers and open on the map.
 - Select a **name** to focus the map on that branch. Selecting a label on
   the map while **Tree** is open reveals the same branch and highlights
   the parent. Select a paper title at the end of a branch to read its details.
@@ -77,7 +80,9 @@ papers at the current resolution and shows its map color.
   it. Right and Left open and close a branch or move between parent and child.
   Up and Down move between rows.
 
-Counts reflect paper search, subject, date and like filters across all branches.
+Likes and paper counts reflect paper search, subject, date and like filters
+across all branches. Each paper contributes its likes once to its cluster
+and once to each ancestor. Adding a parent and its children would double count them.
 The topic selection and **Within** narrow the map. The tree keeps other branches
 available so you can jump directly to a sibling. **Topics** ranks the groups
 in the current selection by total likes. **Papers** lists matching records.

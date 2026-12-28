@@ -117,16 +117,31 @@ class Hierarchy {
     const offset=2*(id-(upper?this.first:this.n));
     return pairs?.subarray(offset,offset+2);
   }
-  // Count across branches, before the topic selection, so users can compare siblings.
-  // Read just the automatic boundary until someone requests a finer split.
-  rollup(included,counts){
-    counts.fill(0);
-    const {upper,lowerPairs,first,n,base}=this;
-    for(let i=0;i<n;i++)if(included(i))counts[lowerPairs?i:base[i]]++;
+  // Sum each matching paper once, across branches and before topic selection.
+  // The merge order visits both children before their parent, as in
+  // https://d3js.org/d3-hierarchy/hierarchy#node_sum
+  rollup(included,likes,counts,totals){
+    const {upper,lowerPairs,first,n,base,boundary}=this;
     function sum(pairs,id){
-      for(let j=0;j<pairs.length;j+=2)counts[id++]=counts[pairs[j]]+counts[pairs[j+1]];
+      for(let j=0;j<pairs.length;j+=2,id++){
+        const left=pairs[j],right=pairs[j+1];
+        counts[id]=counts[left]+counts[right];
+        totals[id]=totals[left]+totals[right];
+      }
     }
-    if(lowerPairs)sum(lowerPairs,n);
+    if(lowerPairs){
+      for(let i=0;i<n;i++){
+        const keep=included(i);
+        counts[i]=keep?1:0;totals[i]=keep?likes[i]:0;
+      }
+      sum(lowerPairs,n);
+    }else{
+      // Only touch the automatic boundary until finer branches are requested.
+      for(const id of boundary)counts[id]=totals[id]=0;
+      for(let i=0;i<n;i++)if(included(i)){
+        const id=base[i];counts[id]++;totals[id]+=likes[i];
+      }
+    }
     sum(upper,first);
   }
   label(id){
