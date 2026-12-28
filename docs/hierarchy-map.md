@@ -32,6 +32,11 @@ Paper filters update counts. Typing in the tree leaves the map and filters alone
 
 Use **Search papers** above the map for individual titles, authors or paper IDs.
 
+<a href="images/hierarchy-search.png"><img src="images/hierarchy-search.png" width="72%" alt="A search for diffusion in the cluster tree shows highlighted name matches, parent labels, node numbers and paper counts beside the unchanged map."></a>
+<a href="images/hierarchy-search-mobile.png"><img src="images/hierarchy-search-mobile.png" width="17%" alt="Phone layout with the same diffusion results in the tree below the map."></a>
+
+[How search was checked](../reports/reviews/2026-12-28-cluster-search.md) · [Public browser observations](../results/2026-11-30-all/public-hierarchy-search-verification.json)
+
 ## Highlight a cluster
 
 Hover over a paper dot to see its **cluster name**, **paper title** and likes.
