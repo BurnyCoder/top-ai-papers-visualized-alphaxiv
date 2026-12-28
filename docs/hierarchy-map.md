@@ -1,4 +1,14 @@
-# Explore the paper hierarchy
+# Explore alphaXiv with multiscale clustering
+
+The [Paper Atlas homepage](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
+opens the full catalog in **Hierarchy** mode. Zoom in to split broad fields
+into finer topics, or choose a name to open its two subclusters. The **Atlas
+edition** menu also offers the independently fitted maps for papers with more
+than [10](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/),
+[20](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/),
+[50](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-50/) or
+[100 likes](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-100/).
+Choose **All papers** or select **Paper Atlas** to return home.
 
 The [all-papers viewer](../src/atlas/full_web/index.html) reads the exploratory
 [hierarchy release](../reports/posthoc/2026-12-27-hierarchy.md) when its edition
@@ -8,7 +18,7 @@ change which papers you see. They leave the group memberships intact.
 
 ## Find a topic
 
-[Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Tree checks](../results/2026-11-30-all/public-hierarchy-tree-verification.json) · [Click and tap checks](../results/2026-11-30-all/public-hierarchy-navigation-verification.json) · [Original label checks](../results/2026-11-30-all/public-hierarchy-labels-verification.json) · [Earlier navigation checks](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
+[Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [Tree checks](../results/2026-11-30-all/public-hierarchy-tree-verification.json) · [Click and tap checks](../results/2026-11-30-all/public-hierarchy-navigation-verification.json) · [Original label checks](../results/2026-11-30-all/public-hierarchy-labels-verification.json) · [Earlier navigation checks](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
 
 <a href="images/hierarchy-siblings.png"><img src="images/hierarchy-siblings.png" width="72%" alt="Desktop map with the tree showing the most liked subcluster first under each parent."></a>
 <a href="images/hierarchy-siblings-mobile.png"><img src="images/hierarchy-siblings-mobile.png" width="17%" alt="Phone layout with the same ordering and total likes above paper counts."></a>
@@ -140,7 +150,7 @@ With **Follow zoom** on, press **+** once from the opening view. More specific
 names appear as the groups split, including *dark matter* and *Deep
 visual learning* in this desktop view.
 
-[![Zoomed map with readable topic names on pale backgrounds above the colored paper clusters](images/hierarchy-zoom.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/)
+[![Zoomed map with readable topic names on pale backgrounds above the colored paper clusters](images/hierarchy-zoom.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
 
 1. **Follow zoom** starts with the broadest preset. Zoom in to reveal finer topics,
    using the wheel, pinch, map buttons or keyboard. Zoom out or fit the full map to
@@ -304,6 +314,6 @@ likes and counts from the paper table to verify the order under every
 expanded parent before and after applying a minimum likes filter. It opens
 a root and a map label on desktop and phone, checks the order of the two
 children in the tree, then tests **Back**. It writes
-`public-hierarchy-sibling-order-verification.json` in the snapshot folder,
+`public-multiscale-home-verification.json` in the snapshot folder,
 keeping the earlier browser receipts intact. Screenshots go under
 `tmp/full-public-browser/`.

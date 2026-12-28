@@ -492,6 +492,8 @@ def check_hierarchy(page, reference, row, paper, mobile, shots):
     if annotations:
         annotations["zoom_labels"]=check_labels(page,reference,zoom)
         page.mouse.move(1,1)
+        # Capture the guide and README preview at a reproducible automatic resolution.
+        page.screenshot(path=shots/("mobile-multiscale.png" if mobile else "desktop-multiscale.png"),full_page=True)
         page.locator("#plot").screenshot(path=shots/("mobile-zoom.png" if mobile else "desktop-zoom.png"))
     page.locator("#preset").select_option(str(auto))
     expect(follow).not_to_be_checked()

@@ -14,7 +14,7 @@ The [all-papers map](https://burnycoder.github.io/top-ai-papers-visualized-alpha
 
 Paper Atlas draws every paper on [alphaXiv](https://www.alphaxiv.org/about) as a dot on an interactive map. Papers whose titles and abstracts say similar things sit close together, and topics get readable names. The project also measures how far you can trust the map. For each paper it checks how many of its ten most similar papers still appear among the ten nearest dots, and it compares the map with a simpler baseline and with random positions. When you select a paper, the explorer lists its ten most similar papers computed from the full embedding rather than from the flat picture.
 
-**Maps:** [All papers](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [More than 10 likes](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [More than 20](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/) · [More than 50](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-50/) · [More than 100](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
+**Maps:** [All papers](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [More than 10 likes](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [More than 20](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/) · [More than 50](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-50/) · [More than 100](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-100/)
 
 **Papers:** [All papers](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [More than 10](reports/over-10/paper.pdf) · [More than 20](reports/over-20/paper.pdf) · [More than 50](reports/over-50/paper.pdf) · [More than 100](reports/paper.pdf) · [Conference poster](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
 
@@ -290,7 +290,7 @@ OpenAI usage receipts priced at standard rates total **USD 0.9687** for this edi
 
 ### More than 50 likes
 
-Explore the independently fitted editions for **more than 50** and **more than 100** public likes. Both use the same search, clustering and evaluation methods. [Over 50 map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-50/) · [Over 100 map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
+Explore the independently fitted editions for **more than 50** and **more than 100** public likes. Both use the same search, clustering and evaluation methods. [Over 50 map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-50/) · [Over 100 map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-100/)
 
 [Expanded research paper](reports/over-50/paper.pdf) · [Expanded dataset](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/atlas-2026-11-26-over-50) · [Preregistration](reports/over-50/preregistration.md) · [Run matrix](reports/over-50/planned-runs.md)
 
@@ -321,7 +321,7 @@ Every point is a paper. Similar titles and abstracts place papers close together
 
 The collection uses the public vote count and verifies the boundary in two independent passes. OpenAI embeds the texts, UMAP constructs the display, HDBSCAN groups papers in a separate ten-dimensional representation, and GPT-6 Luna names each group from representative papers. The research question is how often a paper's ten closest semantic neighbors remain close in two dimensions. [alphaXiv API](https://api-dev.alphaxiv.org/api.json) · [OpenAI embeddings](https://developers.openai.com/api/docs/guides/embeddings) · [UMAP clustering](https://umap-learn.readthedocs.io/en/latest/clustering.html)
 
-**[Open the interactive atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [Dataset and frozen vectors](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas) · [Research paper](reports/paper.pdf)**
+**[Open the interactive atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-100/) · [Dataset and frozen vectors](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas) · [Research paper](reports/paper.pdf)**
 
 <!-- results:start -->
 

@@ -1262,6 +1262,7 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     result = audit["check_hierarchy"](viewer, reference, 4, paper, False, tmp_path)
     assert result["auto_node"] == 84 and result["support_at_auto"] == 3
     assert (tmp_path / "desktop-zoom.png").is_file()
+    assert (tmp_path / "desktop-multiscale.png").is_file()
     assert (tmp_path / "desktop-branch.png").is_file()
     assert (tmp_path / "desktop-tree.png").is_file()
     assert (tmp_path / "desktop-likes.png").is_file()
