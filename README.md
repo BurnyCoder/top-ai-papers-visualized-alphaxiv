@@ -8,7 +8,7 @@
 
 <!-- nested-topics:end -->
 
-The [all-papers map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) opens with a [cluster tree](docs/hierarchy-map.md#browse-the-cluster-tree). Expand the arrows to compare branches without moving the map. Click or tap a name in the tree or on the map to zoom into its [two subclusters](docs/hierarchy-map.md#open-a-branch). Use **Back** to return one level.
+The [all-papers map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) opens with a [cluster tree](docs/hierarchy-map.md#browse-the-cluster-tree). Hover over a point to [highlight its cluster](docs/hierarchy-map.md#highlight-a-cluster) and read the paper title. Expand the arrows to compare branches without moving the map. Click or tap a name in the tree or on the map to zoom into its [two subclusters](docs/hierarchy-map.md#open-a-branch). Use **Back** to return one level.
 
 [![Paper Atlas map of papers with more than 10 likes. Dot area shows likes and color shows topic. Search filters appear above the map and the topic index is on the right.](docs/images/paper-atlas-over-10.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/)
 

@@ -1,8 +1,10 @@
 import {installDateRange, paperDay} from "./date-range.js?v=4e2026ccd7d5";
+import {PaperHover} from "./paper-hover.js?v=31664fe5c4c3";
 // The published explorer runs entirely on frozen artifacts. Canvas uses an equal scale on both axes.
 const by = id => document.getElementById(id);
 const canvas = by("canvas"), plot = by("plot"), ctx = canvas.getContext("2d");
 const pointLayer=document.createElement("canvas");
+const preview=new PaperHover(hideTip),mapLabels=new Map();
 let paintedView=[];
 const ids = new Map(), filters = ["cluster", "subject", "likes"];
 let papers = [], clusters = {}, filtered = [], filteredSet = new Set(), selected = -1;
@@ -67,6 +69,7 @@ function fitTo(indices) {
   queueDraw();
 }
 function resize() {
+  hideTip();
   width=plot.clientWidth; height=plot.clientHeight;
   const ratio = Math.min(window.devicePixelRatio || 1, 3);
   canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio);
@@ -103,7 +106,19 @@ function enableProjectionControls(config){
     }
   };
 }
+function paintDot(ctx,p,x,y){
+  if(x < -p.radius || y < -p.radius || x>width+p.radius || y>height+p.radius)return false;
+  ctx.fillStyle=groupFor(p.cluster).color;
+  ctx.beginPath();ctx.arc(x,y,p.radius,0,Math.PI*2);ctx.fill();
+  return true;
+}
+function paintLabel(ctx,{name,x,y,w},active){
+  ctx.font="600 10px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillStyle=active?"#086654":"rgba(251,252,245,.89)";ctx.fillRect(x-w/2,y-9,w,18);
+  ctx.fillStyle=active?"white":"#224035";ctx.fillText(name,x,y);
+}
 function drawPoints(ctx) {
+  mapLabels.clear();
   ctx.clearRect(0,0,width,height);
   ctx.fillStyle="#ccd5c4";
   for(let x=14;x<width;x+=26) for(let y=14;y<height;y+=26) ctx.fillRect(x,y,1,1);
@@ -111,18 +126,16 @@ function drawPoints(ctx) {
   // The paper list is sorted most-liked first. Paint in reverse so popular
   // papers remain visible in dense neighborhoods when the map is zoomed out.
   for (let j = filtered.length - 1; j >= 0; j--) {
-    const p=papers[filtered[j]], [x,y]=toScreen(p), radius=p.radius;
-    if(x < -radius || y < -radius || x>width+radius || y>height+radius) continue;
-    const topic = groupFor(p.cluster);
+    const p=papers[filtered[j]], [x,y]=toScreen(p);
     ctx.globalAlpha = p.cluster<0 ? .50 : .81;
-    ctx.fillStyle=topic.color; ctx.beginPath(); ctx.arc(x,y,radius,0,Math.PI*2); ctx.fill();
+    if(!paintDot(ctx,p,x,y))continue;
     if(p.cluster>=0){
       const c=centers.get(p.cluster)||[0,0,0]; c[0]+=x; c[1]+=y; c[2]++; centers.set(p.cluster,c);
     }
   }
   ctx.globalAlpha=1;
   const occupied=[];
-  ctx.font="600 10px system-ui"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.font="600 10px system-ui";
   for (const [g,c] of [...centers].sort((a,b)=>b[1][2]-a[1][2])) {
     if(c[2]<12 || occupied.length>=Math.max(3,Math.floor(width/85))) continue;
     const name=topicName(g), w=ctx.measureText(name).width+10, x=c[0]/c[2], y=c[1]/c[2]-10;
@@ -130,8 +143,8 @@ function drawPoints(ctx) {
     if(bounds[0]<6 || bounds[2]>width-6 || bounds[1]<6 || bounds[3]>height-6 ||
        occupied.some(b=>!(b[2]+5<bounds[0] || b[0]-5>bounds[2] || b[3]+3<bounds[1] || b[1]-3>bounds[3]))) continue;
     occupied.push(bounds);
-    ctx.fillStyle="rgba(251,252,245,.89)"; ctx.fillRect(bounds[0],bounds[1],w,18);
-    ctx.fillStyle="#224035"; ctx.fillText(name,x,y);
+    mapLabels.set(g,{name,x,y,w});
+    paintLabel(ctx,mapLabels.get(g),false);
   }
 }
 function draw(){
@@ -142,7 +155,18 @@ function draw(){
     layer.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
     drawPoints(layer);paintedView=view;
   }
-  ctx.clearRect(0,0,width,height);ctx.drawImage(pointLayer,0,0,width,height);
+  // Fade the cached map, then paint every filtered member above it. The label
+  // keeps its original position. Gray HDBSCAN noise is not one giant cluster.
+  const group=hovered<0?-1:papers[hovered].cluster;
+  ctx.clearRect(0,0,width,height);ctx.globalAlpha=group<0?1:.14;
+  ctx.drawImage(pointLayer,0,0,width,height);ctx.globalAlpha=1;
+  if(group>=0){
+    for(let j=filtered.length-1;j>=0;j--){
+      const p=papers[filtered[j]];
+      if(p.cluster===group)paintDot(ctx,p,...toScreen(p));
+    }
+    if(mapLabels.has(group))paintLabel(ctx,mapLabels.get(group),true);
+  }
   for(const i of [hovered,selected]){
     if(i<0 || !filteredSet.has(i)) continue;
     const p=papers[i], [x,y]=toScreen(p);
@@ -168,23 +192,27 @@ function nearest(x,y) {
   return best;
 }
 function pointer(e){const rect=canvas.getBoundingClientRect();return [e.clientX-rect.left,e.clientY-rect.top];}
-function hideTip(){hovered=-1;by("tip").hidden=true;queueDraw();}
+function hideTip(){hovered=-1;preview.hide();queueDraw();}
 canvas.addEventListener("wheel",e=>{e.preventDefault();zoomAt(Math.exp(-Math.max(-120,Math.min(120,e.deltaY))*.003),...pointer(e));hideTip();},{passive:false});
-canvas.addEventListener("pointerdown",e=>{const [x,y]=pointer(e);drag={x,y,cx,cy,moved:false};canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener("pointerdown",e=>{hideTip();const [x,y]=pointer(e);drag={x,y,cx,cy,moved:false};canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener("pointermove",e=>{
   const [x,y]=pointer(e);
   if(drag){if(Math.hypot(x-drag.x,y-drag.y)>3)drag.moved=true;
     if(drag.moved){cx=drag.cx-(x-drag.x)/scale;cy=drag.cy+(y-drag.y)/scale;hideTip();} return;}
-  hovered=nearest(x,y);const tip=by("tip");
-  tip.hidden=hovered<0;
-  if(hovered>=0){const p=papers[hovered];tip.textContent=p.title+" · "+number(p.likes)+" likes";tip.style.left=Math.max(4,Math.min(width-tip.offsetWidth-5,x+12))+"px";
-    tip.style.top=Math.max(4,Math.min(height-tip.offsetHeight-5,y+14))+"px";}
+  if(e.pointerType==="touch")return;
+  const i=nearest(x,y);
+  if(i===hovered)return;
+  if(i<0){hideTip();return;}
+  hovered=i;
+  const p=papers[i];
+  preview.show(i,p.cluster,topicName(p.cluster),groupFor(p.cluster).color,likeTotal(p.likes),p.title,x,y);
   queueDraw();
 });
 canvas.addEventListener("pointerup",e=>{if(drag && !drag.moved){const i=nearest(...pointer(e));if(i>=0)openPaper(i);}drag=null;});
 canvas.addEventListener("pointercancel",()=>{drag=null;hideTip();});
 canvas.addEventListener("pointerleave",hideTip);
 canvas.addEventListener("keydown",e=>{
+  hideTip();
   const steps={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
   if(steps[e.key]){e.preventDefault();cx+=steps[e.key][0]*32/scale;cy+=steps[e.key][1]*32/scale;queueDraw();}
   else if(["+","=","-"].includes(e.key)){e.preventDefault();zoomAt(e.key==="-"?.8:1.25);}
@@ -219,13 +247,14 @@ function resetFields(){by("query").value=by("year").value="";dates.reset();for(c
 function chooseCluster(id){clearSelection();by("cluster").value=String(id);tab="papers";updateFilter();fitTo(filtered);}
 function paperRow(i,meta=true){
   const p=papers[i], n=button("","row",()=>openPaper(i)), text=element("span",p.title);
+  n.dataset.row=i;
   if(meta)text.append(element("span",number(p.likes)+" likes · "+p.date.slice(0,4),"subline"));
   n.append(text);return n;
 }
 function openPaper(i){
   if(i<0 || i>=papers.length)return;
   if(!filteredSet.has(i)){resetFields();updateFilter();}
-  selected=i;tab="papers";hovered=-1;by("tip").hidden=true;
+  selected=i;tab="papers";hideTip();
   const [x,y]=toScreen(papers[i]);if(x<12||x>width-12||y<12||y>height-12){cx=papers[i].x;cy=papers[i].y;}
   history.replaceState(null,"","#paper="+encodeURIComponent(papers[i].paper_id));renderSide();queueDraw();
 }
@@ -236,7 +265,8 @@ function renderSide(){
   if(selected>=0){
     const p=papers[selected], topic=groupFor(p.cluster);
     b.append(button("← Paper list","smallbtn",()=>{clearSelection();renderSide();queueDraw();}));
-    b.append(element("h2",p.title),element("div",p.paper_id+" · "+number(p.likes)+" likes · "+p.date,"detailmeta"));
+    const heading=element("h2",p.title);heading.dataset.row=selected;
+    b.append(heading,element("div",p.paper_id+" · "+number(p.likes)+" likes · "+p.date,"detailmeta"));
     b.append(element("p",p.authors.join(", ")));
     b.append(button(topicName(p.cluster),"smallbtn detailgroup",()=>chooseCluster(p.cluster)));
     if(p.subjects.length)b.append(element("div",p.subjects.join(" · "),"detailmeta"));
@@ -265,6 +295,7 @@ function renderSide(){
     for(const t of rankedTopics){
       if(!t.count||(selectedTopic!==""&&String(t.id)!==selectedTopic))continue;
       const n=button("","row",()=>chooseCluster(t.id)),sw=element("span",undefined,"swatch");
+      n.dataset.node=t.id;
       const title=element("span",t.name),stats=element("span",undefined,"subline");
       stats.append(element("span",likeTotal(t.likes),"topic-likes")," · "+paperTotal(t.count));title.append(stats);
       sw.style.setProperty("--color",groupFor(t.id).color);n.append(sw,title);b.append(n);
@@ -272,7 +303,7 @@ function renderSide(){
   }else{
     const g=by("cluster").value, topic=groupFor(g);
     if(g!=="" && topic){
-      b.append(element("h2",topicName(g)));
+      const heading=element("h2",topicName(g));heading.dataset.node=g;b.append(heading);
       if(topic.evidence && topic.evidence.length){const box=element("div",undefined,"evidence");
         box.append(element("h3","Evidence for Luna’s label","sectitle"));
         for(const id of topic.evidence){if(ids.has(id))box.append(paperRow(ids.get(id),false));}b.append(box);}
