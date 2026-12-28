@@ -15,6 +15,11 @@ change which papers you see. They leave the group memberships intact.
 
 The public map opens with **Follow zoom** enabled. On a phone the paper list moves under the map. Selecting a paper opens its topic path. Names can repeat or describe a narrower topic than the whole group. Use the paper examples to judge whether a label fits.
 
+**Cluster names** is on by default. Names sit over groups of matching papers and
+move as you pan, zoom or rotate the map. Click or tap through a name to select a
+paper, or clear the checkbox for an unobstructed view. When names compete for
+space, the map shows a subset. Open **Topics** to browse the other groups.
+
 1. **Follow zoom** starts with the broadest preset. Zoom in to reveal finer topics,
    using the wheel, pinch, map buttons or keyboard. Zoom out or fit the full map to
    return to larger groups. The finest automatic level comes from the release.
@@ -39,6 +44,11 @@ The public map opens with **Follow zoom** enabled. On a phone the paper list mov
    Gray points there represent papers without an assigned topic. The positions,
    like sizes, hollow zero-like markers and stored neighbor lists stay the same
    across grouping methods.
+
+The overlay works in both UMAP views and in PCA. Shuffled coordinates have no
+meaningful topic neighborhoods, so the shuffled control hides names. Individual
+papers and unassigned gray points have no cluster label on the map. A filter
+that leaves just one member of a group in view also hides its label.
 
 The resolution count applies to the whole catalog. The map count is the number
 of papers passing the filters, including points outside the current viewport.
@@ -82,6 +92,30 @@ uses logarithmic spacing and exposes its count as
 [accessible value text](https://www.w3.org/WAI/ARIA/apg/patterns/slider/).
 For an exact count, use the number field.
 
+## How names are placed
+
+The [overlay](../src/atlas/full_web/map-labels.js) reads the same group IDs,
+names and filter mask as the [viewer](../src/atlas/full_web/explore.js).
+It counts matching papers in small screen cells. For each group it anchors the
+name near a member in the most populated sampled cell. This keeps the name close
+to a real point even when the group spans several islands. In 3D it uses the
+projected positions, including points behind others. A label describes its own
+group and does not imply that every nearby point belongs to it.
+
+The viewer limits the sample used for placement. Small groups can be missed.
+At high zoom in 2D the [point index](../src/atlas/full_web/plot.js) can supply
+all the rows in the current view. During a gesture, existing names follow their
+anchors. When motion ends, the viewer checks the new area for other groups.
+Sampling affects only the overlay. The underlying map, filters, counts and
+downloads still use the full catalog.
+
+Like the [likes-threshold maps](../src/atlas/web/atlas.js), the overlay
+[measures text](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/measureText)
+before placement. It tries [alternative anchor positions](https://maplibre.org/maplibre-style-spec/layers/#text-variable-anchor)
+above and below the paper to avoid other names and zoom buttons.
+[Pointer events pass through](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/pointer-events)
+to the map. The overlay uses existing names without additional model calls.
+
 ## Verify the controls
 
 Run `uv run pytest tests/test_hierarchy_browser.py tests/test_full_browser.py`
@@ -98,11 +132,16 @@ After publication, use the public manifest URL from `edition.json` in the
 the PowerShell command is
 
 ```powershell
-uv run python scripts/check_full_pages.py 2026-11-30-all --umap-3d --hierarchy $manifestUrl
+$manifestUrl = (Get-Content docs/all/edition.json -Raw | ConvertFrom-Json).hierarchy
+uv run python scripts/check_full_pages.py 2026-11-30-all --umap-3d --hierarchy $manifestUrl --cluster-names
 ```
 
 The checker waits for that exact URL, compares the public manifest and
 automatic assignments with the local fit, pilot and release receipts, and
-checks the selected paper's node and neighbor count independently. It records
-desktop and phone results under `public-hierarchy-browser-verification.json`
-in the snapshot folder and screenshots under `tmp/full-public-browser/`.
+checks the selected paper's node and neighbor count independently. With
+`--cluster-names` it replays the upper merges for each label's anchor paper
+at the opening, zoomed and finest automatic cuts. It checks placement and
+pointer targeting there, at the manual preset and after a 3D rotation. It
+writes `public-hierarchy-labels-verification.json` in the snapshot folder,
+keeping the earlier browser receipt intact. Screenshots go under
+`tmp/full-public-browser/`.

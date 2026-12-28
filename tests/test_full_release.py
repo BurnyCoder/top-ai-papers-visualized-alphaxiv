@@ -55,7 +55,8 @@ def test_installed_page_requests_the_current_script_and_styles(tmp_path):
     page=(tmp_path/"index.html").read_text(encoding="utf-8")
     for asset in ("atlas.css","full.css","explore.js"):
         assert f'"{asset}?v={file_hash(tmp_path/asset)[:12]}"' in page
-    for module,dependency in (("explore.js","plot.js"),("explore.js","data.js"),("explore.js","date-range.js"),("plot.js","orbit.js")):
+    for module,dependency in (("explore.js","plot.js"),("explore.js","data.js"),("explore.js","date-range.js"),
+                              ("explore.js","map-labels.js"),("plot.js","orbit.js")):
         assert f'./{dependency}?v={file_hash(tmp_path/dependency)[:12]}' in (tmp_path/module).read_text(encoding="utf-8")
     assert "umap3d" not in json.loads((tmp_path/"edition.json").read_bytes())
     totals=tmp_path/"topic-likes.json"
