@@ -8,10 +8,10 @@ change which papers you see. They leave the group memberships intact.
 
 ## Find a topic
 
-[Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Click and tap checks](../results/2026-11-30-all/public-hierarchy-navigation-verification.json) · [Original label checks](../results/2026-11-30-all/public-hierarchy-labels-verification.json) · [Earlier navigation checks](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
+[Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Tree checks](../results/2026-11-30-all/public-hierarchy-tree-verification.json) · [Click and tap checks](../results/2026-11-30-all/public-hierarchy-navigation-verification.json) · [Original label checks](../results/2026-11-30-all/public-hierarchy-labels-verification.json) · [Earlier navigation checks](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
 
-<a href="images/hierarchy-desktop.png"><img src="images/hierarchy-desktop.png" width="72%" alt="Desktop map with cluster names over the colored points and the resolution slider above"></a>
-<a href="images/hierarchy-mobile.png"><img src="images/hierarchy-mobile.png" width="17%" alt="Phone layout with fewer names over the points and the paper list below"></a>
+<a href="images/hierarchy-desktop.png"><img src="images/hierarchy-desktop.png" width="72%" alt="Desktop map with the connected cluster tree beside the colored points and the resolution slider above"></a>
+<a href="images/hierarchy-mobile.png"><img src="images/hierarchy-mobile.png" width="17%" alt="Phone layout with an expandable tree of clusters under the map"></a>
 
 ## Browse the cluster tree
 
@@ -36,6 +36,12 @@ Counts reflect paper search, subject, date and like filters across all branches.
 The topic selection and **Within** narrow the map. The tree keeps other branches
 available so you can jump directly to a sibling. **Topics** ranks the groups
 in the current selection by total likes. **Papers** lists matching records.
+
+<a href="images/hierarchy-tree.png"><img src="images/hierarchy-tree.png" width="72%" alt="A highlighted Large Language Models row with two children in the tree. Their dots match the two colored groups in the desktop map."></a>
+<a href="images/hierarchy-tree-mobile.png"><img src="images/hierarchy-tree-mobile.png" width="17%" alt="The same selected parent and two child rows below the touch map"></a>
+
+The [tree review](../reports/reviews/2026-12-28-cluster-tree.md) checks the
+displayed parent links and counts against the published hierarchy.
 
 Selecting a paper opens its topic path. Return to **Tree** to see where it
 belongs in the loaded hierarchy. Names can repeat or describe a narrower
