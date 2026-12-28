@@ -1,0 +1,32 @@
+{
+  "count": 49999,
+  "cached": 0,
+  "recovered": 422,
+  "sha256": "976f50da0d654e1cf092741f8b243132c35895efab4e89b686acff5447a73b6f",
+  "seconds": 16220.427789499998,
+  "identity": {
+    "tree": "2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8",
+    "settings": {
+      "model": "unsloth/Qwen3.5-4B-GGUF",
+      "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
+      "weights_sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "server_sha256": "88c39a6e2a83820ed39c94f6df15db3369e05e4bf7165fa7c533e1a3d04496de",
+      "slots": 4,
+      "context": 2048,
+      "thinking": false
+    },
+    "papers_sha256": "82ed1c327ba7ac0d195ed0057815cca336d9b58aa3cd96956cbf85c5101562fd",
+    "rules": 1,
+    "sources": {
+      "hierarchy_eval": "53431211d940107d2d9934e007f03bb77980af99cf79f1693f1853da69905bfb",
+      "hierarchy_evidence": "10abcf3c57ce227083aba0e31ff3245a868fa10946eb871d5f3d132357fed22c",
+      "hierarchy_naming": "97053bbcc1fa88febd4a776dfaa25c7eda49be307b78017a8ef052ee1ec07254",
+      "hierarchy_tree": "e2fb29a540152164be617f84ad84810d26cdc5489e7ceb456ea3d77002324206",
+      "inference": "71bce03a00a77f5257ca0f554a742788075e0a7f7a99c1467973b81c5ab4445a"
+    },
+    "auto_k": 25000
+  },
+  "startup_seconds": 48.641847799999596,
+  "gpu": "name, memory.used [MiB], memory.total [MiB], utilization.gpu [%]\nNVIDIA GeForce RTX 5070 Laptop GPU, 4643 MiB, 8151 MiB, 6 %",
+  "completed": "2026-12-28T03:13:16+00:00"
+}
