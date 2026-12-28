@@ -69,7 +69,7 @@ def check_xyz(page,info,manifest,paper,mobile,shots,*,names=False):
     canvas.press("ArrowRight")
     if names:observation["rotated_labels"]=check_labels(page)
     page.screenshot(path=shots/("mobile-3d.png" if mobile else "desktop-3d.png"),full_page=True,timeout=90000)
-    page.get_by_role("searchbox").fill(paper["id"])
+    page.get_by_role("searchbox",name="Search papers").fill(paper["id"])
     expect(page.locator("#count")).to_have_text("1 visible",timeout=45000)
     page.get_by_role("button",name="Fit the map").click()
     box=canvas.bounding_box()
@@ -274,6 +274,64 @@ def check_tree(page,reference,broad,mobile):
     return dict(rows=rows,opened=root,split_k=2*n-root)
 
 
+def check_tree_search(page,reference,broad,mobile,shots):
+    """Compare the first page with an independent search of all released names."""
+    names={int(node):entry["name"] for node,entry in reference["names"].items()}
+    sizes,parents=reference["sizes"],reference["parents"]
+    n=reference["manifest"]["count"]
+    query="diffusion" if any("diffusion" in s.lower() for s in names.values()) else names[min(names)]
+    term=query.lower()
+    expected=sorted((node for node,label in names.items() if term in label.lower()),
+                    key=lambda i:(names[i].lower()!=term,not names[i].lower().startswith(term),-sizes[i],-i))
+    search=page.get_by_role("searchbox",name="Search cluster names")
+    outline=page.locator("#treeList")
+    canvas=page.locator("#canvas")
+    before=canvas.get_attribute("data-zoom")
+    search.fill(query)
+    expect(page.locator("#treeMatches")).to_have_text(f"{len(expected):,} match"+("es" if len(expected)!=1 else ""))
+    expect(page.locator("#count")).to_have_text(f"{n:,} visible")
+    expect(page.locator("#followZoom")).to_be_checked()
+    if canvas.get_attribute("data-zoom")!=before:raise ValueError("Searching moved the map")
+    rows=outline.evaluate("""list=>{
+        if(list.scrollWidth>list.clientWidth)throw Error('Search results overflow the panel');
+        return [...list.querySelectorAll('li')].map(li=>({
+            node:Number(li.dataset.node),name:li.querySelector('.tree-name').textContent,
+            parent:li.querySelector('.tree-locate span').textContent,
+            papers:Number(li.querySelector('.tree-count').textContent.replaceAll(',','')),
+            marked:li.querySelector('mark').textContent
+        }));
+    }""")
+    if [r["node"] for r in rows]!=expected[:20]:raise ValueError("Incorrect search ordering or membership")
+    for row in rows:
+        node=row["node"]
+        if (row["name"]!=names[node] or row["parent"]!=names.get(parents.get(node),"Top level") or
+                row["papers"]!=sizes[node] or row["marked"].lower()!=term):
+            raise ValueError("Search result disagrees with the verified label, parent or count")
+    page.screenshot(path=shots/("mobile-search.png" if mobile else "desktop-search.png"),full_page=True)
+    node=expected[0]
+    target=outline.locator(f'li[data-node="{node}"] > .tree-row')
+    locate=target.locator(".tree-locate")
+    if mobile:locate.tap()
+    else:locate.click()
+    expect(search).to_be_empty()
+    expect(target.locator(".tree-toggle")).to_be_focused()
+    expect(page.locator("#branchBack")).to_be_hidden()
+    search.fill(query)
+    link=target.locator(".tree-link")
+    if mobile:link.tap()
+    else:link.click()
+    expect(link).to_have_attribute("aria-current","true",timeout=90000)
+    expect(page.locator("#activeCut")).to_have_text(f"{2*n-node:,} clusters")
+    expect(page.locator("#count")).to_have_text(f"{sizes[node]:,} visible")
+    page.locator("#branchBack").click()
+    expect(search).to_have_value(query)
+    expect(page.locator("#activeCut")).to_have_text(f"{broad:,} cluster"+("s" if broad!=1 else ""))
+    expect(page.locator("#followZoom")).to_be_checked()
+    page.locator("#treeHome").click()
+    expect(search).to_be_empty()
+    return dict(query=query,matches=len(expected),rows=rows,opened=node,split_k=2*n-node)
+
+
 def check_expand(page,reference,labels,broad,mobile,shots):
     """Activate a real annotation, compare both children with the linkage and return."""
     n=reference["manifest"]["count"]
@@ -367,6 +425,7 @@ def check_hierarchy(page, reference, row, paper, mobile, shots):
     annotations={}
     if "names" in reference:
         annotations["tree"]=check_tree(page,reference,broad,mobile)
+        annotations["search"]=check_tree_search(page,reference,broad,mobile,shots)
         annotations["broad_labels"]=check_labels(page,reference,broad)
         toggle=page.get_by_role("checkbox",name="Cluster names")
         toggle.uncheck()
@@ -392,7 +451,7 @@ def check_hierarchy(page, reference, row, paper, mobile, shots):
             annotations["manual_labels"]=check_labels(page)
             page.locator("#preset").select_option(str(auto))
             at(auto)
-    page.get_by_role("searchbox").fill(paper["id"])
+    page.get_by_role("searchbox",name="Search papers").fill(paper["id"])
     expect(page.locator("#count")).to_have_text("1 visible",timeout=45000)
     page.locator("#side .paper-row").click(timeout=45000)
     expect(page.locator("#side h2")).to_have_text(paper["title"],timeout=45000)
@@ -467,7 +526,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                 if preview:groups["hover"]=preview
                 ranges = check_publication_dates(page, web.parent/"tables"/"papers.parquet")
                 for ordinal,paper in ((int(rank[-1]),lowest),(int(rank[0]),highest)):
-                    page.get_by_role("searchbox").fill(paper["id"])
+                    page.get_by_role("searchbox",name="Search papers").fill(paper["id"])
                     expect(page.locator("#count")).to_have_text("1 visible",timeout=45000)
                     result=page.locator("#side .paper-row")
                     expect(result).to_have_count(1,timeout=45000)
@@ -506,7 +565,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
         result.update(xyz_revision=xyz_receipt["revision"],layouts=[*result["layouts"],"umap-3d"])
     if tree:
         result.update(hierarchy_manifest=tree["url"],hierarchy_revision=tree["revision"])
-        receipt="public-hierarchy-hover-verification.json" if names else "public-hierarchy-browser-verification.json"
+        receipt="public-hierarchy-search-verification.json" if names else "public-hierarchy-browser-verification.json"
         save_json(folder/receipt,result)
     elif xyz:
         save_json(folder/"public-umap-3d-browser-verification.json",result)
@@ -526,7 +585,7 @@ if __name__=="__main__":
     cli.add_argument("--display-only",action="store_true",help="Verify the pinned single-seed edition")
     cli.add_argument("--umap-3d",action="store_true",help="Verify the pinned 3D extension in desktop and touch browsers")
     cli.add_argument("--hierarchy",metavar="MANIFEST_URL",help="Wait for this hierarchy URL and verify the release")
-    cli.add_argument("--cluster-names",action="store_true",help="Verify the cluster tree, map labels, membership, zoom and Back")
+    cli.add_argument("--cluster-names",action="store_true",help="Verify tree search, map labels, membership, zoom and Back")
     cli.add_argument("--artifacts",help="External numeric archive for the 3D extension")
     args=cli.parse_args()
     folder=RESULTS/args.snapshot

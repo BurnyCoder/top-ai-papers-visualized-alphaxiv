@@ -1058,6 +1058,9 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     assert (tmp_path / "desktop-zoom.png").is_file()
     assert (tmp_path / "desktop-branch.png").is_file()
     assert (tmp_path / "desktop-tree.png").is_file()
+    assert (tmp_path / "desktop-search.png").is_file()
+    assert result["search"]["matches"] == 2 and result["search"]["opened"] == 85
+    assert {r["node"] for r in result["search"]["rows"]} == {84, 85}
     assert len(result["tree"]["rows"]) == 6 and result["tree"]["split_k"] == 3
     assert result["drill"]["papers"] == 32
     assert {r["node"] for r in result["drill"]["children"]} == {90, 91}
