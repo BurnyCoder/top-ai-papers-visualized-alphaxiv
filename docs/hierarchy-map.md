@@ -18,10 +18,14 @@ change which papers you see. They leave the group memberships intact.
 
 ## Find a topic
 
-[Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [Tree checks](../results/2026-11-30-all/public-hierarchy-tree-verification.json) · [Click and tap checks](../results/2026-11-30-all/public-hierarchy-navigation-verification.json) · [Original label checks](../results/2026-11-30-all/public-hierarchy-labels-verification.json) · [Earlier navigation checks](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
+Try **Large Language Models** on the opening map, or type **mechanist**
+in the tree to search across branches. Use the **+** button once to
+see the [zoomed view featured in the README](images/multiscale.png).
 
-<a href="images/hierarchy-siblings.png"><img src="images/hierarchy-siblings.png" width="72%" alt="Desktop map with the tree showing the most liked subcluster first under each parent."></a>
-<a href="images/hierarchy-siblings-mobile.png"><img src="images/hierarchy-siblings-mobile.png" width="17%" alt="Phone layout with the same ordering and total likes above paper counts."></a>
+[Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [Homepage checks](../results/2026-11-30-all/public-multiscale-home-verification.json) · [Tree checks](../results/2026-11-30-all/public-hierarchy-tree-verification.json) · [Click and tap checks](../results/2026-11-30-all/public-hierarchy-navigation-verification.json) · [Original label checks](../results/2026-11-30-all/public-hierarchy-labels-verification.json) · [Earlier navigation checks](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
+
+<a href="images/multiscale-home.png"><img src="images/multiscale-home.png" width="72%" alt="Desktop map with the tree showing the most liked subcluster first under each parent."></a>
+<a href="images/multiscale-home-mobile.png"><img src="images/multiscale-home-mobile.png" width="17%" alt="Phone layout with the same ordering and total likes above paper counts."></a>
 
 ## Search cluster names
 
@@ -108,8 +112,8 @@ The topic selection and **Within** narrow the map. The tree keeps other branches
 available so you can jump directly to a sibling. **Topics** ranks the groups
 in the current selection by total likes. **Papers** lists matching records.
 
-<a href="images/hierarchy-siblings-tree.png"><img src="images/hierarchy-siblings-tree.png" width="72%" alt="The selected Large Language Models parent and its two children ordered by likes. Their dots match the colors on the map."></a>
-<a href="images/hierarchy-siblings-tree-mobile.png"><img src="images/hierarchy-siblings-tree-mobile.png" width="17%" alt="Children of the selected cluster ranked by total likes on a phone."></a>
+<a href="images/multiscale-branch.png"><img src="images/multiscale-branch.png" width="72%" alt="The selected Large Language Models parent and its two children ordered by likes. Their dots match the colors on the map."></a>
+<a href="images/multiscale-branch-mobile.png"><img src="images/multiscale-branch-mobile.png" width="17%" alt="Children of the selected cluster ranked by total likes on a phone."></a>
 
 [How the order was checked](../reports/reviews/2026-12-28-subcluster-order.md) · [Public tree rows and filters](../results/2026-11-30-all/public-hierarchy-sibling-order-verification.json)
 

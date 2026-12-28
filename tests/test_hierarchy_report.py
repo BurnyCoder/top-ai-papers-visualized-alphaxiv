@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from atlas.hierarchy_report import render
-from atlas.io import read_json, save_json
+from atlas.io import PAGES, read_json, save_json
 
 FIRST = "https://example.org/data/v1/cut-100000.parquet"
 TREE = "https://example.org/data/v2/"
@@ -118,6 +118,10 @@ def test_progress_selection_production_and_disjoint_audit(snapshot):
         assert text in summary
     readme = (repo / "README.md").read_text(encoding="utf-8")
     assert readme.count(FIRST) == readme.count(TREE) == 1
+    assert f"[Open the multiscale map]({PAGES})" in readme
+    assert "2,000,000 papers" in readme and "50,000 clusters" in readme
+    assert "100,000" in readme and "individual papers" in readme
+    assert readme.index("Open the multiscale map") < readme.index("76.00%")
     assert readme.endswith(TAIL)
 
 

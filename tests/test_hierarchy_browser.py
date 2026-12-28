@@ -18,7 +18,7 @@ from PIL import Image
 from playwright.sync_api import Error as BrowserError, expect, sync_playwright
 
 from atlas.full_site import install_site, install_viewer
-from atlas.io import ROOT, read_json, save_json
+from atlas.io import PAGES, ROOT, read_json, save_json
 from atlas.publish import install_web_assets
 from atlas.web_assets import THRESHOLD_VIEWER
 from atlas.umap3d import export_tiles
@@ -135,6 +135,10 @@ def test_multiscale_home_and_original_edition(tmp_path, viewer):
         for route in ("", "all/"):
             _show(page, url + route)
             assert page.url == url + route
+            expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", PAGES)
+            expect(page.locator('meta[property="og:url"]')).to_have_attribute("content", PAGES)
+            preview = page.locator('meta[property="og:image"]').get_attribute("content")
+            assert preview.startswith(PAGES) and (ROOT / "docs" / preview.removeprefix(PAGES)).is_file()
             expect(page.locator("#topicMode")).to_have_value("hierarchy")
             expect(page.locator("#followZoom")).to_be_checked()
             expect(page.locator("#treePanel")).to_be_visible()

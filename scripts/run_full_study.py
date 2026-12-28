@@ -59,11 +59,11 @@ def root_card(folder,target,*,display_revision=None,card_revision="main"):
                  f"papers across all public like counts. {display_scores(metric)} HDBSCAN found "
                  f"{metric['clusters']:,} groups and left {metric['unassigned_fraction']:.2%} of papers "
                  f"unassigned. The cross-seed interval and cluster stability are deferred.\n\n"
-                 f"[Open the map]({PAGES}all/) · [Dated paper]({base}/seed-42-report/paper.pdf) · "
+                 f"[Open the map]({PAGES}) · [Dated paper]({base}/seed-42-report/paper.pdf) · "
                  f"[All embeddings]({base}/embeddings/index.json) · [Download Parquet]({base}/tables/papers.parquet) · "
                  f"[Poster](studies/all/presentations/{name}/poster.pdf) · [Results and controls]({base}/seed-42-report/summary.md)\n\n{end}")
     else:
-        section=(f"{mark}\n\n[Explore the full alphaXiv feed]({PAGES}all/) · [Dated corpus and vectors]"
+        section=(f"{mark}\n\n[Explore the full alphaXiv feed]({PAGES}) · [Dated corpus and vectors]"
                  f"(snapshots/{name}) · [Research paper](snapshots/{name}/reports/paper.pdf)\n\n{end}")
     if mark in body and end in body:
         body=body.split(mark,1)[0]+section+body.split(end,1)[1]
@@ -137,7 +137,7 @@ def checkpoint(folder,phase,revision):
         lines.append(f"The display fit has {metrics['clusters']:,} named clusters. "
                      f"{metrics['unassigned_fraction']:.2%} of papers are unassigned. "
                      "Seeds 43–51 are deferred. The registered cross-seed interval and cluster stability are pending.")
-        lines.append(f"[Explore the map]({PAGES}all/) · "
+        lines.append(f"[Explore the map]({PAGES}) · "
                      f"[Single-seed paper]({HUB}/resolve/{revision}/snapshots/{folder.name}/seed-42-report/paper.pdf) · "
                      f"[Single-seed scores, subject agreement and PCA clustering ablation]"
                      f"({HUB}/resolve/{revision}/snapshots/{folder.name}/display-seed.json)")
@@ -265,8 +265,8 @@ def publish_display_map(folder,*,public_data=None):
             install_site(ROOT/"docs"/"all",folder.name,revision=revision,report=report,paper_table=release/"tables/papers.parquet")
             update_readme(ROOT,f"Explore all {verification['papers']:,} papers in the dated full-catalog atlas. "
                           "Point area shows positive like counts and hollow markers show zero likes. "
-                          "Seed 42 supplies the layout and topic assignments. The sensitivity runs are deferred. "
-                          f"[Open the map]({PAGES}all/) · [Seed 42 results]({report}) · "
+                          "Seed 42 supplies the layout and original HDBSCAN assignments. The sensitivity runs are deferred. "
+                          f"[Open the map]({PAGES}) · [Seed 42 results]({report}) · "
                           f"[Download the data]({HUB}/tree/{revision}/snapshots/{folder.name})")
             commit=publish_git(folder,"display-map",checkpoint(folder,"display-map",revision))
             save_json(site,dict(github=commit,hub=revision))

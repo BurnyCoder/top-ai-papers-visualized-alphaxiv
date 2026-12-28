@@ -13,6 +13,16 @@ LEAD = "**Nested topics for all papers · exploratory extension.**"
 BLOCK = "nested-topics"
 
 
+def _map_intro(data, pilot, download, guide):
+    """Keep the live map, scale limits and download consistent on GitHub and the Hub."""
+    return (f"**[Open the multiscale map]({PAGES})** · [Download the full tree and paper paths]({download}) · "
+            f"[Map guide]({guide})\n\n"
+            f"Explore **{data['inputs']['count']:,} papers** from the alphaXiv snapshot in one searchable tree. "
+            "Zoom in to split broad fields into finer topics. Every paper belongs to one cluster at each level.\n\n"
+            f"With **Follow zoom** on, the map splits into up to **{pilot['auto_k']:,} clusters**. "
+            f"Choose **{data['first']['groups']:,} clusters** manually or move the slider all the way to individual papers.")
+
+
 def card(path, data, pilot, receipt):
     """Insert a measured block in a fresh copy of the dataset README, outside the flat study."""
     if receipt.get("snapshot") != SNAPSHOT or data["inputs"]["snapshot"] != SNAPSHOT or not pilot["auto_k"]:
@@ -24,13 +34,15 @@ def card(path, data, pilot, receipt):
         raise ValueError("Unexpected dataset card structure")
     if start not in text:
         text = text.replace(anchor, start+end+"\n\n"+anchor, 1)
-    content = (f"## Nested topics for all papers\n\n"
-               f"The [interactive map]({PAGES}all/) assigns each of the {data['inputs']['count']:,} papers to one "
-               f"group at every level. Zoom follows the hierarchy up to {pilot['auto_k']:,} groups. "
-               f"Choose {data['first']['groups']:,} manually or continue to individual papers. "
-               "Local Qwen3.5 names the automatic levels. Deeper splits use extracted terms. "
-               "The original flat topics remain available.\n\n"
-               f"[Download the tree, paths, names and evidence]({receipt['download']}) · "
+    # Only migrate the original map link. Earlier release and data links remain intact.
+    text = text.replace(f"[Original 100-like atlas]({PAGES})", f"[Original 100-like atlas]({PAGES}over-100/)")
+    intro = _map_intro(data, pilot, receipt["download"], f"{GITHUB}/blob/main/docs/hierarchy-map.md")
+    content = ("## Multiscale clustering of alphaXiv papers\n\n"
+               f"{intro}\n\n"
+               f"[![The paper map and searchable cluster tree after one zoom step]({PAGES}images/multiscale.png)]({PAGES})\n\n"
+               "Select a cluster name to open its subclusters, ranked by total likes. "
+               "Local Qwen3.5 named the automatic levels. Deeper splits use extracted terms. "
+               "Choose **Original HDBSCAN** to see the earlier flat topics.\n\n"
                f"[Reconstruct a cut]({GITHUB}/blob/main/docs/hierarchy-export.md) · "
                f"[Exploratory results and limitations]({GITHUB}/blob/main/{REPORT})")
     save_bytes(path, splice_block(text, BLOCK, content).encode())
@@ -292,7 +304,7 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
             f"partition. {status}")
     links = f"[First partition]({first_url})"
     if download_url:
-        links = f"[Explore the map]({PAGES}all/) · {links} · [Full tree and paths]({download_url})"
+        links = f"[Explore the map]({PAGES}) · {links} · [Full tree and paths]({download_url})"
     receipts = [f"[{label} · {r['completed']}]({RESULTS}posthoc-hierarchy{suffix}.json)"
                 for label, suffix, r in (("Fit", "", data), ("Pilot", "-pilot", pilot), ("Names", "-names", names),
                                          ("Audit", "-audit", audit)) if r]
@@ -331,7 +343,6 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
                         f"({ROOT}reports/posthoc/2026-12-27-hierarchy-methods.md)")
         sections.insert(sections.index("## Group sizes")+1,
                         "![Papers per group by resolution. Whiskers cover the fifth to 95th percentiles.](size.png)")
-        links += f" · [Technical supplement]({Path(REPORT).with_name('paper.pdf').as_posix()})"
     if download_url and (folder / "public-hierarchy-browser-verification.json").is_file():
         check = read_json(folder / "public-hierarchy-browser-verification.json")
         installed = read_json(folder / "posthoc-hierarchy-release.json")
@@ -343,9 +354,40 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
         sections.insert(4, f"[Desktop and phone checks]({RESULTS}public-hierarchy-browser-verification.json) · "
                         f"[Controls and screenshots]({ROOT}docs/hierarchy-map.md) · "
                         f"[Download checksums]({RESULTS}posthoc-hierarchy-release.json)")
-        links += " · [Map guide](docs/hierarchy-map.md)"
-    introduction = (f"{LEAD} {lead}\n\n{links} · [Results and limitations]({REPORT}) · "
-                    f"[Protocol]({PROTOCOL}) · [Offline pipeline](docs/hierarchy.md)")
+    if download_url:
+        intro = _map_intro(data, pilot, download_url, "docs/hierarchy-map.md")
+        # Publish measured comparisons only when their disjoint audit has been released.
+        score = audit["audit"]
+        comparison = _table("Label source | Matching score (95% interval)",
+                            [(name, _match(score[key])) for name, key in
+                             (("Local Qwen3.5", "qwen"), ("Extracted terms", "keywords"), ("Shuffled names", "permuted"))])
+        introduction = (
+            f"{intro}\n\n"
+            f'<a href="{PAGES}">\n'
+            '  <picture>\n'
+            '    <source media="(max-width: 600px)" srcset="docs/images/multiscale-mobile.png">\n'
+            '    <img src="docs/images/multiscale.png" alt="The multiscale alphaXiv map after one zoom step. '
+            'Labels identify topics such as quantum Hall edge states and large language models.">\n'
+            '  </picture>\n</a>\n\n'
+            "## Explore the cluster tree\n\n"
+            "1. [Search cluster names](docs/hierarchy-map.md#search-cluster-names) for `mechanist` to find "
+            "mechanistic interpretability across branches. Equally close matches rank by **total likes**.\n"
+            "2. Select a name to [zoom to its two subclusters](docs/hierarchy-map.md#open-a-branch). "
+            "Each parent shows the most liked child first. Paper filters update the order. **Back** restores your view.\n"
+            "3. [Hover over a paper](docs/hierarchy-map.md#highlight-a-cluster) to see its title and highlight "
+            "the whole cluster. Select the paper to find its closest neighbors in the original embedding space.\n\n"
+            "### How reliable are the names?\n\n"
+            f"Local [Qwen3.5](docs/hierarchy-naming.md) named **{names['count']:,} clusters** across the automatic "
+            "levels. Finer manual levels use extracted terms. Names can repeat or describe just part of a cluster.\n\n"
+            f"The [exploratory naming check]({REPORT}#local-naming-and-held-out-comparisons) asked whether a "
+            "held-out paper shared more vocabulary with its own cluster label than with a neighboring label. "
+            "Ties earned half credit. This measures word overlap and leaves reader preference open.\n\n"
+            f"{comparison}\n\n"
+            f"[First partition]({first_url}) · [Technical supplement]({Path(REPORT).with_name('paper.pdf').as_posix()}) · "
+            f"[Results and limitations]({REPORT}) · [Protocol]({PROTOCOL}) · [Offline pipeline](docs/hierarchy.md)")
+    else:
+        introduction = (f"{LEAD} {lead}\n\n{links} · [Results and limitations]({REPORT}) · "
+                        f"[Protocol]({PROTOCOL}) · [Offline pipeline](docs/hierarchy.md)")
     readme = repo / "README.md"
     updated = _readme(readme, introduction)
     save_bytes(repo / REPORT, ("\n\n".join(sections)+"\n").encode())

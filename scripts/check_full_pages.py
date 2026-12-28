@@ -202,6 +202,10 @@ def check_labels(page, reference=None, k=None):
     # https://playwright.dev/python/docs/actionability#stable
     plot=page.locator("#plot")
     plot.scroll_into_view_if_needed()
+    # Edge may align a fractional plot boundary just beyond the last physical pixel.
+    # Center the plot before checking visibility and each label's actual pointer target.
+    # https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollIntoView
+    plot.evaluate("el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})")
     expect(plot).to_be_in_viewport(ratio=.999)
     rows=labels.evaluate_all("""elements => {
         const plot=document.querySelector('#plot').getBoundingClientRect();
@@ -289,6 +293,8 @@ def check_tree(page,reference,broad,mobile):
     minimum.fill("")
     if verify(sizes,reference["likes"])!=rows:raise ValueError("Clearing the like filter changed the tree")
     # Exercise the actual top of the hierarchy even when it is above the first preset.
+    canvas=page.locator("#canvas")
+    before=canvas.get_attribute("data-zoom")
     root=max(roots,key=sizes.get)
     target=outline.locator(f'li[data-node="{root}"] > .tree-row')
     arrow=target.locator(".tree-toggle")
@@ -307,6 +313,8 @@ def check_tree(page,reference,broad,mobile):
     page.locator("#branchBack").click()
     expect(page.locator("#followZoom")).to_be_checked()
     expect(page.locator("#activeCut")).to_have_text(f"{broad:,} cluster"+("s" if broad!=1 else ""))
+    # The tree changes immediately. The plot reports its restored zoom on the next animation frame.
+    expect(canvas).to_have_attribute("data-zoom",before)
     return dict(rows=rows,opened=root,split_k=2*n-root,
                 minimum_likes=reference["minimum"],filtered_rows=filtered)
 
@@ -375,6 +383,7 @@ def check_tree_search(page,reference,broad,mobile,shots):
     expect(search).to_have_value(query)
     expect(page.locator("#activeCut")).to_have_text(f"{broad:,} cluster"+("s" if broad!=1 else ""))
     expect(page.locator("#followZoom")).to_be_checked()
+    expect(canvas).to_have_attribute("data-zoom",before)
     page.locator("#treeHome").click()
     expect(search).to_be_empty()
     return dict(query=query,matches=len(matches),rows=rows,opened=node,split_k=2*n-node,

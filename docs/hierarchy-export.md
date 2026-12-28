@@ -1,5 +1,9 @@
 # Reconstruct a topic level offline
 
+Use the **Download hierarchy** link below the [multiscale map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
+to get the published tree. To read the existing release, go straight to
+[Reading the final hierarchy](#reading-the-final-hierarchy).
+
 ## Publishing stages
 
 After checking the [first cut](hierarchy.md), publish its assignments and the complete unlabelled tree with `uv run python scripts/publish_hierarchy.py first`. The assignment table is in frozen leaf order. After the pilot, publish the comparison with the same script and `pilot`. After production naming and the disjoint audit, run `uv run atlas posthoc --snapshot 2026-11-30-all --analysis hierarchy-export`, then use `release` in the publication script. Each stage checks every upload against the immutable dataset revision. Use `--revision` to repeat verification without another upload.
