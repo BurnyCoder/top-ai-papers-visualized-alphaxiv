@@ -1,7 +1,7 @@
 import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js?v=fac69d6d480c";
 import {installDateRange} from "./date-range.js?v=4e2026ccd7d5";
-import {Plot,radius} from "./plot.js?v=2976e9741c57";
-import {MapLabels} from "./map-labels.js?v=c32ffd35c789";
+import {Plot,radius} from "./plot.js?v=b3392df7017d";
+import {MapLabels} from "./map-labels.js?v=c5262aad38b9";
 
 const el=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("en-US");
@@ -168,6 +168,7 @@ async function main(){
     (!dates.bounded||dates.includes(publicationDays[i]));
   const active=i=>included(i)&&(!topicSet||topicSet.has(plot.groups[i]));
   let ranking=null,hierarchy,tree=null;
+  const trail=[],back=el("branchBack");
   function topicRanking(){
     if(tree)return tree;
     if(ranking)return ranking;
@@ -192,6 +193,7 @@ async function main(){
     el("count").textContent=queryStatus || fmt(displayed)+" visible"+(plot.loaded<n?" · "+fmt(plot.loaded)+" of "+fmt(n)+" loaded":"");
   };
   function filter(topicOnly=false){
+    hierarchy?.cancelVisit();
     const q=el("topic").value.trim().toLowerCase(),s=el("subject").value,y=dates.year;
     tagSet=s?info.subject_sets.map(t=>t.includes(s)):null;year=y===""?null:Number(y);
     min=el("likes").value===""?-Infinity:Number(el("likes").value);
@@ -204,6 +206,7 @@ async function main(){
       displayed=0;
       for(let i=0;i<n;i++){const yes=plot.live[i]&&active(i);plot.visible[i]=yes?1:0;if(yes)displayed++;}
     }
+    back.hidden=!trail.length;
     el("clearBranch").hidden=!tree?.branch;
     if(tree?.branch)el("clearBranch").textContent="Within "+tree.branch.name+" ×";
     plot.upload("visible",plot.visible);labels.update(tree,layout);plot.draw();countText();limit=20;renderList();
@@ -217,7 +220,7 @@ async function main(){
   function reset(){
     clearTimeout(timer);querySeq++;queryStatus="";matches=null;dismiss();
     for(const id of ["query","topic","subject","year","likes","maxLikes"])el(id).value="";
-    tree?.pin(null);dates.reset();topicMenu.close();filter();
+    dates.reset();topicMenu.close();clearBranch();
   }
   async function showQuery(text,ticket){
     try{
@@ -250,6 +253,48 @@ async function main(){
     else el("topic").value=titleFor(g);
     topicMenu.close();tab="topics";tabVisual();filter(true);
   }
+  // Split immediately before this node's merge, just as in the saved linkage.
+  // https://maplibre.org/maplibre-gl-js/docs/examples/create-and-style-clusters/
+  function openCluster(id,row){
+    if(queryStatus||row!==undefined&&(!plot.visible[row]||(tree?tree.group(row):plot.groups[row])!==id))return;
+    const previous={k:tree?.k,branch:tree?.branch?.id??null,topic:el("topic").value,
+      follow:el("followZoom").checked,camera:plot.camera(),layout,tab,sel};
+    function enter(){
+      trail.push(previous);dismiss();hover(-1,0,0);topicMenu.close();
+      if(tree){tree.pin(id);el("topic").value="";}
+      else el("topic").value=titleFor(id);
+      tab=tree?.k===n?"papers":"topics";tabVisual();el("side").scrollTop=0;filter(true);
+      plot.zoomCluster(displayed,row);
+      back.focus({preventScroll:true});
+    }
+    if(tree)hierarchy.navigate(2*n-id,enter);
+    else if(!trail.length||previous.topic!==titleFor(id))enter();
+    else plot.zoomCluster(displayed,row);
+  }
+  function returnTo(index,clear=false){
+    const previous=trail[index];
+    if(!previous)return;
+    function restore(){
+      trail.length=index;dismiss();hover(-1,0,0);topicMenu.close();
+      tree?.pin(clear?null:previous.branch);
+      el("topic").value=clear?"":previous.topic;
+      tab=previous.tab;tabVisual();filter();
+      if(previous.layout===layout&&previous.camera.spatial===Boolean(plot.spatial))
+        plot.restoreCamera(previous.camera);
+      else plot.fitVisible(displayed);
+      if(!clear&&previous.sel>=0&&plot.visible[previous.sel])selectPaper(previous.sel);
+      plot.canvas.focus({preventScroll:true});
+    }
+    // Clearing a branch after a manual resolution change keeps the chosen cut.
+    // Back always goes to the saved level, even after an intervening adjustment.
+    if(tree&&(!clear||tree.split))hierarchy.navigate(previous.k,restore,previous.follow);
+    else restore();
+  }
+  function clearBranch(){
+    if(trail.length){returnTo(0,true);return;}
+    tree?.pin(null);dismiss();filter();
+  }
+  back.onclick=()=>returnTo(trail.length-1);
   function topicButton(t){
     const b=button("","topic-row",()=>pickTopic(t.id)),sw=node("i",undefined,"topic-swatch");
     sw.style.background=t.color;b.append(sw,node("span",t.name,"topic-name"),topicStats(t));
@@ -261,7 +306,7 @@ async function main(){
     if(id!==undefined&&tree.ids[slot]===id&&displayed){
       const cluster=tree.topic(slot);
       body.append(node("h2",cluster.name),topicStats(cluster),
-        button("Explore children","smallbtn",()=>hierarchy.manual(2*n-id)),
+        button("Explore children","smallbtn",()=>openCluster(id)),
         button("Browse matching papers","textbutton",()=>{tab="papers";tabVisual();renderList();}));
       const evidence=tree.names[id]?.evidence;
       if(evidence?.length){
@@ -274,7 +319,8 @@ async function main(){
       return;
     }
     const rows=tree.top(el("topic").value.trim().toLowerCase(),limit+1);
-    body.append(node("h3","Topics by total likes","sectitle"));
+    if(tree.split)body.append(node("h2",tree.branch.name),node("h3","Subclusters by total likes","sectitle"));
+    else body.append(node("h3","Topics by total likes","sectitle"));
     if(!rows.length)body.append(node("p","No topics match these filters."));
     const more=rows.length>limit;
     if(more)rows.pop();
@@ -342,6 +388,7 @@ async function main(){
   }
   async function selectPaper(i,focus=false){
     if(queryStatus)return;
+    hierarchy?.cancelVisit();
     const ticket=++renderSeq;sel=i;plot.selected=i;tab="papers";tabVisual();
     if(focus&&plot.live[i]&&plot.visible[i]){
       plot.focusPaper(i);
@@ -379,7 +426,7 @@ async function main(){
   plot=new Plot(el("canvas"),el("overlay"),info,{
     hover,select:selectPaper,fit,zoom:()=>hierarchy?.zoom(),frame:()=>labels.draw()
   });
-  const labels=new MapLabels(plot,titleFor);
+  const labels=new MapLabels(plot,titleFor,openCluster);
   const dates=installDateRange(()=>{dismiss();filter();},async()=>{
     publicationDays=await readPublicationDays(edition,api);
   });
@@ -389,20 +436,22 @@ async function main(){
   const topicMenu=installTopicMenu(topicRanking,choice=>{
     if(tree&&choice){
       if(choice.id!==null){pickTopic(choice.id);return;}
-      tree.pin(null);
+      clearBranch();return;
     }
     dismiss();filter(true);
   },api);
-  el("clearBranch").onclick=()=>{tree.pin(null);dismiss();filter();};
+  el("clearBranch").onclick=clearBranch;
   function changeCut(next,pick){
     const single=next?.k===n;
     topicMenu.close();
+    if(tree!==next)trail.length=0;
     if(tree!==next||single)el("topic").value="";
     tree=next;
     el("topic").disabled=el("topicToggle").disabled=single;
     el("topic").placeholder=single?"Use paper search":"All topics";
     el("note").textContent=tree?
       "Zoom adjusts up to "+fmt(tree.auto)+" clusters. Presets and the slider lock the level. Qwen names reflect sampled papers and can be narrow or repeated. Neighbors use title and abstract embeddings.":originalNote;
+    if(pick?.visit){pick.visit();return;}
     if(pick!==undefined&&pick>=n){pickTopic(pick);return;}
     filter();
     if(sel>=0)selectPaper(sel);
@@ -415,6 +464,7 @@ async function main(){
   el("topicTab").onclick=()=>{dismiss();tab="topics";tabVisual();renderList();};
   el("paperTab").disabled=el("topicTab").disabled=false;
   el("query").oninput=()=>{
+    hierarchy?.cancelVisit();
     const ticket=++querySeq,text=el("query").value;
     clearTimeout(timer);queryStatus="Searching the catalog…";dismiss();countText();
     timer=setTimeout(()=>showQuery(text,ticket),180);
@@ -440,6 +490,7 @@ async function main(){
     labels.update(tree,layout);
   }
   async function setDimension(three){
+    hierarchy?.cancelVisit();
     const ticket=++changeLayout;
     if(three){
       help.hidden=false;help.textContent="Loading 3D coordinates…";
@@ -461,6 +512,7 @@ async function main(){
   }
   el("mode2").onclick=()=>setDimension(false);el("mode3").onclick=()=>setDimension(true);
   el("projection").onchange=async()=>{
+    hierarchy?.cancelVisit();
     const which=el("projection").value,ticket=++changeLayout;
     viewControls();
     try {
@@ -495,7 +547,7 @@ async function main(){
   await ordering;
   if(ranking?.pending){ranking=null;topicMenu.refresh();}
   if(edition.hierarchy){
-    const {installHierarchy}=await import("./hierarchy.js?v=6b51d409bcba");
+    const {installHierarchy}=await import("./hierarchy.js?v=bca9d769fbfe");
     hierarchy=installHierarchy(edition.hierarchy,api,plot,changeCut);
     await hierarchy.start();
   }

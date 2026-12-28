@@ -43,17 +43,27 @@ function* anchors(plot,tree){
 }
 
 export class MapLabels {
-  constructor(plot,originalName){
+  constructor(plot,originalName,open){
     this.plot=plot;this.originalName=originalName;
     this.layer=document.getElementById("mapLabels");
+    // Native buttons support Enter and Space. IDs distinguish identical topic names.
+    // https://www.w3.org/WAI/ARIA/apg/patterns/button/
+    this.layer.onclick=event=>{
+      const target=event.target.closest("button");
+      if(target)open(Number(target.dataset.node),Number(target.dataset.row));
+    };
     this.toggle=document.getElementById("showNames");
+    this.hint=document.getElementById("labelHint");
     this.toggle.onchange=()=>this.update(this.tree,this.layout);
     this.zoom=plot.canvas.parentElement.querySelector(".zoom");
   }
   update(tree,layout){
     this.tree=tree;this.layout=layout;
+    this.layer.classList.toggle("split",Boolean(tree?.split));
     const shuffled=layout==="shuffle",individual=tree?.k===this.plot.info.count;
     this.toggle.disabled=shuffled||individual||this.plot.loaded<this.plot.info.count;
+    this.hint.hidden=this.toggle.disabled||!this.toggle.checked;
+    this.hint.textContent=tree?"Select a name to explore subclusters.":"Select a name to zoom in.";
     this.toggle.parentElement.title=shuffled?"Shuffled positions have no topic neighborhoods.":
       individual?"Each paper is its own group.":"Show cluster names on the map";
     // Drop old names immediately when the cut or filter changes, including empty results.
@@ -86,7 +96,7 @@ export class MapLabels {
     // https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/measureText
     this.candidates=rows.map(({id,row})=>{
       const text=this.tree?this.tree.label(id):this.originalName(id);
-      const width=Math.ceil(pen.measureText(text).width)+10;
+      const width=Math.max(24,Math.ceil(pen.measureText(text).width)+(this.tree?.split?24:12));
       return {id,row,text,width};
     });
     this.position();
@@ -94,26 +104,43 @@ export class MapLabels {
   position(){
     const {plot,height,layer,zoom}=this,limit=Math.max(3,Math.round(plot.w/80));
     const occupied=[{left:zoom.offsetLeft,right:zoom.offsetLeft+zoom.offsetWidth,top:zoom.offsetTop,bottom:plot.h}];
-    const names=document.createDocumentFragment();
+    // Retaining the element across camera frames keeps keyboard focus and pointer capture.
+    const old=new Map([...layer.children].map(button=>[Number(button.dataset.node),button]));
+    const focused=this.tree?.split;
+    const gap=focused?4:12;
+    let placed=0;
     for(const {id,row,text,width} of this.candidates){
       const [x,y]=plot.project(row);
       if(x<0||x>plot.w||y<0||y>plot.h||width>plot.w-12)continue;
       const left=Math.round(Math.max(6,Math.min(x-width/2,plot.w-width-6))),right=left+width;
       // Try both sides of the anchor before dropping a colliding label.
       // https://maplibre.org/maplibre-style-spec/layers/#text-variable-anchor
-      for(const top of [Math.round(y)-height-2,Math.round(y)+2]){
+      const positions=[Math.round(y)-height-2,Math.round(y)+2];
+      if(focused&&placed){
+        // Nearby siblings can share almost the same anchor, especially after a 3D rotation.
+        // Stack the second label just clear of the first if both normal positions collide.
+        const first=occupied[1];
+        positions.push(first.bottom+gap,first.top-gap-height);
+      }
+      for(const top of positions){
         const bottom=top+height;
-        if(top<6||bottom>plot.h-6||occupied.some(b=>
-          left<b.right+14&&right>b.left-14&&top<b.bottom+15&&bottom>b.top-15))continue;
+        if(Math.abs(top+height/2-y)>2*height||top<6||bottom>plot.h-6||occupied.some(b=>
+          left<b.right+gap&&right>b.left-gap&&top<b.bottom+gap&&bottom>b.top-gap))continue;
         occupied.push({left,right,top,bottom});
-        const label=document.createElement("span");
-        label.textContent=text;label.dataset.node=id;label.dataset.row=row;
+        const label=old.get(id)||document.createElement("button");
+        if(!label.isConnected){
+          label.type="button";label.textContent=text;label.dataset.node=id;
+          label.title=this.tree?"Zoom in and explore subclusters":"Zoom in to this topic";
+          if(focused)label.style.setProperty("--topic","rgb("+this.tree.color(id)+")");
+          layer.append(label);
+        }
+        old.delete(id);label.dataset.row=row;
         label.style.left=left+"px";label.style.top=top+"px";label.style.width=width+"px";
-        names.append(label);
+        placed++;
         break;
       }
-      if(names.childElementCount===limit)break;
+      if(placed===limit)break;
     }
-    layer.replaceChildren(names);
+    for(const button of old.values())button.remove();
   }
 }

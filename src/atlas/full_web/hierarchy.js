@@ -19,7 +19,7 @@ export function installHierarchy(url,api,plot,changed){
   const mode=el("topicMode"),preset=el("preset"),follow=el("followZoom");
   const slider=el("resolution"),count=el("cutCount"),message=el("cutMessage"),retry=el("retryCut");
   const n=api.info.count;
-  let tree,min,span,desired,timer,generation=0;
+  let tree,min,span,desired,timer,generation=0,visiting=false;
   const clamp=k=>Math.max(min,Math.min(n,k));
   // With fixed positions, doubling screen scale reduces the visible plane area fourfold.
   const automatic=()=>Math.min(tree.auto,clamp(Math.round(min*plot.zoomRatio()**2)));
@@ -33,7 +33,13 @@ export function installHierarchy(url,api,plot,changed){
     message.textContent=text;retry.hidden=!again;retry.onclick=again;
   }
   function cancel(){
-    generation++;clearTimeout(timer);status();
+    generation++;clearTimeout(timer);status();visiting=false;
+  }
+  // A click can require the lower tree. Keep the current branch, controls and
+  // camera intact until the requested split is verified and still wanted.
+  function cancelVisit(){
+    if(!visiting)return;
+    cancel();desired=tree.k;preview(tree.k);
   }
   async function apply(k,ticket,pick){
     try{
@@ -41,10 +47,12 @@ export function installHierarchy(url,api,plot,changed){
         if(k>tree.auto&&k<n&&!tree.words)status("Loading finer topics…");
         await tree.prepare(k);
         if(ticket!==generation)return;
-        tree.cut(k,plot);
+        tree.cut(k);
       }
       if(ticket!==generation)return;
       status();el("activeCut").textContent=caption(k);
+      visiting=false;
+      if(pick?.visit)follow.checked=pick.follow;
       changed(tree,pick);
     }catch(error){
       if(ticket!==generation)return;
@@ -54,7 +62,7 @@ export function installHierarchy(url,api,plot,changed){
     }
   }
   function schedule(k,delay=0,pick){
-    cancel();desired=k;preview(k);
+    cancel();desired=k;preview(k);visiting=Boolean(pick?.visit);
     const ticket=generation;
     if(delay)timer=setTimeout(()=>apply(k,ticket,pick),delay);
     else return apply(k,ticket,pick);
@@ -64,7 +72,7 @@ export function installHierarchy(url,api,plot,changed){
     schedule(clamp(k),delay,pick);
   }
   function zoom(){
-    if(!tree||mode.value==="original"||!follow.checked)return;
+    if(!tree||(visiting&&retry.hidden)||mode.value==="original"||!follow.checked)return;
     const k=automatic();
     if(k!==desired)schedule(k,90);
   }
@@ -118,5 +126,6 @@ export function installHierarchy(url,api,plot,changed){
       await schedule(automatic());
     }catch(error){status(error.message,start);}
   }
-  return {start,zoom,manual};
+  const navigate=(k,visit,follow=false)=>schedule(clamp(k),0,{visit,follow});
+  return {start,zoom,manual,navigate,cancelVisit};
 }
