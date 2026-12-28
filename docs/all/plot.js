@@ -403,7 +403,7 @@ export class Plot {
         drag.xy=[x,y];
       }else if(e.pointerType!=="touch"){
         cancelAnimationFrame(this.hoverFrame);
-        this.hoverFrame=requestAnimationFrame(()=>this.events.hover(this.nearest(x,y),x,y));
+        this.hoverFrame=requestAnimationFrame(()=>this.events.hover(this.nearest(x,y)));
       }
     };
     c.onpointerup=e=>{

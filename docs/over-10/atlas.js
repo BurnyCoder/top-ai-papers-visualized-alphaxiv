@@ -1,5 +1,5 @@
 import {installDateRange, paperDay} from "./date-range.js?v=4e2026ccd7d5";
-import {PaperHover} from "./paper-hover.js?v=31664fe5c4c3";
+import {PaperHover} from "./paper-hover.js?v=5c9f2697d3b8";
 // The published explorer runs entirely on frozen artifacts. Canvas uses an equal scale on both axes.
 const by = id => document.getElementById(id);
 const canvas = by("canvas"), plot = by("plot"), ctx = canvas.getContext("2d");
@@ -69,7 +69,7 @@ function fitTo(indices) {
   queueDraw();
 }
 function resize() {
-  hideTip();
+  if(hovered>=0)hideTip();
   width=plot.clientWidth; height=plot.clientHeight;
   const ratio = Math.min(window.devicePixelRatio || 1, 3);
   canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio);
@@ -148,6 +148,8 @@ function drawPoints(ctx) {
   }
 }
 function draw(){
+  // A ResizeObserver can report a collapsed plot while the edition changes.
+  if(!canvas.width||!canvas.height)return;
   const view=[filtered,cx,cy,scale,width,height,canvas.width,canvas.height];
   if(view.some((v,i)=>v!==paintedView[i])){
     pointLayer.width=canvas.width;pointLayer.height=canvas.height;
@@ -205,7 +207,8 @@ canvas.addEventListener("pointermove",e=>{
   if(i<0){hideTip();return;}
   hovered=i;
   const p=papers[i];
-  preview.show(i,p.cluster,topicName(p.cluster),groupFor(p.cluster).color,likeTotal(p.likes),p.title,x,y);
+  preview.show({row:i,id:p.cluster,name:topicName(p.cluster),color:groupFor(p.cluster).color,
+    likes:likeTotal(p.likes),title:p.title,point:toScreen(p),radius:p.radius,label:mapLabels.get(p.cluster)});
   queueDraw();
 });
 canvas.addEventListener("pointerup",e=>{if(drag && !drag.moved){const i=nearest(...pointer(e));if(i>=0)openPaper(i);}drag=null;});

@@ -443,13 +443,14 @@ async function main(){
   // Use the same ID and color as the plotted point, including keyword levels
   // beyond automatic zoom. Unassigned papers share no topic with one another.
   const preview=new PaperHover(()=>plot.clearHover());
-  function hover(i,x,y){
+  function hover(i){
     if(i===plot.hovered)return;
     plot.preview(i);
     if(i<0){preview.hide();return;}
     const id=plot.nodes[i],name=tree?(id<n?"Individual paper":tree.label(id)):titleFor(id);
     const color="rgb("+plot.colors.subarray(i*3,i*3+3)+")";
-    preview.show(i,id,name,color,likeCount(plot.likes[i]),async()=>(await api.paper(i))[2],x,y);
+    preview.show({row:i,id,name,color,likes:likeCount(plot.likes[i]),title:async()=>(await api.paper(i))[2],
+      point:plot.project(i),radius:radius(plot.likes[i])});
   }
   const fit=()=>plot.fitVisible(displayed);
   plot=new Plot(el("canvas"),el("overlay"),info,{
