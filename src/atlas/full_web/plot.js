@@ -184,7 +184,7 @@ export class Plot {
     }
     this.draw();
   }
-  zoomCluster(count,anchor){
+  zoomCluster(count,anchor,refit=false){
     if(!count)return;
     // Frame the bulk of the selected papers in camera coordinates. A distant outlier
     // should not prevent a visible zoom. The Fit control still includes every member.
@@ -194,8 +194,9 @@ export class Plot {
     }
     xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);
     const lo=Math.floor(.02*xs.length),hi=xs.length-lo-1;
+    // In the tree a visitor can jump directly from a tiny group to a broad ancestor.
     const factor=clamp(Math.min((this.w-64)/Math.max(.01,xs[hi]-xs[lo]),
-      (this.h-64)/Math.max(.01,ys[hi]-ys[lo])),1.2,32);
+      (this.h-64)/Math.max(.01,ys[hi]-ys[lo])),refit?0:1.2,32);
     let x=(xs[lo]+xs[hi])/2,y=(ys[lo]+ys[hi])/2;
     if(anchor!==undefined&&this.visible[anchor]){
       // When already zoomed in, keep the clicked neighborhood in the new frame.

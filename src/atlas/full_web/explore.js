@@ -2,6 +2,7 @@ import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js";
 import {installDateRange} from "./date-range.js";
 import {Plot,radius} from "./plot.js";
 import {MapLabels} from "./map-labels.js";
+import {ClusterTree} from "./cluster-tree.js";
 
 const el=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("en-US");
@@ -168,6 +169,12 @@ async function main(){
     (!dates.bounded||dates.includes(publicationDays[i]));
   const active=i=>included(i)&&(!topicSet||topicSet.has(plot.groups[i]));
   let ranking=null,hierarchy,tree=null;
+  let firstTree=true,treeView;
+  const outline=new ClusterTree(api,included,id=>{
+    if(id>=n)openCluster(id);
+    else if(plot.visible[id])selectPaper(id,true);
+    else openCluster(tree.parents[id],undefined,id);
+  });
   const trail=[],back=el("branchBack");
   function topicRanking(){
     if(tree)return tree;
@@ -187,7 +194,11 @@ async function main(){
     return ranking;
   }
   const tabVisual=()=>{
-    el("paperTab").setAttribute("aria-pressed",String(tab==="papers"));el("topicTab").setAttribute("aria-pressed",String(tab==="topics"));
+    for(const [id,key] of [["treeTab","tree"],["paperTab","papers"],["topicTab","topics"]])
+      el(id).setAttribute("aria-pressed",String(tab===key));
+    el("treeTab").hidden=!tree;
+    el("treePanel").hidden=tab!=="tree";el("side").hidden=tab==="tree";
+    if(tab!=="tree")outline.cancel();
   };
   const countText=()=>{
     el("count").textContent=queryStatus || fmt(displayed)+" visible"+(plot.loaded<n?" · "+fmt(plot.loaded)+" of "+fmt(n)+" loaded":"");
@@ -198,7 +209,7 @@ async function main(){
     tagSet=s?info.subject_sets.map(t=>t.includes(s)):null;year=y===""?null:Number(y);
     min=el("likes").value===""?-Infinity:Number(el("likes").value);
     max=el("maxLikes").value===""?Infinity:Number(el("maxLikes").value);
-    if(!topicOnly)ranking=null;
+    if(!topicOnly){ranking=null;outline.invalidate();}
     if(tree)displayed=tree.filter(plot,included,q);
     else{
       const exact=info.topics.find(t=>titleFor(t[0]).toLowerCase()===q);
@@ -220,7 +231,7 @@ async function main(){
   function reset(){
     clearTimeout(timer);querySeq++;queryStatus="";matches=null;dismiss();
     for(const id of ["query","topic","subject","year","likes","maxLikes"])el(id).value="";
-    dates.reset();topicMenu.close();clearBranch();
+    dates.reset();outline.invalidate();topicMenu.close();clearBranch();
   }
   async function showQuery(text,ticket){
     try{
@@ -255,17 +266,28 @@ async function main(){
   }
   // Split immediately before this node's merge, just as in the saved linkage.
   // https://maplibre.org/maplibre-gl-js/docs/examples/create-and-style-clusters/
-  function openCluster(id,row){
+  function openCluster(id,row,paper){
     if(queryStatus||row!==undefined&&(!plot.visible[row]||(tree?tree.group(row):plot.groups[row])!==id))return;
+    const fromTree=tab==="tree"&&row===undefined;
+    if(fromTree&&tree.split===id&&paper===undefined){
+      outline.render(tree,{locate:id});plot.zoomCluster(displayed,undefined,true);return;
+    }
     const previous={k:tree?.k,branch:tree?.branch?.id??null,topic:el("topic").value,
+      outline:tab==="tree"?outline.snapshot():null,
       follow:el("followZoom").checked,camera:plot.camera(),layout,tab,sel};
     function enter(){
       trail.push(previous);dismiss();hover(-1,0,0);topicMenu.close();
       if(tree){tree.pin(id);el("topic").value="";}
       else el("topic").value=titleFor(id);
-      tab=tree?.k===n?"papers":"topics";tabVisual();el("side").scrollTop=0;filter(true);
-      plot.zoomCluster(displayed,row);
-      back.focus({preventScroll:true});
+      if(previous.tab==="tree"){tab="tree";treeView={locate:id};}
+      else tab=tree?.k===n?"papers":"topics";
+      tabVisual();el("side").scrollTop=0;filter(true);
+      plot.zoomCluster(displayed,row,fromTree);
+      if(paper!==undefined){selectPaper(paper,true);return;}
+      if(fromTree){
+        el("treeList").querySelector("[aria-current]")?.focus({preventScroll:true});
+        if(plot.canvas.getBoundingClientRect().top<0)back.scrollIntoView({block:"start"});
+      }else back.focus({preventScroll:true});
     }
     if(tree)hierarchy.navigate(2*n-id,enter);
     else if(!trail.length||previous.topic!==titleFor(id))enter();
@@ -278,6 +300,7 @@ async function main(){
       trail.length=index;dismiss();hover(-1,0,0);topicMenu.close();
       tree?.pin(clear?null:previous.branch);
       el("topic").value=clear?"":previous.topic;
+      if(!clear&&previous.outline)treeView={restore:previous.outline};
       tab=previous.tab;tabVisual();filter();
       if(previous.layout===layout&&previous.camera.spatial===Boolean(plot.spatial))
         plot.restoreCamera(previous.camera);
@@ -332,6 +355,9 @@ async function main(){
     if(sel>=0 || queryStatus)return;
     const ticket=++renderSeq,side=el("side"),body=document.createDocumentFragment();
     try{
+      if(tab==="tree"&&tree){
+        outline.render(tree,treeView);treeView=undefined;return;
+      }
       if(tab==="topics"&&tree&&tree.k!==n)await hierarchyList(body);
       else if(tab==="topics"&&!tree){
         const topics=topicRanking();
@@ -447,21 +473,31 @@ async function main(){
     if(tree!==next)trail.length=0;
     if(tree!==next||single)el("topic").value="";
     tree=next;
+    if(tree&&firstTree&&sel<0&&!el("query").value)tab="tree";
+    if(tree)firstTree=false;
+    if(!tree&&tab==="tree")tab="topics";
+    tabVisual();
     el("topic").disabled=el("topicToggle").disabled=single;
     el("topic").placeholder=single?"Use paper search":"All topics";
     el("note").textContent=tree?
       "Zoom adjusts up to "+fmt(tree.auto)+" clusters. Presets and the slider lock the level. Qwen names reflect sampled papers and can be narrow or repeated. Neighbors use title and abstract embeddings.":originalNote;
     if(pick?.visit){pick.visit();return;}
     if(pick!==undefined&&pick>=n){pickTopic(pick);return;}
-    filter();
+    filter(true);
     if(sel>=0)selectPaper(sel);
   }
   tabVisual();
   el("plus").onclick=()=>plot.zoom(1.5);el("minus").onclick=()=>plot.zoom(1/1.5);
   el("fit").onclick=fit;
   el("reset").onclick=reset;
-  el("paperTab").onclick=()=>{dismiss();tab="papers";tabVisual();renderList();};
-  el("topicTab").onclick=()=>{dismiss();tab="topics";tabVisual();renderList();};
+  function showTab(next){
+    firstTree=false;
+    if(next==="tree"&&sel>=0)treeView={locate:tree.lowerPairs?sel:tree.base[sel]};
+    dismiss();tab=next;tabVisual();renderList();
+  }
+  el("treeTab").onclick=()=>showTab("tree");
+  el("paperTab").onclick=()=>showTab("papers");
+  el("topicTab").onclick=()=>showTab("topics");
   el("paperTab").disabled=el("topicTab").disabled=false;
   el("query").oninput=()=>{
     hierarchy?.cancelVisit();

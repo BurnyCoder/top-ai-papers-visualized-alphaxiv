@@ -1,4 +1,4 @@
-import {readHierarchy} from "./hierarchy-data.js?v=69d48f3109f4";
+import {readHierarchy} from "./hierarchy-data.js?v=490f8dc9e294";
 
 const el=id=>document.getElementById(id);
 const fmt=k=>k.toLocaleString("en-US");
@@ -19,10 +19,10 @@ export function installHierarchy(url,api,plot,changed){
   const mode=el("topicMode"),preset=el("preset"),follow=el("followZoom");
   const slider=el("resolution"),count=el("cutCount"),message=el("cutMessage"),retry=el("retryCut");
   const n=api.info.count;
-  let tree,min,span,desired,timer,generation=0,visiting=false;
+  let tree,min,broad,span,desired,timer,generation=0,visiting=false;
   const clamp=k=>Math.max(min,Math.min(n,k));
   // With fixed positions, doubling screen scale reduces the visible plane area fourfold.
-  const automatic=()=>Math.min(tree.auto,clamp(Math.round(min*plot.zoomRatio()**2)));
+  const automatic=()=>Math.min(tree.auto,Math.max(broad,Math.round(broad*plot.zoomRatio()**2)));
   function preview(k){
     preset.value=[...preset.options].some(o=>o.value===String(k))?String(k):"";
     count.value=k;
@@ -113,7 +113,9 @@ export function installHierarchy(url,api,plot,changed){
     try{
       tree=await readHierarchy(new URL(url,location.href),api);
       const {presets,download}=tree.manifest;
-      min=Math.min(tree.auto,...presets.map(p=>p.k));
+      // Tree navigation can open a parent above the broadest automatic preset.
+      min=tree.manifest.components;
+      broad=Math.min(tree.auto,...presets.map(p=>p.k));
       span=Math.log(n/min);count.min=min;count.max=n;
       addPresets(preset,tree.manifest);
       if(download){
