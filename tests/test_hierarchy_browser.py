@@ -5,6 +5,7 @@ import hashlib
 from http.server import ThreadingHTTPServer
 import json
 import os
+import re
 from runpy import run_path
 from threading import Thread
 
@@ -94,6 +95,127 @@ def viewer(request):
 def _show(page, url):
     page.goto(url)
     page.wait_for_function("document.documentElement.dataset.ready === 'true'")
+
+
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas-phone"])
+def test_map_names_follow_visible_groups_and_allow_picking(hierarchy_url, viewer):
+    """The same on-map names must work for WebGL, canvas fallback and branch filters."""
+    page = viewer
+    _show(page, hierarchy_url)
+    labels = page.locator("#mapLabels span")
+    toggle = page.get_by_role("checkbox", name="Cluster names")
+    expect(toggle).to_be_checked()
+    expect(labels).to_have_count(2)
+    assert set(labels.all_text_contents()) == {"Group 92", "Group 93"}
+    check_labels = run_path("scripts/check_full_pages.py")["check_labels"]
+    assert len(check_labels(page)) == 2
+    toggle.uncheck()
+    expect(labels).to_have_count(0)
+    toggle.check()
+    expect(labels).to_have_count(2)
+    page.locator("#topicTab").click()
+    page.locator(".topic-row", has_text="Group 93").click()
+    expect(labels).to_have_text(["Group 93"])
+    page.get_by_role("button", name="Explore children").click()
+    expect(labels).to_have_count(2)
+    assert set(labels.all_text_contents()) == {"Group 90", "Group 91"}
+    page.locator("#clearBranch").click()
+    page.locator("#cutCount").fill("12")
+    page.locator("#cutCount").press("Enter")
+    expect(labels.first).to_have_text(re.compile(r"Words 7\d|Words 8[0-3]"))
+    assert all(text.startswith("Words ") for text in labels.all_text_contents())
+    assert len(check_labels(page)) >= 2
+    page.locator("#resolution").press("End")
+    expect(labels).to_have_count(0)
+    expect(toggle).to_be_disabled()
+    page.locator("#topicMode").select_option("original")
+    expect(labels).to_have_count(2)
+    assert set(labels.all_text_contents()) == {"Optical fields", "Quantum inference"}
+    page.locator("#year").select_option("custom")
+    page.locator("#dateFrom").fill("2020-02-29")
+    page.locator("#dateTo").fill("2020-02-29")
+    expect(page.locator("#count")).to_have_text("1 visible")
+    expect(labels).to_have_count(0)
+    page.locator("#fit").click()
+    expect(labels).to_have_count(0)
+    page.locator("#reset").click()
+    page.locator("#fit").click()
+    page.locator("#topicMode").select_option("hierarchy")
+    page.locator("#preset").select_option("6")
+    page.locator("#topic").fill("Shared name")
+    page.locator("#topic").press("Escape")
+    expect(page.locator("#count")).to_have_text("16 visible")
+    expect(labels.first).to_have_text("Shared name")
+    assert all(text == "Shared name" for text in labels.all_text_contents())
+    page.locator("#likes").fill("20000")
+    expect(labels).to_have_count(0)
+    page.locator("#reset").click()
+    page.locator("#projection").select_option("shuffle")
+    expect(toggle).to_be_disabled()
+    expect(labels).to_have_count(0)
+    page.locator("#projection").select_option("pca")
+    expect(labels.first).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_label_anchors_move_with_the_camera(hierarchy_url, viewer):
+    """A fixed manual cut stays attached to its own points across camera changes."""
+    page = viewer
+    _show(page, hierarchy_url)
+    canvas = page.locator("#canvas")
+    labels = page.locator("#mapLabels span")
+    page.locator("#preset").select_option("6")
+    expect(labels.first).to_be_visible()
+    page.locator("#topic").fill("Group 86")
+    page.locator("#topic").press("Escape")
+    expect(labels).to_have_text(["Group 86"])
+    label = labels.first
+    before = label.bounding_box()
+    canvas.press("ArrowRight")
+    page.wait_for_function("""old => document.querySelector('#mapLabels span')
+                           ?.getBoundingClientRect().left < old - 30""", arg=before["x"])
+    for _ in range(12):
+        canvas.press("ArrowRight")
+    expect(labels).to_have_count(0)
+    canvas.press("Home")
+    expect(labels).to_have_text(["Group 86"])
+    page.locator("#reset").click()
+    canvas.press("Home")
+    page.locator("#mode3").click()
+    expect(canvas).to_have_attribute("data-view", "3d")
+    expect(page.locator('#mapLabels [data-node="86"]')).to_be_visible()
+    for _ in range(6):
+        canvas.press("ArrowRight")
+    # A quarter rotation projects the planar fixture onto a single vertical line.
+    page.wait_for_function("""() => {
+        const plot = document.querySelector('#plot').getBoundingClientRect();
+        const names = [...document.querySelectorAll('#mapLabels span')];
+        return names.length >= 2 && names.every(name => {
+            const box = name.getBoundingClientRect();
+            return Math.abs(box.left + box.width/2 - plot.left - plot.width/2) < 2;
+        });
+    }""")
+
+
+def test_zoomed_label_grid_keeps_edge_papers_and_falls_back_if_dense(hierarchy_url, viewer):
+    """Every on-screen point survives the grid shortlist, including boundary cells."""
+    _show(viewer, hierarchy_url)
+    sample = viewer.evaluate("""async () => {
+        const {Plot} = await import('./plot.js');
+        const plot = Object.create(Plot.prototype);
+        const xy = [-5,-5, 0,0, 5,5, -50,50, 50,-50, -4,3];
+        Object.assign(plot, {xy:new Float32Array(xy), bounds:[-50,50,-50,50],
+            head:new Int32Array(256*256).fill(-1), next:new Int32Array(xy.length/2),
+            w:100, h:100, cx:0, cy:0, scale:10, fullScale:1});
+        for(let i=0;i<plot.next.length;i++)plot.addToGrid(i);
+        const center=[...plot.localRows(4)].sort();
+        const dense=plot.localRows(3);
+        plot.cx=-50;plot.cy=50;
+        const corner=[...plot.localRows(4)];
+        plot.spatial=true;
+        return {center, dense, corner, orbit:plot.localRows(4)};
+    }""")
+    assert sample == dict(center=[0, 1, 2, 5], dense=None, corner=[3], orbit=None)
 
 
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas-phone"])
@@ -278,12 +400,19 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     save_json(tmp_path / "posthoc-hierarchy-pilot.json", dict(auto_k=6))
     save_json(tmp_path / "posthoc-hierarchy-release.json",
               dict(revision="fixture", manifest_sha256=hashlib.sha256(payload).hexdigest()))
-    reference = audit["hierarchy_reference"](tmp_path, manifest_url, info)
+    reference = audit["hierarchy_reference"](tmp_path, manifest_url, info, names=True)
     _show(viewer, hierarchy_url)
     paper = dict(id="group-004", title="Optical fields record 4", neighbors=list(range(5, 15)))
     result = audit["check_hierarchy"](viewer, reference, 4, paper, False, tmp_path)
     assert result["auto_node"] == 84 and result["support_at_auto"] == 3
     assert result["manual_k"] == 12 and result["singleton"] == 4
+    assert {label["name"] for label in result["broad_labels"]} == {"Group 92", "Group 93"}
+    assert all(84 <= label["node"] <= 89 for label in result["auto_labels"])
+    assert all(label["name"].startswith("Words ") for label in result["manual_labels"])
+    # Check that correct-looking positions cannot hide labels from a different cut.
+    reference["names"]["92"]["name"] = "Incorrect"
+    with pytest.raises(ValueError, match="label"):
+        audit["check_labels"](viewer, reference, 2)
     save_json(tmp_path / "posthoc-hierarchy-pilot.json", dict(auto_k=4))
     with pytest.raises(ValueError, match="hierarchy"):
         audit["hierarchy_reference"](tmp_path, manifest_url, info)

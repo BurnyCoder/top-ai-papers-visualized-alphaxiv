@@ -56,7 +56,7 @@ def check_publication_dates(page, paper_table):
     return verified
 
 
-def check_xyz(page,info,manifest,paper,mobile,shots):
+def check_xyz(page,info,manifest,paper,mobile,shots,*,names=False):
     """Open a known paper by tapping its plotted XYZ point after rotating the full public release."""
     canvas=page.locator("#canvas")
     expect(canvas).to_have_attribute("data-view","2d")
@@ -67,6 +67,7 @@ def check_xyz(page,info,manifest,paper,mobile,shots):
     observation=dict(visible=page.locator("#count").inner_text(),score=page.locator("#layoutScore").inner_text(),
                      viewer_script=page.locator('script[type="module"]').get_attribute("src"))
     canvas.press("ArrowRight")
+    if names:observation["rotated_labels"]=check_labels(page)
     page.screenshot(path=shots/("mobile-3d.png" if mobile else "desktop-3d.png"),full_page=True,timeout=90000)
     page.get_by_role("searchbox").fill(paper["id"])
     expect(page.locator("#count")).to_have_text("1 visible",timeout=45000)
@@ -89,7 +90,7 @@ def check_xyz(page,info,manifest,paper,mobile,shots):
     return observation
 
 
-def hierarchy_reference(folder, url, info):
+def hierarchy_reference(folder, url, info, *, names=False):
     """Compare the deployed manifest and automatic assignments with the local release receipts."""
     fit=read_json(folder/"posthoc-hierarchy.json")
     pilot=read_json(folder/"posthoc-hierarchy-pilot.json")
@@ -102,17 +103,61 @@ def hierarchy_reference(folder, url, info):
             n!=info["count"] or any(manifest[key]!=info[key] for key in ("snapshot","count","ordered_group_sha256")) or
             manifest["auto_k"]!=auto or not manifest["components"]<=auto<=first<=n):
         raise ValueError("Published hierarchy differs from the frozen fit, pilot or release")
-    base=manifest["base"]
-    response=httpx.get(urljoin(url,base["url"]),follow_redirects=True,timeout=180)
-    response.raise_for_status()
-    raw=response.content
-    if raw[:2]==b"\x1f\x8b":raw=gzip.decompress(raw)
-    if hashlib.sha256(raw).hexdigest()!=base["sha256"] or len(raw)!=4*n:
+    def resource(key):
+        part=manifest[key]
+        response=httpx.get(urljoin(url,part["url"]),follow_redirects=True,timeout=180)
+        response.raise_for_status()
+        raw=response.content
+        if raw[:2]==b"\x1f\x8b":raw=gzip.decompress(raw)
+        if hashlib.sha256(raw).hexdigest()!=part["sha256"]:
+            raise ValueError(f"Published hierarchy {key} checksum mismatch")
+        return raw
+
+    raw=resource("base")
+    if len(raw)!=4*n:
         raise ValueError("Published hierarchy assignments failed verification")
     labels=np.frombuffer(raw,dtype="<u4")
     if np.unique(labels).size!=auto or labels.max()>=2*n-auto:
         raise ValueError("Unexpected number or IDs of hierarchy clusters")
-    return dict(manifest=manifest,revision=release["revision"],url=url,first=first,labels=labels)
+    ref=dict(manifest=manifest,revision=release["revision"],url=url,first=first,labels=labels)
+    if names:
+        children=np.frombuffer(resource("upper"),dtype="<u4")
+        ref["parents"]={int(child):2*n-auto+i//2 for i,child in enumerate(children)}
+        ref["names"]=json.loads(resource("names"))
+    return ref
+
+
+def check_labels(page, reference=None, k=None):
+    """Verify rendered boxes and independently replay upper merges for their anchor papers."""
+    expect(page.get_by_role("checkbox",name="Cluster names")).to_be_checked()
+    labels=page.locator("#mapLabels span")
+    expect(labels.first).to_be_visible(timeout=45000)
+    page.locator("#plot").evaluate("plot => plot.scrollIntoView({block:'center'})")
+    rows=labels.evaluate_all("""elements => {
+        const plot=document.querySelector('#plot').getBoundingClientRect();
+        const boxes=[document.querySelector('.zoom').getBoundingClientRect()];
+        return elements.map(el=>{
+            const r=el.getBoundingClientRect();
+            const target=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+            if(target?.id!=='canvas' || r.left<plot.left || r.right>plot.right ||
+               r.top<plot.top || r.bottom>plot.bottom || el.scrollWidth>el.clientWidth ||
+               boxes.some(b=>r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top))
+                throw Error('Clipped, overlapping or pointer-blocking map label');
+            boxes.push(r);
+            return {node:Number(el.dataset.node),row:Number(el.dataset.row),name:el.textContent};
+        });
+    }""")
+    if not rows or len(set(r["node"] for r in rows))!=len(rows) or any(not r["name"].strip() for r in rows):
+        raise ValueError("Missing or repeated map label node")
+    if reference is not None:
+        n=reference["manifest"]["count"]
+        for item in rows:
+            node=int(reference["labels"][item["row"]])
+            while (parent:=reference["parents"].get(node)) is not None and parent<2*n-k:
+                node=parent
+            if item["node"]!=node or node<n or item["name"]!=reference["names"][str(node)]["name"]:
+                raise ValueError("Map label disagrees with the verified membership or name")
+    return rows
 
 
 def check_hierarchy(page, reference, row, paper, mobile, shots):
@@ -129,17 +174,44 @@ def check_hierarchy(page, reference, row, paper, mobile, shots):
         expect(active).to_have_text(f"{k:,} cluster"+("s" if k!=1 else ""),timeout=360000)
         expect(page.locator("#retryCut")).to_be_hidden()
 
+    manual=min(n-1,2*auto) if first==auto and auto+1<n else first
+
+    def select_manual():
+        # If the first partition is also the automatic limit, exercise the finer text index.
+        page.locator("#preset").select_option(str(first))
+        at(first)
+        if manual!=first:
+            page.locator("#cutCount").fill(str(manual))
+            page.locator("#cutCount").press("Enter")
+            at(manual)
+
     expect(page.locator("#treeDownload")).to_have_attribute("href",manifest["download"])
     expect(follow).to_be_checked()
     canvas.press("Home")
     at(broad)
+    annotations={}
+    if "names" in reference:
+        annotations["broad_labels"]=check_labels(page,reference,broad)
+        toggle=page.get_by_role("checkbox",name="Cluster names")
+        toggle.uncheck()
+        expect(page.locator("#mapLabels span")).to_have_count(0)
+        toggle.check()
     canvas.press("+")
     zoom=min(auto,int(broad*1.5**2+.5))
     at(zoom)
+    if annotations:annotations["zoom_labels"]=check_labels(page,reference,zoom)
     page.locator("#preset").select_option(str(auto))
     expect(follow).not_to_be_checked()
     canvas.press("Home")
     at(auto)
+    if annotations:
+        annotations["auto_labels"]=check_labels(page,reference,auto)
+        # Inspect the manual map before narrowing the view to the known paper.
+        if manual<n:
+            select_manual()
+            annotations["manual_labels"]=check_labels(page)
+            page.locator("#preset").select_option(str(auto))
+            at(auto)
     page.get_by_role("searchbox").fill(paper["id"])
     expect(page.locator("#count")).to_have_text("1 visible",timeout=45000)
     page.locator("#side .paper-row").click(timeout=45000)
@@ -152,18 +224,14 @@ def check_hierarchy(page, reference, row, paper, mobile, shots):
     page.screenshot(path=shots/("mobile-hierarchy.png" if mobile else "desktop-hierarchy.png"),
                     full_page=True,timeout=90000)
     # The first published cut stays available even if it is finer than the automatic cap.
-    page.locator("#preset").select_option(str(first))
-    at(first)
-    manual=first
-    if first==auto and auto+1<n:
-        manual=min(n-1,2*auto)
-        page.locator("#cutCount").fill(str(manual))
-        page.locator("#cutCount").press("Enter")
-        at(manual)
+    select_manual()
     expect(current).to_have_attribute("data-k",str(manual))
     expect(page.locator("#count")).to_have_text("1 visible")
     page.get_by_role("slider",name="Topic resolution").press("End")
     at(n)
+    if annotations:
+        expect(page.get_by_role("checkbox",name="Cluster names")).to_be_disabled()
+        expect(page.locator("#mapLabels span")).to_have_count(0)
     expect(current).to_have_attribute("data-node",str(row))
     expect(current).to_contain_text(paper["title"])
     expect(page.locator("#side .paper-row")).to_have_count(10,timeout=45000)
@@ -175,17 +243,18 @@ def check_hierarchy(page, reference, row, paper, mobile, shots):
     canvas.press("Home")
     expect(page.locator("#count")).to_have_text(f"{n:,} visible")
     return dict(zoom_k=zoom,auto_k=auto,auto_node=node,support_at_auto=support,first_k=first,
-                manual_k=manual,singleton=row,download=manifest["download"])
+                manual_k=manual,singleton=row,download=manifest["download"],**annotations)
 
 
-def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=False,hierarchy=None):
+def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=False,hierarchy=None,names=False):
     url=url.rstrip("/")+"/"
     version=revision or "atlas-"+folder.name
     xyz_receipt=read_json(folder/"public-umap-3d-verification.json") if xyz else {}
     edition=wait_for_deployment(url,folder.name,version,xyz_receipt.get("manifest"),hierarchy)
     web=(numeric_root or artifacts(folder))/"release"/"web"
     info=read_json(web/"catalog.json")
-    tree=hierarchy_reference(folder,urljoin(url,edition["hierarchy"]),info) if edition.get("hierarchy") else None
+    tree=hierarchy_reference(folder,urljoin(url,edition["hierarchy"]),info,names=names) if edition.get("hierarchy") else None
+    if names and not tree:raise ValueError("Cluster name checks require a hierarchy release")
     with gzip.open(web/"rank.bin.gz","rb") as src:rank=np.frombuffer(src.read(),dtype="<u4")
     highest=local_row(web,"details",info["detail_chunk"],int(rank[0]))
     lowest=local_row(web,"details",info["detail_chunk"],int(rank[-1]))
@@ -209,6 +278,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                 link=page.locator("#report")
                 if display_only:expect(link).to_have_text("Seed 42 results ↗")
                 else:expect(link).to_have_attribute("href","paper.pdf")
+                if names:expect(page.locator("#mapLabels span").first).to_be_visible(timeout=45000)
                 page.screenshot(path=shots/("mobile.png" if mobile else "desktop.png"),full_page=True)
                 groups=check_hierarchy(page,tree,int(rank[0]),highest,mobile,shots) if tree else None
                 ranges = check_publication_dates(page, web.parent/"tables"/"papers.parquet")
@@ -234,7 +304,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                 eligible=read_json(folder/"manifest.json")["zero_likes"]
                 expect(page.locator("#count")).to_have_text(f"{eligible:,} visible",timeout=45000)
                 page.get_by_role("button",name="Reset filters").click()
-                spatial=check_xyz(page,info,read_json(web/"umap3d"/"manifest.json"),highest,mobile,shots) if xyz else None
+                spatial=check_xyz(page,info,read_json(web/"umap3d"/"manifest.json"),highest,mobile,shots,names=names) if xyz else None
                 if not mobile:
                     for key in ("pca","shuffle","umap"):
                         page.locator("#projection").select_option(key)
@@ -252,7 +322,8 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
         result.update(xyz_revision=xyz_receipt["revision"],layouts=[*result["layouts"],"umap-3d"])
     if tree:
         result.update(hierarchy_manifest=tree["url"],hierarchy_revision=tree["revision"])
-        save_json(folder/"public-hierarchy-browser-verification.json",result)
+        receipt="public-hierarchy-labels-verification.json" if names else "public-hierarchy-browser-verification.json"
+        save_json(folder/receipt,result)
     elif xyz:
         save_json(folder/"public-umap-3d-browser-verification.json",result)
     else:
@@ -265,6 +336,7 @@ if __name__=="__main__":
     cli.add_argument("--display-only",action="store_true",help="Verify the pinned single-seed edition")
     cli.add_argument("--umap-3d",action="store_true",help="Verify the pinned 3D extension in desktop and touch browsers")
     cli.add_argument("--hierarchy",metavar="MANIFEST_URL",help="Wait for this hierarchy URL and verify the release")
+    cli.add_argument("--cluster-names",action="store_true",help="Verify overlay geometry, picking, names and membership")
     cli.add_argument("--artifacts",help="External numeric archive for the 3D extension")
     args=cli.parse_args()
     folder=RESULTS/args.snapshot
@@ -276,4 +348,4 @@ if __name__=="__main__":
     display=bool(args.display_only or args.umap_3d or args.hierarchy)
     revision=read_json(folder/"public-display-map-verification.json")["revision"] if display else None
     print(check(folder,args.url,revision=revision,display_only=display,numeric_root=root,xyz=args.umap_3d,
-                hierarchy=args.hierarchy))
+                hierarchy=args.hierarchy,names=args.cluster_names))
