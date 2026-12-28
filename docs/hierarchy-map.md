@@ -15,10 +15,21 @@ change which papers you see. They leave the group memberships intact.
 
 The public map opens with **Follow zoom** enabled. On a phone the paper list moves under the map. Selecting a paper opens its topic path. Names can repeat or describe a narrower topic than the whole group. Use the paper examples to judge whether a label fits.
 
-**Cluster names** is on by default. Names sit over groups of matching papers and
-move as you pan, zoom or rotate the map. Click or tap through a name to select a
-paper, or clear the checkbox for an unobstructed view. When names compete for
-space, the map shows a subset. Open **Topics** to browse the other groups.
+**Click or tap a name on the map** to zoom into that group. The map shows its
+immediate children in blue and orange. Match the dots on their labels to the
+**Topics** list to see their sizes and total likes. Select another map label
+to go deeper. With a keyboard, Tab to a name and press Enter or Space.
+
+**Back** returns one level at a time, restoring the previous zoom and resolution.
+**Within … ×** leaves the branch. Paper search, subject, date and like filters
+still apply, so a child may have no matching papers. Opening a group pauses
+**Follow zoom** to keep its children together as you move around. Going back
+restores the earlier setting. Turn it on at any time to resume automatic changes.
+
+**Cluster names** starts on. Names follow the points as you pan, zoom or rotate.
+Drag over a name to move the map, or clear the checkbox to reach a point underneath.
+When names compete for space, the map shows a subset. Open **Topics** to browse
+the other matching groups.
 
 With **Follow zoom** on, press **+** once from the opening view. More specific
 names appear as the groups split, including *dark matter* and *Deep
@@ -37,16 +48,17 @@ visual learning* in this desktop view.
    The last slider position gives each paper its own group. Use **Search papers**
    to search titles, authors or IDs at that level.
 3. Open **Topics** to see groups ranked by total likes among matching papers.
-   Select a group to focus on its members and inspect example papers. **Explore
-   children** sets the cut just before its two children merged. The map stays
-   focused on the same members as the resolution changes. Clear the **Within**
-   button to return to the full set of groups.
+   Select a list row to inspect examples. **Explore children** opens the same
+   split as the map label. The resolution box shows the global count at the
+   moment just before those children merged. Only papers in the selected branch
+   appear. If you choose a different resolution, clearing **Within** keeps it.
 4. Open a paper to see its group at each named level and at the current cut.
    Select a group in that path to browse it. A branch with a Qwen3.5 name includes
    the cited papers used for that name. These examples come from the full
    cluster and may fall outside active filters. At finer levels, previously
    unnamed groups use extracted keywords. Singletons use the paper title.
 5. To compare with the historical grouping, select **Original HDBSCAN**.
+   Its names zoom to the topic and open its details. This grouping is flat.
    Gray points there represent papers without an assigned topic. The positions,
    like sizes, hollow zero-like markers and stored neighbor lists stay the same
    across grouping methods.
@@ -88,7 +100,8 @@ additionally loads lower merges and the keyword index. Going straight to
 individual papers can use the existing paper order without those files.
 The map uses the same RGB bytes for both Canvas and WebGL, with
 [buffer updates](https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/bufferSubData)
-separate from the position buffers. Colors are stable per node and can repeat.
+separate from the position buffers. Overview colors are stable per node and
+can repeat. The focused comparison uses contrasting colors for the two siblings.
 
 The automatic count is the nearest integer to the broadest count multiplied
 by the squared zoom factor, clamped to the automatic range. This is a display
@@ -119,8 +132,29 @@ Like the [likes-threshold maps](../src/atlas/web/atlas.js), the overlay
 [measures text](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/measureText)
 before placement. It tries [alternative anchor positions](https://maplibre.org/maplibre-style-spec/layers/#text-variable-anchor)
 above and below the paper to avoid other names and zoom buttons.
-[Pointer events pass through](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/pointer-events)
-to the map. The overlay uses existing names without additional model calls.
+In a focused split the names can also stack when the points are close together.
+The overlay uses existing names without additional model calls.
+
+## What happens when you select a name
+
+The [buttons](https://www.w3.org/WAI/ARIA/apg/patterns/button/) identify the
+group by its node ID, so two groups with the same name open different branches.
+The [targets](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+are at least 24 CSS pixels on each side. The [map](../src/atlas/full_web/plot.js)
+uses [pointer capture](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events#capturing_the_pointer)
+to distinguish a tap from dragging or pinching over a name.
+
+As in [MapLibre's cluster example](https://maplibre.org/maplibre-gl-js/docs/examples/create-and-style-clusters/),
+the next view opens the selected group's first split. Paper Atlas reads that
+split from the [stored merge order](../src/atlas/full_web/hierarchy-data.js).
+With `n` papers and parent ID `p`, the target count is `2n − p`. A deeper
+split can require a download. The current view stays in place until the files
+pass validation. A changed filter cancels the pending navigation.
+
+The camera uses a sample of matching papers to frame the bulk of the group
+in the current projection. Distant members can lie outside the viewport.
+Use **Fit the map** to include all matching papers. The **Topics** list
+includes matching children even when the map cannot place both labels.
 
 ## Verify the controls
 
@@ -147,7 +181,9 @@ automatic assignments with the local fit, pilot and release receipts, and
 checks the selected paper's node and neighbor count independently. With
 `--cluster-names` it replays the upper merges for each label's anchor paper
 at the opening, zoomed and finest automatic cuts. It checks placement and
-pointer targeting there, at the manual preset and after a 3D rotation. It
-writes `public-hierarchy-labels-verification.json` in the snapshot folder,
-keeping the earlier browser receipt intact. Screenshots go under
+pointer targeting there, at the manual preset and after a 3D rotation. It also
+opens a name on desktop and phone, checks both children and their paper counts
+against the release, then tests **Back**. It writes
+`public-hierarchy-navigation-verification.json` in the snapshot folder,
+keeping the earlier browser receipts intact. Screenshots go under
 `tmp/full-public-browser/`.

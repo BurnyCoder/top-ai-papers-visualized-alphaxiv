@@ -19,13 +19,14 @@ function connect(pairs,first,parents,available){
   }
 }
 
-// Use the same color for an ID across cuts and projections, independent of filters or rank.
+// The overview uses stable colors. In a split, distinguish even siblings with similar hashes.
 // The table is bounded even when each point is its own cluster.
 const colors=Array.from({length:1024},(_,i)=>{
   const channel=shift=>Math.round(35+145*Math.max(0,Math.min(1,Math.abs((i*6/1024+shift)%6-3)-1)));
   return [channel(0),channel(4),channel(2)];
 });
 const rgb=id=>colors[Math.imul(id,0x9e3779b1)>>>22];
+const blue=[18,107,169],orange=[195,79,22];
 
 export async function readHierarchy(url,api){
   const response=await fetch(url,{cache:"no-cache"});
@@ -109,7 +110,7 @@ class Hierarchy {
   }
   // At k clusters we have replayed n-k merges. Descending IDs visit every eligible parent
   // before its children, so assigning the entire cut is linear even for a very deep tree.
-  cut(k,plot){
+  cut(k){
     const {n,slots,parents,first}=this,stop=2*n-k;
     const ids=new Uint32Array(k);
     let next=0;
@@ -123,14 +124,9 @@ class Hierarchy {
       for(const id of this.boundary)assign(id);
     }else for(let id=stop-1;id>=0;id--)assign(id);
     check(next===k);
-    this.k=k;this.ids=ids;
+    this.k=k;this.ids=ids;this.split=undefined;
     this.totals=new Float64Array(k);this.counts=new Uint32Array(k);this.sizes=new Uint32Array(k);
-    for(let i=0;i<n;i++){
-      const slot=this.slot(i),c=rgb(ids[slot]);
-      this.sizes[slot]++;
-      plot.colors[3*i]=c[0];plot.colors[3*i+1]=c[1];plot.colors[3*i+2]=c[2];
-    }
-    plot.upload("color",plot.colors);
+    for(let i=0;i<n;i++)this.sizes[this.slot(i)]++;
   }
   slot(i){return this.slots[this.k<=this.auto?this.base[i]:i];}
   group(i){return this.ids[this.slot(i)];}
@@ -139,32 +135,55 @@ class Hierarchy {
     while(this.parents[id]&&this.parents[id]<2*this.n-k)id=this.parents[id];
     return id;
   }
-  // Pin the original members, so refining the cut shows just that branch's descendants.
+  // Pin by node even after its split. Descending merge IDs visit each parent before
+  // its children, so Back can rebuild a branch from one ID instead of saving masks.
   pin(id){
     if(id===null){this.branch=null;return;}
     const members=new Uint8Array(this.n);
-    for(let i=0;i<this.n;i++)members[i]=this.group(i)===id;
+    if(this.ids[this.slots[id]]===id){
+      for(let i=0;i<this.n;i++)members[i]=this.group(i)===id;
+    }else{
+      const inside=new Uint8Array(this.parents.length);
+      inside[id]=1;
+      for(let child=id-1;child>=0;child--)inside[child]=inside[this.parents[child]];
+      if(this.words)members.set(inside.subarray(0,this.n));
+      else for(let i=0;i<this.n;i++)members[i]=inside[this.base[i]];
+    }
     this.branch={id,members,name:this.label(id)};
+  }
+  color(id){
+    if(this.split&&this.parents[id]===this.split)return id===this.firstChild?blue:orange;
+    return rgb(id);
   }
   filter(plot,included,query){
     const {counts,totals,branch,ids}=this;
+    // Recolor only on a new cut or a change between overview and sibling comparison.
+    // Select the pair before filtering so a hidden sibling never changes the other's color.
+    const split=branch?.id===2*this.n-this.k?branch.id:null,repaint=this.split!==split;
+    this.split=split;
+    if(repaint&&split)this.firstChild=ids.find(id=>this.parents[id]===split);
     counts.fill(0);totals.fill(0);
     const match=query?new Uint8Array(this.k):null;
     if(match)for(let s=0;s<this.k;s++)match[s]=this.label(ids[s]).toLowerCase().includes(query);
     let displayed=0;
     for(let i=0;i<this.n;i++){
       const slot=this.slot(i);
+      if(repaint){
+        const c=this.color(ids[slot]);
+        plot.colors[3*i]=c[0];plot.colors[3*i+1]=c[1];plot.colors[3*i+2]=c[2];
+      }
       if((!branch||branch.members[i])&&included(i)){
         counts[slot]++;totals[slot]+=plot.likes[i];
         if(!match||match[slot]){plot.visible[i]=1;displayed++;continue;}
       }
       plot.visible[i]=0;
     }
+    if(repaint)plot.upload("color",plot.colors);
     return displayed;
   }
   topic(slot){
     const id=this.ids[slot];
-    return {id,name:this.label(id),leaf:id<this.n,count:this.counts[slot],likes:this.totals[slot],color:"rgb("+rgb(id)+")"};
+    return {id,name:this.label(id),leaf:id<this.n,count:this.counts[slot],likes:this.totals[slot],color:"rgb("+this.color(id)+")"};
   }
   // Only rank nonempty slots. A bounded heap avoids a full sort or one object per cluster.
   top(query,limit){

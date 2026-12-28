@@ -168,6 +168,44 @@ export class Plot {
     else {this.cx=this.xy[i*2];this.cy=this.xy[i*2+1];}
     this.draw();
   }
+  // Preserve the camera rather than millions of coordinates for each Back step.
+  camera(){
+    if(!this.spatial)return {spatial:false,cx:this.cx,cy:this.cy,scale:this.scale};
+    const {center,scale,yaw,pitch}=this.orbit;
+    return {spatial:true,center:[...center],scale,yaw,pitch};
+  }
+  restoreCamera(view){
+    if(view.spatial){
+      const orbit=this.orbit;
+      orbit.center=view.center;orbit.scale=view.scale;
+      orbit.rotate(view.yaw-orbit.yaw,view.pitch-orbit.pitch);
+    }else{
+      this.cx=view.cx;this.cy=view.cy;this.scale=view.scale;
+    }
+    this.draw();
+  }
+  zoomCluster(count,anchor){
+    if(!count)return;
+    // Frame the bulk of the selected papers in camera coordinates. A distant outlier
+    // should not prevent a visible zoom. The Fit control still includes every member.
+    const xs=[],ys=[],step=Math.ceil(count/8192);
+    for(let i=0,seen=0;i<this.visible.length;i++)if(this.visible[i]&&seen++%step===0){
+      const [x,y]=this.project(i);xs.push(x);ys.push(y);
+    }
+    xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);
+    const lo=Math.floor(.02*xs.length),hi=xs.length-lo-1;
+    const factor=clamp(Math.min((this.w-64)/Math.max(.01,xs[hi]-xs[lo]),
+      (this.h-64)/Math.max(.01,ys[hi]-ys[lo])),1.2,32);
+    let x=(xs[lo]+xs[hi])/2,y=(ys[lo]+ys[hi])/2;
+    if(anchor!==undefined&&this.visible[anchor]){
+      // When already zoomed in, keep the clicked neighborhood in the new frame.
+      const [a,b]=this.project(anchor),dx=(this.w/2-24)/factor,dy=(this.h/2-24)/factor;
+      x=clamp(x,a-dx,a+dx);y=clamp(y,b-dy,b+dy);
+    }
+    if(this.spatial)this.orbit.pan(this.w/2-x,this.h/2-y);
+    else {this.cx+=(x-this.w/2)/this.scale;this.cy-=(y-this.h/2)/this.scale;}
+    this.zoom(factor);
+  }
   fitVisible(count) {
     const dimensions=this.spatial?3:2,coords=this.spatial?this.xyz:this.xy;
     let bounds=this.spatial?this.xyzBounds:this.bounds;
@@ -208,6 +246,7 @@ export class Plot {
     this.pending=true;requestAnimationFrame(()=>{
       this.pending=false;
       const zoom=this.zoomRatio();
+      this.canvas.dataset.zoom=zoom;
       if(zoom!==this.lastZoom){this.lastZoom=zoom;this.events.zoom?.();}
       if(this.gl)this.paintGL();else this.paintCanvas(this.serial);
       this.events.frame?.();this.highlight();
@@ -268,7 +307,8 @@ export class Plot {
     c.oncontextmenu=e=>{if(this.spatial)e.preventDefault();};
     c.onpointerdown=e=>{
       const xy=pos(e);
-      pointers.set(e.pointerId,{xy,origin:xy,moved:false,pan:e.shiftKey||e.button===2});
+      const label=e.target.closest("#mapLabels button");
+      pointers.set(e.pointerId,{xy,origin:xy,label,moved:false,pan:e.shiftKey||e.button===2});
       if(pointers.size>1)for(const p of pointers.values())p.moved=true;
       c.setPointerCapture(e.pointerId);
     };
@@ -298,10 +338,18 @@ export class Plot {
     };
     c.onpointerup=e=>{
       const drag=pointers.get(e.pointerId);pointers.delete(e.pointerId);
-      if(drag&&!drag.moved&&e.button===0){const p=this.nearest(...pos(e));if(p>=0)this.events.select(p);}
+      if(!drag||drag.moved||e.button!==0)return;
+      // Capture directs pointerup to the canvas even if the gesture started on a name.
+      // Only a stationary primary tap should activate the original button.
+      if(drag.label){if(drag.label.isConnected)drag.label.click();return;}
+      const p=this.nearest(...pos(e));if(p>=0)this.events.select(p);
     };
     c.onlostpointercapture=c.onpointercancel=e=>pointers.delete(e.pointerId);
-    c.onpointerleave=()=>this.events.hover(-1,0,0);
+    c.onpointerleave=()=>{cancelAnimationFrame(hoverFrame);this.events.hover(-1,0,0);};
+    // Share pointer capture and wheel handling so names never form dead zones for gestures.
+    // https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events#capturing_the_pointer
+    const names=c.parentElement.querySelector("#mapLabels");
+    names.onpointerdown=c.onpointerdown;names.onwheel=c.onwheel;names.oncontextmenu=c.oncontextmenu;
     c.onkeydown=e=>{
       if(e.key==="+"||e.key==="=")this.zoom(1.5);else if(e.key==="-")this.zoom(1/1.5);
       else if(e.key.startsWith("Arrow")){

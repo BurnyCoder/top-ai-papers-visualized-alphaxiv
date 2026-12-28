@@ -37,12 +37,20 @@
 #canvas, #overlay { display:block; position:absolute; inset:0; width:100%; height:100%; }
 #canvas { touch-action:none; cursor:grab; }
 #canvas:active { cursor:grabbing; }
-/* Hover, pan, pinch and paper picking still reach the plot underneath the names.
+/* The gaps between buttons and the selection ring pass input through to the canvas.
    https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/pointer-events */
 #overlay,#mapLabels { pointer-events:none; }
-#mapLabels { position:absolute; inset:0; font:600 11px/19px system-ui; color:#224035; }
-#mapLabels span { position:absolute; white-space:nowrap; text-align:center; border-radius:2px;
-  background:rgba(251,252,245,.92); box-shadow:0 1px 3px #193b291a; }
+#mapLabels { position:absolute; inset:0; font:600 11px/24px system-ui; color:#224035; }
+#mapLabels button { pointer-events:auto; touch-action:none; cursor:zoom-in; position:absolute;
+  white-space:nowrap; text-align:center; font:inherit; border:0; padding:0; border-radius:4px;
+  background:rgba(251,252,245,.94); box-shadow:0 1px 3px #193b2926; }
+#mapLabels.split button::before { content:""; display:inline-block; width:8px; height:8px;
+  background:var(--topic); border-radius:50%; margin-right:4px; box-shadow:0 0 0 1px white; }
+#mapLabels button:hover,#mapLabels button:focus-visible { background:var(--teal); color:white;
+  box-shadow:0 0 0 2px var(--white),0 2px 6px #193b2933; }
+#branchBack { font-size:12px; font-weight:650; color:var(--teal); }
+#branchBack[hidden] { display:none; }
+#branchBack:not([hidden]) + #count { margin-right:auto; }
 .size-example i.hollow { background:transparent; border:1px solid #446f62; }
 .sidebody .paper-row { display:block; border:0; border-bottom:1px solid var(--rule); background:transparent; color:var(--ink); text-align:left; padding:11px 0; width:100%; }
 .paper-row strong, .paper-row small { display:block; }.paper-row small,.paper-meta { color:var(--muted); font-size:12px; }
