@@ -2,6 +2,7 @@
 import pytest
 
 from atlas.hierarchy_report import card
+from atlas.io import PAGES
 
 
 def test_card_preserves_header_and_previous_editions(tmp_path):
@@ -17,5 +18,16 @@ def test_card_preserves_header_and_previous_editions(tmp_path):
     content = path.read_text()
     assert content.startswith(source.split("<!--")[0])
     assert content.endswith("<!-- full-feed:open -->\nPreviously published.")
-    assert content.count("## Nested topics")==1 and "25,000" in content and "100,000" in content
+    assert content.count("## Multiscale clustering")==1 and "25,000" in content and "100,000" in content
+    assert f"[Open the multiscale map]({PAGES})" in content
     assert receipt["download"] in content
+
+
+def test_original_edition_link_moves_with_the_home_page(tmp_path):
+    """Keep the original dataset reference and update only the old map destination."""
+    path = tmp_path / "README.md"
+    path.write_text(f"# Atlas\n\n<!-- full-feed:open -->\n[Original 100-like atlas]({PAGES}) · [Release](frozen)")
+    data = {"inputs":{"snapshot":"2026-11-30-all","count":48}, "first":{"groups":12}}
+    receipt = {"download":"https://example.org/release", "snapshot":"2026-11-30-all"}
+    card(path, data, {"auto_k":6}, receipt)
+    assert path.read_text().endswith(f"[Original 100-like atlas]({PAGES}over-100/) · [Release](frozen)")
