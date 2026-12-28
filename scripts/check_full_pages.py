@@ -199,7 +199,10 @@ def check_hierarchy(page, reference, row, paper, mobile, shots):
     canvas.press("+")
     zoom=min(auto,int(broad*1.5**2+.5))
     at(zoom)
-    if annotations:annotations["zoom_labels"]=check_labels(page,reference,zoom)
+    if annotations:
+        annotations["zoom_labels"]=check_labels(page,reference,zoom)
+        page.mouse.move(1,1)
+        page.locator("#plot").screenshot(path=shots/("mobile-zoom.png" if mobile else "desktop-zoom.png"))
     page.locator("#preset").select_option(str(auto))
     expect(follow).not_to_be_checked()
     canvas.press("Home")
@@ -331,6 +334,12 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
     return result
 
 
+def print_result(result):
+    """Escape non-ASCII names only in the terminal copy so legacy Windows pipes work."""
+    # https://docs.python.org/3/library/json.html#json.dumps
+    print(json.dumps(result,ensure_ascii=True))
+
+
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__);cli.add_argument("snapshot");cli.add_argument("--url",default=PAGES+"all/")
     cli.add_argument("--display-only",action="store_true",help="Verify the pinned single-seed edition")
@@ -347,5 +356,5 @@ if __name__=="__main__":
         folder,root=locations(args.snapshot,args.artifacts)
     display=bool(args.display_only or args.umap_3d or args.hierarchy)
     revision=read_json(folder/"public-display-map-verification.json")["revision"] if display else None
-    print(check(folder,args.url,revision=revision,display_only=display,numeric_root=root,xyz=args.umap_3d,
-                hierarchy=args.hierarchy,names=args.cluster_names))
+    print_result(check(folder,args.url,revision=revision,display_only=display,numeric_root=root,xyz=args.umap_3d,
+                       hierarchy=args.hierarchy,names=args.cluster_names))
