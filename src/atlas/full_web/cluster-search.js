@@ -1,5 +1,7 @@
 // Search the released labels by node ID, independently of the visible map cut,
 // current branch and which disclosures the reader has opened.
+import {topIndices} from "./ranking.js";
+
 const el=id=>document.getElementById(id);
 const pageSize=20,fmt=new Intl.NumberFormat("en-US");
 
@@ -10,14 +12,12 @@ function literal(text){
   return new RegExp(escaped,"iu");
 }
 
-function namedMatches(tree,ids,pattern,counts){
+function namedMatches(tree,ids,pattern,compare){
   const exact=[],prefix=[],inside=[];
   for(const id of ids){
     const name=tree.names[id].name,hit=pattern.exec(name);
     if(hit)(hit.index?inside:hit[0].length===name.length?exact:prefix).push(id);
   }
-  // The numeric tie-breaker keeps identically named siblings distinct.
-  const compare=(a,b)=>counts[b]-counts[a]||b-a;
   return exact.sort(compare).concat(prefix.sort(compare),inside.sort(compare));
 }
 
@@ -50,6 +50,8 @@ async function keywordMatches(tree,pattern,stale){
 export class ClusterSearch {
   constructor(outline){
     this.outline=outline;this.input=el("treeSearch");this.keywords=el("treeKeywords");
+    // Keep match quality first. Use paper counts and node IDs only to break ties in likes.
+    this.compare=(a,b)=>outline.totals[b]-outline.totals[a]||outline.counts[b]-outline.counts[a]||b-a;
     // The standard input event also covers paste and a browser's native clear action.
     // https://developer.mozilla.org/en-US/docs/Web/API/Element/input_event
     this.input.oninput=this.keywords.onchange=event=>{
@@ -105,9 +107,9 @@ export class ClusterSearch {
     el("treeClear").hidden=el("treeOptions").hidden=false;
     list.setAttribute("aria-label","Matching clusters");
     this.pattern=literal(this.input.value.trim());
-    this.named=namedMatches(tree,this.ids,this.pattern,outline.counts);
+    this.named=namedMatches(tree,this.ids,this.pattern,this.compare);
     this.page(this.start,scroll);
-    // A changed filter or cut can reuse keyword IDs. Only the counts have changed.
+    // Reuse the matching keyword IDs after filtering. Each page uses the current totals.
     if(!this.keywords.checked||this.fine)return;
     outline.status.textContent=tree.words?"Searching finer labels…":"Loading finer topics…";
     try{
@@ -117,7 +119,7 @@ export class ClusterSearch {
       }
       await tree.ensureLower();
       if(stale())return;
-      outline.refreshCounts();
+      outline.refreshStats();
       const matches=await keywordMatches(tree,this.pattern,stale);
       if(stale())return;
       outline.status.textContent="";this.fine=matches;
@@ -139,10 +141,12 @@ export class ClusterSearch {
     el("treePages").hidden=total<=pageSize||start>=total;
     el("treePrev").disabled=!start;el("treeNext").disabled=end>=total;
     el("treeRange").textContent=fmt.format(start+1)+"–"+fmt.format(end);
+    // Avoid sorting millions of keyword hits, especially on pages of named results.
+    const ranked=topIndices(fine?.length??0,end-named.length,(a,b)=>this.compare(fine[a],fine[b]));
     const rows=[];
     // Keep focus on a named result when the optional keyword search completes.
     for(let i=append?Math.max(start,named.length):start;i<end;i++){
-      const id=named[i]??fine[i-named.length];
+      const id=named[i]??fine[ranked[i-named.length]];
       rows.push(outline.branch(id,0,this.pattern));
     }
     if(append)outline.list.append(...rows);

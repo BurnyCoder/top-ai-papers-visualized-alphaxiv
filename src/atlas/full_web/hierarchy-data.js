@@ -2,6 +2,7 @@
 // https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.hierarchy.linkage.html
 // The automatic cut replaces the lowest merges until a visitor requests finer detail.
 import {sha256} from "./data.js";
+import {topIndices} from "./ranking.js";
 
 const decoder=new TextDecoder("utf-8",{fatal:true});
 function check(ok){if(!ok)throw Error("Invalid topic hierarchy for this catalog.");}
@@ -117,16 +118,31 @@ class Hierarchy {
     const offset=2*(id-(upper?this.first:this.n));
     return pairs?.subarray(offset,offset+2);
   }
-  // Count across branches, before the topic selection, so users can compare siblings.
-  // Read just the automatic boundary until someone requests a finer split.
-  rollup(included,counts){
-    counts.fill(0);
-    const {upper,lowerPairs,first,n,base}=this;
-    for(let i=0;i<n;i++)if(included(i))counts[lowerPairs?i:base[i]]++;
+  // Sum each matching paper once, across branches and before topic selection.
+  // The merge order visits both children before their parent, as in
+  // https://d3js.org/d3-hierarchy/hierarchy#node_sum
+  rollup(included,likes,counts,totals){
+    const {upper,lowerPairs,first,n,base,boundary}=this;
     function sum(pairs,id){
-      for(let j=0;j<pairs.length;j+=2)counts[id++]=counts[pairs[j]]+counts[pairs[j+1]];
+      for(let j=0;j<pairs.length;j+=2,id++){
+        const left=pairs[j],right=pairs[j+1];
+        counts[id]=counts[left]+counts[right];
+        totals[id]=totals[left]+totals[right];
+      }
     }
-    if(lowerPairs)sum(lowerPairs,n);
+    if(lowerPairs){
+      for(let i=0;i<n;i++){
+        const keep=included(i);
+        counts[i]=keep?1:0;totals[i]=keep?likes[i]:0;
+      }
+      sum(lowerPairs,n);
+    }else{
+      // Only touch the automatic boundary until finer branches are requested.
+      for(const id of boundary)counts[id]=totals[id]=0;
+      for(let i=0;i<n;i++)if(included(i)){
+        const id=base[i];counts[id]++;totals[id]+=likes[i];
+      }
+    }
     sum(upper,first);
   }
   label(id){
@@ -219,25 +235,9 @@ class Hierarchy {
   }
   // Only rank nonempty slots. A bounded heap avoids a full sort or one object per cluster.
   top(query,limit){
-    const {ids,counts,totals}=this,heap=[];
+    const {ids,counts,totals}=this;
     const compare=(a,b)=>totals[b]-totals[a]||ids[a]-ids[b];
-    for(let s=0;s<ids.length;s++){
-      if(!counts[s]||(query&&!this.label(ids[s]).toLowerCase().includes(query)))continue;
-      if(heap.length<limit){
-        let j=heap.length;
-        while(j&&compare(heap[(j-1)>>1],s)<0){heap[j]=heap[(j-1)>>1];j=(j-1)>>1;}
-        heap[j]=s;
-      }else if(compare(s,heap[0])<0){
-        let j=0;
-        while(2*j+1<limit){
-          let child=2*j+1;
-          if(child+1<limit&&compare(heap[child+1],heap[child])>0)child++;
-          if(compare(s,heap[child])>=0)break;
-          heap[j]=heap[child];j=child;
-        }
-        heap[j]=s;
-      }
-    }
-    return heap.sort(compare).map(s=>this.topic(s));
+    const include=s=>counts[s]&&(!query||this.label(ids[s]).toLowerCase().includes(query));
+    return topIndices(ids.length,limit,compare,include).map(s=>this.topic(s));
   }
 }

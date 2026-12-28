@@ -90,7 +90,7 @@ def check_xyz(page,info,manifest,paper,mobile,shots,*,names=False):
     return observation
 
 
-def hierarchy_reference(folder, url, info, *, names=False):
+def hierarchy_reference(folder, url, info, *, paper_table=None):
     """Compare the deployed manifest and automatic assignments with the local release receipts."""
     fit=read_json(folder/"posthoc-hierarchy.json")
     pilot=read_json(folder/"posthoc-hierarchy-pilot.json")
@@ -117,19 +117,31 @@ def hierarchy_reference(folder, url, info, *, names=False):
     if len(raw)!=4*n:
         raise ValueError("Published hierarchy assignments failed verification")
     labels=np.frombuffer(raw,dtype="<u4")
-    ids,counts=np.unique(labels,return_counts=True)
+    ids,groups=np.unique(labels,return_inverse=True)
     if ids.size!=auto or labels.max()>=2*n-auto:
         raise ValueError("Unexpected number or IDs of hierarchy clusters")
     ref=dict(manifest=manifest,revision=release["revision"],url=url,first=first,labels=labels)
-    if names:
+    if paper_table is not None:
         children=np.frombuffer(resource("upper"),dtype="<u4")
         ref["parents"]={int(child):2*n-auto+i//2 for i,child in enumerate(children)}
         ref["names"]=json.loads(resource("names"))
-        # Replay the frozen merges forward to count papers independently of the viewer.
-        sizes=dict(zip(ids.tolist(),counts.tolist(),strict=True))
-        for i,(a,b) in enumerate(children.reshape(-1,2)):
-            sizes[2*n-auto+i]=sizes[int(a)]+sizes[int(b)]
-        ref["sizes"]=sizes
+        # Use the release table, independently of the browser's plotted point tiles.
+        likes=pq.read_table(paper_table,columns=["likes"])["likes"].to_numpy()
+        if len(likes)!=n or likes.min()<0:raise ValueError("Invalid reference paper likes")
+        def summarize(minimum):
+            keep=likes>=minimum
+            counts=np.bincount(groups[keep],minlength=len(ids))
+            sums=np.zeros(len(ids),dtype=np.int64)
+            np.add.at(sums,groups[keep],likes[keep])
+            sizes=dict(zip(ids.tolist(),counts.tolist(),strict=True))
+            totals=dict(zip(ids.tolist(),sums.tolist(),strict=True))
+            for i,(a,b) in enumerate(children.reshape(-1,2)):
+                sizes[2*n-auto+i]=sizes[int(a)]+sizes[int(b)]
+                totals[2*n-auto+i]=totals[int(a)]+totals[int(b)]
+            return sizes,totals
+        ref["sizes"],ref["likes"]=summarize(0)
+        ref["minimum"]=11
+        ref["filtered_sizes"],ref["filtered_likes"]=summarize(ref["minimum"])
     return ref
 
 
@@ -225,16 +237,18 @@ def check_tree(page,reference,broad,mobile):
     page.locator("#treeHome").click()
     outline=page.locator("#treeList")
     expect(outline).to_be_visible()
+    expect(page.locator(".tree-key")).to_contain_text("Total likes")
     rows=outline.evaluate("""list=>{
         if(list.scrollWidth>list.clientWidth)throw Error('Tree overflows the panel');
         return [...list.querySelectorAll('li')].map(li=>{
             const parent=li.parentElement.closest('li');
             const row=li.firstElementChild,button=row.querySelector('.tree-toggle');
-            const count=row.querySelector('.tree-count').textContent.replaceAll(',','');
+            const count=row.querySelector('.tree-count')?.textContent.replaceAll(',','')??1;
+            const likes=row.querySelector('.tree-likes').textContent.replaceAll(',','');
             if(row.scrollWidth>row.clientWidth||button && button.offsetWidth<24)
                 throw Error('Clipped tree row or small arrow');
             return {node:Number(li.dataset.node),parent:parent?Number(parent.dataset.node):null,
-                    name:row.querySelector('.tree-name').textContent,papers:Number(count),
+                    name:row.querySelector('.tree-name').textContent,papers:Number(count),likes:Number(likes),
                     expanded:button?.getAttribute('aria-expanded')==='true',on_map:row.classList.contains('on-map')};
         });
     }""")
@@ -243,8 +257,8 @@ def check_tree(page,reference,broad,mobile):
     if len(ids)!=len(rows) or not roots.issubset(ids):raise ValueError("Missing or repeated tree roots")
     for row in rows:
         node=row["node"]
-        if row["parent"]!=parents.get(node) or row["papers"]!=sizes[node]:
-            raise ValueError("Tree parent or count disagrees with the verified merges")
+        if row["parent"]!=parents.get(node) or row["papers"]!=sizes[node] or row["likes"]!=reference["likes"][node]:
+            raise ValueError("Tree parent, count or total likes disagree with the release")
         if node>=n and row["name"]!=reference["names"][str(node)]["name"]:
             raise ValueError("Tree name disagrees with the verified node")
         active=node<2*n-broad<=parents.get(node,2*n)
@@ -279,36 +293,47 @@ def check_tree_search(page,reference,broad,mobile,shots):
     names={int(node):entry["name"] for node,entry in reference["names"].items()}
     sizes,parents=reference["sizes"],reference["parents"]
     n=reference["manifest"]["count"]
-    query="diffusion" if any("diffusion" in s.lower() for s in names.values()) else names[min(names)]
+    query="mechanist" if any("mechanist" in s.lower() for s in names.values()) else names[min(names)]
     term=query.lower()
-    expected=sorted((node for node,label in names.items() if term in label.lower()),
-                    key=lambda i:(names[i].lower()!=term,not names[i].lower().startswith(term),-sizes[i],-i))
+    matches=[node for node,label in names.items() if term in label.lower()]
     search=page.get_by_role("searchbox",name="Search cluster names")
     outline=page.locator("#treeList")
     canvas=page.locator("#canvas")
     before=canvas.get_attribute("data-zoom")
     search.fill(query)
-    expect(page.locator("#treeMatches")).to_have_text(f"{len(expected):,} match"+("es" if len(expected)!=1 else ""))
+    expect(page.locator("#treeMatches")).to_have_text(f"{len(matches):,} match"+("es" if len(matches)!=1 else ""))
     expect(page.locator("#count")).to_have_text(f"{n:,} visible")
     expect(page.locator("#followZoom")).to_be_checked()
     if canvas.get_attribute("data-zoom")!=before:raise ValueError("Searching moved the map")
-    rows=outline.evaluate("""list=>{
+    read_rows="""list=>{
         if(list.scrollWidth>list.clientWidth)throw Error('Search results overflow the panel');
         return [...list.querySelectorAll('li')].map(li=>({
             node:Number(li.dataset.node),name:li.querySelector('.tree-name').textContent,
             parent:li.querySelector('.tree-locate span').textContent,
             papers:Number(li.querySelector('.tree-count').textContent.replaceAll(',','')),
+            likes:Number(li.querySelector('.tree-likes').textContent.replaceAll(',','')),
             marked:li.querySelector('mark').textContent
         }));
-    }""")
-    if [r["node"] for r in rows]!=expected[:20]:raise ValueError("Incorrect search ordering or membership")
-    for row in rows:
-        node=row["node"]
-        if (row["name"]!=names[node] or row["parent"]!=names.get(parents.get(node),"Top level") or
-                row["papers"]!=sizes[node] or row["marked"].lower()!=term):
-            raise ValueError("Search result disagrees with the verified label, parent or count")
-    page.screenshot(path=shots/("mobile-search.png" if mobile else "desktop-search.png"),full_page=True)
-    node=expected[0]
+    }"""
+    def verify(sizes,totals):
+        expected=sorted(matches,key=lambda i:(names[i].lower()!=term,not names[i].lower().startswith(term),
+                                              -totals[i],-sizes[i],-i))
+        rows=outline.evaluate(read_rows)
+        if [r["node"] for r in rows]!=expected[:20]:raise ValueError("Incorrect search ordering or membership")
+        for row in rows:
+            node=row["node"]
+            if (row["name"]!=names[node] or row["parent"]!=names.get(parents.get(node),"Top level") or
+                    row["papers"]!=sizes[node] or row["likes"]!=totals[node] or row["marked"].lower()!=term):
+                raise ValueError("Search result disagrees with the verified name, parent, likes or count")
+        return rows
+    rows=verify(sizes,reference["likes"])
+    page.screenshot(path=shots/("mobile-likes.png" if mobile else "desktop-likes.png"),full_page=True)
+    minimum=page.get_by_role("spinbutton",name="Minimum likes")
+    minimum.fill(str(reference["minimum"]))
+    filtered=verify(reference["filtered_sizes"],reference["filtered_likes"])
+    minimum.fill("")
+    if verify(sizes,reference["likes"])!=rows:raise ValueError("Clearing the like filter changed the results")
+    node=rows[0]["node"]
     target=outline.locator(f'li[data-node="{node}"] > .tree-row')
     locate=target.locator(".tree-locate")
     if mobile:locate.tap()
@@ -329,7 +354,8 @@ def check_tree_search(page,reference,broad,mobile,shots):
     expect(page.locator("#followZoom")).to_be_checked()
     page.locator("#treeHome").click()
     expect(search).to_be_empty()
-    return dict(query=query,matches=len(expected),rows=rows,opened=node,split_k=2*n-node)
+    return dict(query=query,matches=len(matches),rows=rows,opened=node,split_k=2*n-node,
+                minimum_likes=reference["minimum"],filtered_rows=filtered)
 
 
 def check_expand(page,reference,labels,broad,mobile,shots):
@@ -363,6 +389,7 @@ def check_expand(page,reference,labels,broad,mobile,shots):
         entry=page.locator(f'#treeList li[data-node="{group}"] > .tree-row.on-map')
         expect(entry.locator(".tree-name")).to_have_text(child["name"])
         expect(entry.locator(".tree-count")).to_have_text(f"{reference['sizes'][group]:,}")
+        expect(entry.locator(".tree-likes")).to_have_text(f"{reference['likes'][group]:,}")
         label=page.locator(f'#mapLabels button[data-node="{group}"]')
         if (entry.locator(".tree-dot").evaluate("el=>getComputedStyle(el).backgroundColor")!=
                 label.evaluate("el=>getComputedStyle(el,'::before').backgroundColor")):
@@ -492,7 +519,9 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
     edition=wait_for_deployment(url,folder.name,version,xyz_receipt.get("manifest"),hierarchy)
     web=(numeric_root or artifacts(folder))/"release"/"web"
     info=read_json(web/"catalog.json")
-    tree=hierarchy_reference(folder,urljoin(url,edition["hierarchy"]),info,names=names) if edition.get("hierarchy") else None
+    paper_table=web.parent/"tables"/"papers.parquet"
+    tree=hierarchy_reference(folder,urljoin(url,edition["hierarchy"]),info,
+                             paper_table=paper_table if names else None) if edition.get("hierarchy") else None
     if names and not tree:raise ValueError("Cluster name checks require a hierarchy release")
     with gzip.open(web/"rank.bin.gz","rb") as src:rank=np.frombuffer(src.read(),dtype="<u4")
     highest=local_row(web,"details",info["detail_chunk"],int(rank[0]))
@@ -524,7 +553,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                 preview=check_hover(page,tree,info,web,int(rank[0]),highest,shots) if names and not mobile else None
                 groups=check_hierarchy(page,tree,int(rank[0]),highest,mobile,shots) if tree else None
                 if preview:groups["hover"]=preview
-                ranges = check_publication_dates(page, web.parent/"tables"/"papers.parquet")
+                ranges = check_publication_dates(page, paper_table)
                 for ordinal,paper in ((int(rank[-1]),lowest),(int(rank[0]),highest)):
                     page.get_by_role("searchbox",name="Search papers").fill(paper["id"])
                     expect(page.locator("#count")).to_have_text("1 visible",timeout=45000)
@@ -565,7 +594,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
         result.update(xyz_revision=xyz_receipt["revision"],layouts=[*result["layouts"],"umap-3d"])
     if tree:
         result.update(hierarchy_manifest=tree["url"],hierarchy_revision=tree["revision"])
-        receipt="public-hierarchy-search-verification.json" if names else "public-hierarchy-browser-verification.json"
+        receipt="public-hierarchy-likes-verification.json" if names else "public-hierarchy-browser-verification.json"
         save_json(folder/receipt,result)
     elif xyz:
         save_json(folder/"public-umap-3d-browser-verification.json",result)

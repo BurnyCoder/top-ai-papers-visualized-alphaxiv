@@ -3,8 +3,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Search and explore a dated semantic map of every paper on the public alphaXiv feed.">
   <title>All alphaXiv papers · Paper Atlas</title>
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=6127f3619a6f">
-  <script type="module" src="explore.js?v=2126325ea767"></script>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=bd9743844214">
+  <script type="module" src="explore.js?v=391f36f74ed9"></script>
 </head><body>
   <header class="mast"><div class="wrap top"><a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
     <nav aria-label="Research resources"><select id="edition" aria-label="Atlas edition"><option value="./">All papers</option><option value="../over-10/">Over 10 likes</option><option value="../over-20/">Over 20 likes</option><option value="../over-50/">Over 50 likes</option><option value="../">Over 100 likes</option></select><a id="report" href="paper.pdf">Paper ↗</a><a id="hub" href="https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas">Dataset ↗</a></nav>
@@ -99,7 +99,7 @@
                 <span id="treeRange"></span>
                 <button id="treeNext" type="button" aria-label="Next matches">›</button>
               </div>
-              <span title="Counts include all branches and respect paper filters">Papers</span></div>
+              <span class="tree-metric" title="Likes on matching papers across all branches">Total likes</span></div>
             <div id="treeStatus" role="status"></div>
           </div>
           <ul id="treeList" aria-label="Cluster hierarchy"></ul>
