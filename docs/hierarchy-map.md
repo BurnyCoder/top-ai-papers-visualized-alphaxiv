@@ -21,13 +21,18 @@ while the rest of the map fades. The matching label and visible rows in
 **Tree**, **Topics** or **Papers** are highlighted without scrolling the panel.
 If there is no room for a map label, the preview still shows the cluster name.
 
+[![A ring marks the Perception Encoder paper. Its cluster remains green, the Large Language Models label is highlighted, and the card shows the title and likes.](images/hierarchy-hover.png)](images/hierarchy-hover.png)
+
 The highlight follows the current resolution and filters. Move off the dot
 or press **Escape** to clear it. Click or tap a dot to open the paper. Select
 a cluster name on the map or in the tree to explore its children.
+If several papers sit under one large dot, zoom in to separate them.
 
 At individual resolution each paper is its own group. In the original topics
 view and the smaller editions, gray **Unassigned** papers have no cluster.
 Hovering one of them reveals just that paper.
+
+[How the hover was checked](../reports/reviews/2026-12-28-cluster-hover.md) · [Public browser observations](../results/2026-11-30-all/public-hierarchy-hover-verification.json)
 
 ## Browse the cluster tree
 
