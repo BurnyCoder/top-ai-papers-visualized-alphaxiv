@@ -293,9 +293,11 @@ checks the selected paper's node and neighbor count independently. With
 `--cluster-names` it replays the upper merges for each label's anchor paper
 at the opening, zoomed and finest automatic cuts. It checks placement and
 pointer targeting there, at the manual preset and after a 3D rotation. It also
-compares the opening tree rows with the released parents, names, paper counts
-and cut. It opens a root and a map label on desktop and phone, checks both
-children, then tests **Back**. It writes
-`public-hierarchy-tree-verification.json` in the snapshot folder,
+compares the opening tree with the released parents, names and cut. It sums
+likes and counts from the paper table to verify the order under every
+expanded parent before and after applying a minimum likes filter. It opens
+a root and a map label on desktop and phone, checks the order of the two
+children in the tree, then tests **Back**. It writes
+`public-hierarchy-sibling-order-verification.json` in the snapshot folder,
 keeping the earlier browser receipts intact. Screenshots go under
 `tmp/full-public-browser/`.
