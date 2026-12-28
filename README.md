@@ -11,7 +11,7 @@ With **Follow zoom** on, the map splits into up to **25,000 clusters**. Choose *
 <a href="https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/images/multiscale-mobile.png">
-    <img src="docs/images/multiscale.png" alt="The multiscale alphaXiv map after one zoom step. Labels identify topics such as dark matter and large language models.">
+    <img src="docs/images/multiscale.png" alt="The multiscale alphaXiv map after one zoom step. Labels identify topics such as quantum Hall edge states and large language models.">
   </picture>
 </a>
 

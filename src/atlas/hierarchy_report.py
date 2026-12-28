@@ -367,7 +367,7 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
             '  <picture>\n'
             '    <source media="(max-width: 600px)" srcset="docs/images/multiscale-mobile.png">\n'
             '    <img src="docs/images/multiscale.png" alt="The multiscale alphaXiv map after one zoom step. '
-            'Labels identify topics such as dark matter and large language models.">\n'
+            'Labels identify topics such as quantum Hall edge states and large language models.">\n'
             '  </picture>\n</a>\n\n'
             "## Explore the cluster tree\n\n"
             "1. [Search cluster names](docs/hierarchy-map.md#search-cluster-names) for `mechanist` to find "
