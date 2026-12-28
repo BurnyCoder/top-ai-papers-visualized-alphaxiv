@@ -232,7 +232,7 @@ async function main(){
   function reset(){
     clearTimeout(timer);querySeq++;queryStatus="";matches=null;dismiss();
     for(const id of ["query","topic","subject","year","likes","maxLikes"])el(id).value="";
-    dates.reset();outline.invalidate();topicMenu.close();clearBranch();
+    dates.reset();outline.clearSearch();outline.invalidate();topicMenu.close();clearBranch();
   }
   async function showQuery(text,ticket){
     try{

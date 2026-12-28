@@ -13,6 +13,25 @@ change which papers you see. They leave the group memberships intact.
 <a href="images/hierarchy-desktop.png"><img src="images/hierarchy-desktop.png" width="72%" alt="Desktop map with the connected cluster tree beside the colored points and the resolution slider above"></a>
 <a href="images/hierarchy-mobile.png"><img src="images/hierarchy-mobile.png" width="17%" alt="Phone layout with an expandable tree of clusters under the map"></a>
 
+## Search cluster names
+
+In **Tree**, type part of a name in **Search cluster names**. This searches the
+Qwen labels across all branches, including collapsed ones. Capitalization does
+not matter. Exact names come first, followed by names that start with your text
+and then other matches. Within each set, larger matching paper counts come first.
+Paper filters update counts. Typing in the tree leaves the map and filters alone.
+
+* **Select a name** to zoom to its children. **Back** restores your results.
+* **Select the line below a name** to reveal its branch without zooming. The
+  parent name and node number distinguish clusters that share a label.
+* **Enter** opens the first available result. **↓** moves into the results.
+  **Escape** or **×** restores the original outline.
+* **Include finer keyword labels** searches below the named levels too. The
+  first use downloads the finer branches and their keyword labels. These
+  results follow the Qwen names, in reverse merge order.
+
+Use **Search papers** above the map for individual titles, authors or paper IDs.
+
 ## Highlight a cluster
 
 Hover over a paper dot to see its **cluster name**, **paper title** and likes.

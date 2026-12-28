@@ -334,6 +334,151 @@ def test_cluster_tree_browsing_and_map_share_the_same_nodes(hierarchy_url, viewe
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
 
 
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
+def test_tree_search_finds_collapsed_names_and_preserves_navigation(hierarchy_url, viewer):
+    """Same name and parent, distinct nodes. Finding either must not move the camera."""
+    page = viewer
+    requested = []
+    page.on("request", lambda r: requested.append(r.url.split("/")[-1]))
+    _show(page, hierarchy_url)
+    search = page.get_by_role("searchbox", name="Search cluster names")
+    outline = page.locator("#treeList")
+    count = page.locator("#treeMatches")
+    mobile = page.viewport_size["width"] < 400
+
+    def row(node):
+        return outline.locator(f'li[data-node="{node}"] > .tree-row')
+
+    def select(button):
+        button.tap() if mobile else button.click()
+
+    expect(row(84)).to_have_count(0)
+    initial = outline.locator(".tree-name").all_text_contents()
+    before = page.locator("#canvas").get_attribute("data-zoom")
+    search.fill("  aReD nA  ")
+    expect(count).to_have_text("2 matches")
+    expect(outline.locator("mark")).to_have_text(["ared na", "ared na"])
+    for node in (84, 85):
+        expect(row(node).locator(".tree-count")).to_have_text("8")
+        expect(row(node).locator(".tree-locate")).to_contain_text("Group 90")
+        expect(row(node).locator(".tree-locate")).to_contain_text(f"#{node}")
+    assert outline.evaluate("el=>el.scrollWidth<=el.clientWidth")
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    expect(page.get_by_role("searchbox", name="Search papers")).to_be_empty()
+    assert page.locator("#canvas").get_attribute("data-zoom") == before
+    search.fill(".*")
+    expect(count).to_have_text("No matches")
+    expect(outline.locator("li")).to_have_count(0)
+    search.press("Escape")
+    expect(search).to_be_empty()
+    assert outline.locator(".tree-name").all_text_contents() == initial
+    search.fill("Shared")
+    select(row(85).locator(".tree-locate"))
+    expect(search).to_be_empty()
+    expect(row(90).locator(".tree-toggle")).to_have_attribute("aria-expanded", "true")
+    expect(row(85).locator(".tree-toggle")).to_be_focused()
+    assert row(85).evaluate("row=>getComputedStyle(row).backgroundColor") != row(84).evaluate(
+        "row=>getComputedStyle(row).backgroundColor")
+    expect(page.locator("#branchBack")).to_be_hidden()
+    assert "lower.gz" not in requested and "keywords.gz" not in requested
+    search.fill("Shared")
+    select(row(85).locator(".tree-link"))
+    expect(row(85).locator(".tree-link")).to_have_attribute("aria-current", "true")
+    expect(search).to_be_empty()
+    expect(page.locator("#activeCut")).to_have_text("11 clusters")
+    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(row(74).locator(".tree-name")).to_have_text("Words 74")
+    select(page.locator("#branchBack"))
+    expect(search).to_have_value("Shared")
+    expect(count).to_have_text("2 matches")
+    select(page.get_by_role("button", name="Clear cluster search"))
+    expect(row(90).locator(".tree-toggle")).to_have_attribute("aria-expanded", "true")
+    expect(search).to_be_focused()
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+
+
+def test_tree_search_keyboard_filters_and_fine_labels(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    search = page.locator("#treeSearch")
+    count = page.locator("#treeMatches")
+    outline = page.locator("#treeList")
+    search.fill("group 91")
+    expect(count).to_have_text("1 match")
+    search.press("ArrowDown")
+    expect(outline.locator(".tree-link")).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(search).to_be_focused()
+    search.fill("group 91")
+    search.press("Enter")
+    expect(page.locator("#count")).to_have_text("16 visible")
+    expect(page.locator("#activeCut")).to_have_text("5 clusters")
+    page.locator("#branchBack").click()
+    search.fill("Words")
+    expect(count).to_have_text("No matches")
+    page.locator("#treeKeywords").check()
+    # 42 lower pairs, but six already have Qwen names at the automatic boundary.
+    expect(count).to_have_text("36 matches")
+    expect(outline.locator(".tree-name")).to_have_count(20)
+    page.get_by_role("button", name="Next matches").click()
+    expect(outline.locator(".tree-name")).to_have_count(16)
+    expect(outline.locator('li[data-node="48"] .tree-name')).to_have_text("Words 48")
+    last = outline.locator('li[data-node="48"] .tree-link')
+    last.scroll_into_view_if_needed()
+    previous = outline.evaluate("el=>el.scrollTop")
+    last.click()
+    expect(page.locator("#count")).to_have_text("2 visible")
+    page.locator("#branchBack").click()
+    expect(search).to_have_value("Words")
+    expect(page.locator("#treeKeywords")).to_be_checked()
+    expect(page.locator("#treeRange")).to_have_text("21–36")
+    assert previous > 0 and outline.evaluate("el=>el.scrollTop") == previous
+    page.get_by_role("button", name="Previous matches").click()
+    expect(outline.locator('li[data-node="83"] .tree-name')).to_have_text("Words 83")
+    search.fill("Words 49")
+    expect(outline.locator(".tree-count")).to_have_text("2")
+    page.locator("#subject").select_option("cs.AI")
+    expect(outline.locator(".tree-count")).to_have_text("1")
+    search.fill("Words 50")
+    expect(outline.locator(".tree-count")).to_have_text("0")
+    expect(outline.locator(".tree-link")).to_be_disabled()
+    page.get_by_role("button", name="Reset filters").click()
+    expect(search).to_be_empty()
+    expect(page.locator("#treeKeywords")).not_to_be_checked()
+    expect(page.locator("#count")).to_have_text("48 visible")
+
+
+def test_tree_search_ignores_late_download_and_can_retry(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    search = page.locator("#treeSearch")
+    pending = []
+    page.route("**/tree/lower.gz", lambda route: pending.append(route))
+    search.fill("Shared")
+    with page.expect_request("**/tree/lower.gz"):
+        page.locator("#treeList .tree-link").first.click()
+    search.fill("Group 86")
+    with page.expect_request_finished(lambda r: r.url.endswith("/tree/lower.gz")):
+        pending.pop().continue_()
+    expect(page.locator("#treeList .tree-name")).to_have_text("Group 86")
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    expect(page.locator("#branchBack")).to_be_hidden()
+    page.unroute("**/tree/lower.gz")
+    _show(page, hierarchy_url)
+    page.route("**/tree/lower.gz", lambda route: route.fulfill(status=503))
+    search.fill("Words 81")
+    page.locator("#treeKeywords").check()
+    expect(page.locator("#treeStatus")).to_contain_text("retry")
+    expect(page.locator("#treeKeywords")).not_to_be_checked()
+    page.unroute("**/tree/lower.gz")
+    page.locator("#treeKeywords").check()
+    expect(page.locator("#treeList .tree-name")).to_have_text("Words 81")
+    search.press("Enter")
+    expect(page.locator("#activeCut")).to_have_text("15 clusters")
+    expect(page.locator("#count")).to_have_text("4 visible")
+
+
 def test_tree_disclosures_download_retry_filters_and_leaf(hierarchy_url, viewer):
     page = viewer
     _show(page, hierarchy_url)
@@ -421,6 +566,11 @@ def test_tree_back_restores_expansion_and_scroll_above_the_first_preset(hierarch
         tree.locator(f'li[data-node="{node}"] > .tree-row .tree-toggle').click()
     before = tree.locator(".tree-name").all_text_contents()
     position = tree.evaluate("el=>{el.scrollTop=70;return el.scrollTop}")
+    search = page.locator("#treeSearch")
+    search.fill("Shared")
+    search.press("Escape")
+    assert tree.locator(".tree-name").all_text_contents() == before
+    assert tree.evaluate("el=>el.scrollTop") == position
     assert position > 0
     page.locator('#mapLabels button[data-node="89"]').click()
     tree.locator('li[data-node="92"] > .tree-row .tree-link').click()
@@ -925,6 +1075,9 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     assert (tmp_path / "desktop-zoom.png").is_file()
     assert (tmp_path / "desktop-branch.png").is_file()
     assert (tmp_path / "desktop-tree.png").is_file()
+    assert (tmp_path / "desktop-search.png").is_file()
+    assert result["search"]["matches"] == 2 and result["search"]["opened"] == 85
+    assert {r["node"] for r in result["search"]["rows"]} == {84, 85}
     assert len(result["tree"]["rows"]) == 6 and result["tree"]["split_k"] == 3
     assert result["drill"]["papers"] == 32
     assert {r["node"] for r in result["drill"]["children"]} == {90, 91}

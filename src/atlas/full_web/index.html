@@ -81,8 +81,24 @@
               <button id="treeUp" type="button" class="textbutton" hidden>↑ Up</button>
               <button id="treeHome" type="button" class="textbutton">Overview</button>
             </div>
-            <p>Arrows expand branches. Names zoom the map.</p>
-            <div class="tree-key"><span><i class="tree-dot"></i> On map</span>
+            <div class="tree-search">
+              <span class="glass" aria-hidden="true"></span>
+              <input id="treeSearch" type="search" aria-label="Search cluster names" placeholder="Search cluster names"
+                aria-controls="treeList" autocomplete="off" spellcheck="false">
+              <button id="treeClear" type="button" aria-label="Clear cluster search" hidden>×</button>
+            </div>
+            <p id="treeHelp">Arrows expand branches. Names zoom the map.</p>
+            <div id="treeOptions" hidden>
+              <p>Names zoom the map. ↳ shows the branch.</p>
+              <label><input id="treeKeywords" type="checkbox"> Include finer keyword labels</label>
+            </div>
+            <div class="tree-key"><span id="treeLegend"><i class="tree-dot"></i> On map</span>
+              <span id="treeMatches" role="status"></span>
+              <div id="treePages" hidden>
+                <button id="treePrev" type="button" aria-label="Previous matches">‹</button>
+                <span id="treeRange"></span>
+                <button id="treeNext" type="button" aria-label="Next matches">›</button>
+              </div>
               <span title="Counts include all branches and respect paper filters">Papers</span></div>
             <div id="treeStatus" role="status"></div>
           </div>

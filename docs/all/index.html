@@ -3,8 +3,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Search and explore a dated semantic map of every paper on the public alphaXiv feed.">
   <title>All alphaXiv papers · Paper Atlas</title>
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=ac9ed25b6b21">
-  <script type="module" src="explore.js?v=e79212649852"></script>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=6127f3619a6f">
+  <script type="module" src="explore.js?v=2126325ea767"></script>
 </head><body>
   <header class="mast"><div class="wrap top"><a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
     <nav aria-label="Research resources"><select id="edition" aria-label="Atlas edition"><option value="./">All papers</option><option value="../over-10/">Over 10 likes</option><option value="../over-20/">Over 20 likes</option><option value="../over-50/">Over 50 likes</option><option value="../">Over 100 likes</option></select><a id="report" href="paper.pdf">Paper ↗</a><a id="hub" href="https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas">Dataset ↗</a></nav>
@@ -81,8 +81,24 @@
               <button id="treeUp" type="button" class="textbutton" hidden>↑ Up</button>
               <button id="treeHome" type="button" class="textbutton">Overview</button>
             </div>
-            <p>Arrows expand branches. Names zoom the map.</p>
-            <div class="tree-key"><span><i class="tree-dot"></i> On map</span>
+            <div class="tree-search">
+              <span class="glass" aria-hidden="true"></span>
+              <input id="treeSearch" type="search" aria-label="Search cluster names" placeholder="Search cluster names"
+                aria-controls="treeList" autocomplete="off" spellcheck="false">
+              <button id="treeClear" type="button" aria-label="Clear cluster search" hidden>×</button>
+            </div>
+            <p id="treeHelp">Arrows expand branches. Names zoom the map.</p>
+            <div id="treeOptions" hidden>
+              <p>Names zoom the map. ↳ shows the branch.</p>
+              <label><input id="treeKeywords" type="checkbox"> Include finer keyword labels</label>
+            </div>
+            <div class="tree-key"><span id="treeLegend"><i class="tree-dot"></i> On map</span>
+              <span id="treeMatches" role="status"></span>
+              <div id="treePages" hidden>
+                <button id="treePrev" type="button" aria-label="Previous matches">‹</button>
+                <span id="treeRange"></span>
+                <button id="treeNext" type="button" aria-label="Next matches">›</button>
+              </div>
               <span title="Counts include all branches and respect paper filters">Papers</span></div>
             <div id="treeStatus" role="status"></div>
           </div>
