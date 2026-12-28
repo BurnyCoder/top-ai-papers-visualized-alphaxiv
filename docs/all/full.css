@@ -110,9 +110,28 @@
 .tree-title h2 { font:normal 23px/1.2 Georgia,serif; letter-spacing:-.03em; margin:0 auto 0 0; }
 .tree-title button { font:600 12px system-ui; padding:6px 0; }
 .tree-title button:hover { text-decoration:underline; }
+.tree-search { position:relative; margin:9px 0 7px; }
+.tree-search .glass { top:10px; left:11px; pointer-events:none; }
+#treeSearch { width:100%; min-width:0; height:36px; border:1px solid #becdc2;
+  background:var(--white); border-radius:6px; padding:0 33px; font-size:13px; }
+#treeSearch::-webkit-search-cancel-button { display:none; }
+#treeClear { position:absolute; top:2px; right:2px; height:32px; width:32px;
+  font-size:20px; color:var(--teal); background:transparent; border:0; border-radius:5px; }
+#treeClear:hover,#treePages button:enabled:hover { background:#e2f0e7; }
+#treeOptions label { display:flex; align-items:center; gap:6px; cursor:pointer;
+  color:var(--muted); font-size:12px; min-height:25px; }
+#treeKeywords { accent-color:var(--teal); margin:0; }
+#treeMatches { color:var(--teal); }
+#treeMatches:empty { display:none; }
+#treePages:not([hidden]) { display:flex; gap:2px; align-items:center; letter-spacing:0;
+  font-variant-numeric:tabular-nums; }
+#treePages button { font:18px/1 system-ui; background:none; border:none; color:var(--teal);
+  padding:0; width:26px; height:26px; border-radius:5px; }
+#treePages button:disabled { opacity:.4; cursor:default; }
+.tree-key:has(#treePages:not([hidden])) { flex-wrap:wrap; gap:0 4px; letter-spacing:.03em; }
 .tree-head p,#treeStatus { margin:5px 0 10px; color:var(--muted); font-size:12px; }
 #treeStatus:empty { display:none; }
-.tree-key { display:flex; justify-content:space-between; color:var(--muted);
+.tree-key { display:flex; align-items:center; justify-content:space-between; color:var(--muted);
   font:650 10px/1.5 system-ui; text-transform:uppercase; letter-spacing:.09em; padding:2px 0 7px; }
 .tree-key i { display:inline-block; margin-right:6px; background:var(--teal); border-color:var(--teal); }
 #treeList,#treeList ul { list-style:none; margin:0; padding:0; }
@@ -145,6 +164,15 @@
 .tree-catalog small { display:block; font-size:11px; font-weight:400; color:var(--muted); }
 .on-map .tree-name { font-weight:600; }
 .tree-count { color:var(--muted); font:500 11px/18px system-ui; font-variant-numeric:tabular-nums; }
+.tree-result { flex-direction:column; padding:1px 5px 4px; border-bottom:1px solid var(--rule); }
+.tree-result .tree-link { width:100%; min-height:28px; padding:6px 2px 2px; font-weight:550; }
+.tree-result mark { color:inherit; background:#ffedaf; border-radius:2px; }
+.tree-locate { width:100%; display:flex; align-items:center; gap:6px; text-align:left;
+  padding:1px 2px; min-height:26px; font:12px/1.35 system-ui; color:var(--teal); }
+.tree-locate::before { content:"↳"; }
+.tree-locate span:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tree-locate span:last-child { margin-left:auto; color:var(--muted); font-size:11px; }
+.tree-locate:hover { text-decoration:underline; }
 @media (max-width:1020px) {
   #treeList ul { margin-left:13px; }
   #treeList ul>li::before,#treeList ul>li:not(:last-child)::after { left:0; }
@@ -152,6 +180,8 @@
 }
 @media (max-width:630px) {
   .side:has(#treePanel:not([hidden])) { height:clamp(380px,65vh,560px); max-height:none; }
+  #treeSearch { font-size:16px; height:38px; }
+  .tree-locate,.tree-result .tree-link { min-height:32px; }
 }
 footer div { flex-wrap:wrap; }
 @media (max-width:850px) {
