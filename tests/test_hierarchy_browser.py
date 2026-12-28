@@ -52,9 +52,12 @@ def _hierarchy(folder, info):
 
 
 @pytest.fixture(scope="module")
-def hierarchy_url(tmp_path_factory):
+def hierarchy_url(tmp_path_factory, request):
     folder = tmp_path_factory.mktemp("hierarchy")
-    release, info = fixture(folder)
+    with pytest.MonkeyPatch.context() as settings:
+        if hasattr(request, "param"):
+            settings.setattr("atlas.full_export.LIGHT", request.param)
+        release, info = fixture(folder)
     _hierarchy(release / "tree", info)
     n = info["count"]
     angle = np.arange(n)*2*np.pi/n
@@ -221,6 +224,41 @@ def test_hover_follows_3d_keywords_singletons_and_original_topics(hierarchy_url,
     page.locator("#likes").fill("10001")
     expect(page.locator("#count")).to_have_text("0 visible")
     expect(tip).to_be_hidden()
+
+
+@pytest.mark.parametrize("hierarchy_url", [1], indirect=True, scope="module")
+def test_hover_discards_late_titles_and_respects_existing_selection(hierarchy_url, viewer):
+    """Deliver title metadata out of order without changing any paper or cluster data."""
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#showNames").uncheck()
+    page.locator("#paperTab").click()
+    expect(page.locator(".paper-row").first).to_be_visible()
+    _, move = _rim(page)
+    move(19)
+    expect(page.locator(".paper-row.point-hover strong")).to_have_text("Optical fields record 19")
+    page.mouse.down()
+    page.mouse.up()
+    expect(page.locator("#side h2")).to_have_text("Optical fields record 19")
+    # Give a hollow dot its own metadata shard so the browser can hold just that request.
+    pending = []
+    path = "**/web/light/0/5.json.gz"
+    page.route(path, lambda route: pending.append(route))
+    with page.expect_request(path, timeout=8000):
+        move(5)
+    expect(page.locator("#tip .tip-topic")).to_have_text("Group 93")
+    expect(page.locator("#tip .tip-title")).to_have_text("Loading paper title…")
+    move(34)
+    expect(page.locator("#tip .tip-title")).to_have_text("Quantum inference record 34")
+    with page.expect_request_finished(lambda r: "/web/light/0/5.json.gz" in r.url):
+        pending.pop().continue_()
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    expect(page.locator("#tip .tip-title")).to_have_text("Quantum inference record 34")
+    expect(page.locator("#tip .tip-topic")).to_have_text("Group 92")
+    expect(page.locator("#side h2")).to_have_text("Optical fields record 19")
+    page.mouse.move(1, 1)
+    expect(page.locator("#tip")).to_be_hidden()
+    expect(page.locator("#side h2")).to_have_text("Optical fields record 19")
 
 
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
@@ -871,6 +909,13 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
               dict(revision="fixture", manifest_sha256=hashlib.sha256(payload).hexdigest()))
     reference = audit["hierarchy_reference"](tmp_path, manifest_url, info, names=True)
     _show(viewer, hierarchy_url)
+    (tmp_path / "points").mkdir()
+    tile = httpx.get(hierarchy_url + "web/points/0.bin.gz").content
+    (tmp_path / "points" / "0.bin.gz").write_bytes(tile)
+    hovered = audit["check_hover"](viewer, reference, info, tmp_path, 47,
+                                    dict(title="Quantum inference record 47", likes=10000), tmp_path)
+    assert hovered["node"] == 92 and hovered["papers"] == 16 and hovered["map_label"]
+    assert (tmp_path / "desktop-hover.png").is_file()
     paper = dict(id="group-004", title="Optical fields record 4", neighbors=list(range(5, 15)))
     result = audit["check_hierarchy"](viewer, reference, 4, paper, False, tmp_path)
     assert result["auto_node"] == 84 and result["support_at_auto"] == 3
