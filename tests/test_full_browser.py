@@ -146,18 +146,29 @@ def test_xyz_depth_order_camera_filters_and_lazy_loading(fixture_url,touch):
         browser.close()
 
 
+def _hold_downloads(page, pattern):
+    """Return each intercepted route so a test can choose when and how it completes."""
+    pending = []
+    page.route(pattern, lambda route: pending.append(route))
+
+    def next_route():
+        # A request event can precede the route callback. Keep dispatching browser
+        # events until the handler has the route. https://playwright.dev/python/docs/network
+        deadline = monotonic() + 8
+        while not pending and monotonic() < deadline:
+            page.wait_for_timeout(15)
+        assert pending, f"The browser did not intercept {pattern}"
+        return pending.pop(0)
+
+    return next_route
+
+
 def test_xyz_loading_can_be_superseded_and_retried(fixture_url):
     with sync_playwright() as pw:
         channel=os.getenv("ATLAS_BROWSER_CHANNEL","msedge" if os.name=="nt" else "chromium")
         browser=pw.chromium.launch(channel=channel,args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])
         page=browser.new_page()
-        pending=[]
-        page.route("**/umap3d/0.bin.gz",lambda route:pending.append(route))
-        def waiting_tile():
-            deadline=monotonic()+8
-            while not pending and monotonic()<deadline:page.wait_for_timeout(15)
-            assert pending,"The browser did not request the XYZ tile"
-            return pending.pop()
+        waiting_tile = _hold_downloads(page, "**/umap3d/0.bin.gz")
         page.goto(fixture_url)
         canvas=page.locator("#canvas")
         page.locator("#mode3").click()
@@ -314,8 +325,7 @@ def test_date_download_retry_and_edits_while_loading(fixture_url):
         browser = pw.chromium.launch(channel=channel)
         try:
             page = browser.new_page()
-            pending = []
-            page.route("**/publication-days.bin.gz?*", lambda route: pending.append(route))
+            waiting_dates = _hold_downloads(page, "**/publication-days.bin.gz?*")
             page.goto(fixture_url)
             count = page.locator("#count")
             expect(count).to_have_text("48 visible", timeout=20000)
@@ -325,13 +335,13 @@ def test_date_download_retry_and_edits_while_loading(fixture_url):
             expect(page.locator("#dateFeedback")).to_contain_text("Loading")
             retry = page.get_by_role("button", name="Retry dates")
             for damaged in (b"truncated", bytes(4 * 48)):
-                pending.pop().fulfill(status=200, body=damaged)
+                waiting_dates().fulfill(status=200, body=damaged)
                 expect(retry).to_be_visible()
                 expect(count).to_have_text("48 visible")
                 with page.expect_request("**/publication-days.bin.gz?*"):
                     retry.click()
             page.get_by_label("To", exact=True).fill("2022-01-01")
-            pending.pop().continue_()
+            waiting_dates().continue_()
             expect(count).to_have_text("1 visible")
             expect(page.locator("#side .paper-row")).to_have_attribute("data-row", "2")
             # A late response after reset must not reapply the previous request.
@@ -342,7 +352,7 @@ def test_date_download_retry_and_edits_while_loading(fixture_url):
                 page.get_by_label("From", exact=True).fill("2022-01-01")
             page.locator("#reset").click()
             with page.expect_request_finished(lambda req: "publication-days.bin.gz" in req.url):
-                pending.pop().continue_()
+                waiting_dates().continue_()
             expect(count).to_have_text("48 visible")
             expect(page.locator("#dateRange")).to_be_hidden()
         finally:
