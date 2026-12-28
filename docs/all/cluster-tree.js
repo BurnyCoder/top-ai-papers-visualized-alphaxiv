@@ -1,6 +1,6 @@
 // Indented hierarchy with independent disclosure and map controls. Keep the native
 // list/button semantics from https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/.
-import {ClusterSearch} from "./cluster-search.js?v=d03aa003fa28";
+import {ClusterSearch} from "./cluster-search.js?v=e5e4a0af6e6f";
 
 const el=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat("en-US");
@@ -117,7 +117,6 @@ export class ClusterTree {
     const {tree}=this;
     if(this.dirty||this.lower!==tree.lowerPairs){
       tree.rollup(this.included,this.likes,this.counts,this.totals);
-      this.search.rankKeywords();
       this.lower=tree.lowerPairs;this.dirty=false;
     }
   }

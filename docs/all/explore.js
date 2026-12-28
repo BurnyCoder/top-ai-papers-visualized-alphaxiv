@@ -2,7 +2,7 @@ import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js?v=fa
 import {installDateRange} from "./date-range.js?v=4e2026ccd7d5";
 import {Plot,radius} from "./plot.js?v=4b9bc27d56d2";
 import {MapLabels} from "./map-labels.js?v=c5262aad38b9";
-import {ClusterTree} from "./cluster-tree.js?v=10dabb416f30";
+import {ClusterTree} from "./cluster-tree.js?v=047f94b1ad10";
 import {PaperHover} from "./paper-hover.js?v=5c9f2697d3b8";
 
 const el=id=>document.getElementById(id);
@@ -587,7 +587,7 @@ async function main(){
   await ordering;
   if(ranking?.pending){ranking=null;topicMenu.refresh();}
   if(edition.hierarchy){
-    const {installHierarchy}=await import("./hierarchy.js?v=20fee336b929");
+    const {installHierarchy}=await import("./hierarchy.js?v=09cce64a6420");
     hierarchy=installHierarchy(edition.hierarchy,api,plot,changeCut);
     await hierarchy.start();
   }

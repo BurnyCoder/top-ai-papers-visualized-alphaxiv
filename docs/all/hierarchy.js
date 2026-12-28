@@ -1,4 +1,4 @@
-import {readHierarchy} from "./hierarchy-data.js?v=f22b7f7e39d3";
+import {readHierarchy} from "./hierarchy-data.js?v=0405df2ce8e9";
 
 const el=id=>document.getElementById(id);
 const fmt=k=>k.toLocaleString("en-US");

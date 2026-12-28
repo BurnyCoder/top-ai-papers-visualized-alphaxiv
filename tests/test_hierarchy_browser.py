@@ -475,10 +475,18 @@ def test_tree_search_keyboard_filters_and_fine_labels(hierarchy_url, viewer):
     # 42 lower pairs, but six already have Qwen names at the automatic boundary.
     expect(count).to_have_text("36 matches")
     expect(outline.locator(".tree-name")).to_have_count(20)
-    first_page = outline.locator(".tree-likes").all_text_contents()
-    assert first_page == sorted(first_page, key=lambda x: int(x.replace(",", "")), reverse=True)
+    def keyword_rows():
+        return outline.locator("li").evaluate_all("""rows=>rows.map(row=>[
+            Number(row.querySelector('.tree-likes').textContent.replaceAll(',','')),
+            Number(row.querySelector('.tree-count').textContent),Number(row.dataset.node)
+        ])""")
+
+    first_page = keyword_rows()
     page.get_by_role("button", name="Next matches").click()
     expect(outline.locator(".tree-name")).to_have_count(16)
+    all_matches = first_page + keyword_rows()
+    assert all_matches == sorted(all_matches, reverse=True)
+    assert {node for _, _, node in all_matches} == set(range(48, 84))
     expect(outline.locator('li[data-node="48"] .tree-name')).to_have_text("Words 48")
     last = outline.locator('li[data-node="48"] .tree-link')
     last.scroll_into_view_if_needed()

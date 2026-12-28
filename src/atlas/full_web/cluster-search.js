@@ -1,5 +1,7 @@
 // Search the released labels by node ID, independently of the visible map cut,
 // current branch and which disclosures the reader has opened.
+import {topIndices} from "./ranking.js";
+
 const el=id=>document.getElementById(id);
 const pageSize=20,fmt=new Intl.NumberFormat("en-US");
 
@@ -79,7 +81,6 @@ export class ClusterSearch {
     });
   }
   get active(){return this.before!==undefined;}
-  rankKeywords(){this.fine?.sort(this.compare);}
   snapshot(){
     return this.active?{query:this.input.value,keywords:this.keywords.checked,start:this.start,
       before:this.before,scroll:this.outline.list.scrollTop}:null;
@@ -108,7 +109,7 @@ export class ClusterSearch {
     this.pattern=literal(this.input.value.trim());
     this.named=namedMatches(tree,this.ids,this.pattern,this.compare);
     this.page(this.start,scroll);
-    // Reuse keyword IDs after filtering. The outline has already refreshed their order.
+    // Reuse the matching keyword IDs after filtering. Each page uses the current totals.
     if(!this.keywords.checked||this.fine)return;
     outline.status.textContent=tree.words?"Searching finer labels…":"Loading finer topics…";
     try{
@@ -121,7 +122,7 @@ export class ClusterSearch {
       outline.refreshStats();
       const matches=await keywordMatches(tree,this.pattern,stale);
       if(stale())return;
-      outline.status.textContent="";this.fine=matches;this.rankKeywords();
+      outline.status.textContent="";this.fine=matches;
       this.page(this.start,list.scrollTop||scroll,true);
     }catch{
       if(stale())return;
@@ -140,10 +141,12 @@ export class ClusterSearch {
     el("treePages").hidden=total<=pageSize||start>=total;
     el("treePrev").disabled=!start;el("treeNext").disabled=end>=total;
     el("treeRange").textContent=fmt.format(start+1)+"–"+fmt.format(end);
+    // Avoid sorting millions of keyword hits, especially on pages of named results.
+    const ranked=topIndices(fine?.length??0,end-named.length,(a,b)=>this.compare(fine[a],fine[b]));
     const rows=[];
     // Keep focus on a named result when the optional keyword search completes.
     for(let i=append?Math.max(start,named.length):start;i<end;i++){
-      const id=named[i]??fine[i-named.length];
+      const id=named[i]??fine[ranked[i-named.length]];
       rows.push(outline.branch(id,0,this.pattern));
     }
     if(append)outline.list.append(...rows);

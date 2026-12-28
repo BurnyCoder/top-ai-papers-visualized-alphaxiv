@@ -2,6 +2,7 @@
 // https://docs.scipy.org/doc/scipy/reference/generated/scipy.cluster.hierarchy.linkage.html
 // The automatic cut replaces the lowest merges until a visitor requests finer detail.
 import {sha256} from "./data.js";
+import {topIndices} from "./ranking.js";
 
 const decoder=new TextDecoder("utf-8",{fatal:true});
 function check(ok){if(!ok)throw Error("Invalid topic hierarchy for this catalog.");}
@@ -234,25 +235,9 @@ class Hierarchy {
   }
   // Only rank nonempty slots. A bounded heap avoids a full sort or one object per cluster.
   top(query,limit){
-    const {ids,counts,totals}=this,heap=[];
+    const {ids,counts,totals}=this;
     const compare=(a,b)=>totals[b]-totals[a]||ids[a]-ids[b];
-    for(let s=0;s<ids.length;s++){
-      if(!counts[s]||(query&&!this.label(ids[s]).toLowerCase().includes(query)))continue;
-      if(heap.length<limit){
-        let j=heap.length;
-        while(j&&compare(heap[(j-1)>>1],s)<0){heap[j]=heap[(j-1)>>1];j=(j-1)>>1;}
-        heap[j]=s;
-      }else if(compare(s,heap[0])<0){
-        let j=0;
-        while(2*j+1<limit){
-          let child=2*j+1;
-          if(child+1<limit&&compare(heap[child+1],heap[child])>0)child++;
-          if(compare(s,heap[child])>=0)break;
-          heap[j]=heap[child];j=child;
-        }
-        heap[j]=s;
-      }
-    }
-    return heap.sort(compare).map(s=>this.topic(s));
+    const include=s=>counts[s]&&(!query||this.label(ids[s]).toLowerCase().includes(query));
+    return topIndices(ids.length,limit,compare,include).map(s=>this.topic(s));
   }
 }

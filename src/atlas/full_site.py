@@ -12,7 +12,7 @@ def install_viewer(target: Path):
     target.mkdir(parents=True,exist_ok=True)
     shared, full = PACKAGE/"web", PACKAGE/"full_web"
     install_assets(target, [shared/"atlas.css", shared/"date-range.js", shared/"paper-hover.js",
-                            full/"full.css", full/"data.js",
+                            full/"full.css", full/"data.js", full/"ranking.js",
                             full/"hierarchy-data.js", full/"hierarchy.js", full/"orbit.js", full/"plot.js",
                             full/"map-labels.js", full/"cluster-search.js", full/"cluster-tree.js",
                             full/"explore.js", full/"index.html"])

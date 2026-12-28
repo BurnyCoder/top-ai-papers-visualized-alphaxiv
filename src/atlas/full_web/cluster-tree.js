@@ -117,7 +117,6 @@ export class ClusterTree {
     const {tree}=this;
     if(this.dirty||this.lower!==tree.lowerPairs){
       tree.rollup(this.included,this.likes,this.counts,this.totals);
-      this.search.rankKeywords();
       this.lower=tree.lowerPairs;this.dirty=false;
     }
   }
