@@ -202,6 +202,10 @@ def check_labels(page, reference=None, k=None):
     # https://playwright.dev/python/docs/actionability#stable
     plot=page.locator("#plot")
     plot.scroll_into_view_if_needed()
+    # Edge may align a fractional plot boundary just beyond the last physical pixel.
+    # Center the plot before checking visibility and each label's actual pointer target.
+    # https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollIntoView
+    plot.evaluate("el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'})")
     expect(plot).to_be_in_viewport(ratio=.999)
     rows=labels.evaluate_all("""elements => {
         const plot=document.querySelector('#plot').getBoundingClientRect();
