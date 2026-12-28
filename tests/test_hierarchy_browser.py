@@ -1125,7 +1125,9 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     save_json(tmp_path / "posthoc-hierarchy-pilot.json", dict(auto_k=6))
     save_json(tmp_path / "posthoc-hierarchy-release.json",
               dict(revision="fixture", manifest_sha256=hashlib.sha256(payload).hexdigest()))
-    reference = audit["hierarchy_reference"](tmp_path, manifest_url, info, names=True)
+    papers = httpx.get(hierarchy_url + "tables/papers.parquet")
+    papers.raise_for_status()
+    reference = audit["hierarchy_reference"](tmp_path, manifest_url, info, paper_table=BytesIO(papers.content))
     _show(viewer, hierarchy_url)
     (tmp_path / "points").mkdir()
     tile = httpx.get(hierarchy_url + "web/points/0.bin.gz").content
@@ -1140,9 +1142,11 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     assert (tmp_path / "desktop-zoom.png").is_file()
     assert (tmp_path / "desktop-branch.png").is_file()
     assert (tmp_path / "desktop-tree.png").is_file()
-    assert (tmp_path / "desktop-search.png").is_file()
+    assert (tmp_path / "desktop-likes.png").is_file()
     assert result["search"]["matches"] == 2 and result["search"]["opened"] == 85
     assert {r["node"] for r in result["search"]["rows"]} == {84, 85}
+    assert [r["likes"] for r in result["search"]["rows"]] == [3412, 1724]
+    assert [r["likes"] for r in result["search"]["filtered_rows"]] == [3411, 1722]
     assert len(result["tree"]["rows"]) == 6 and result["tree"]["split_k"] == 3
     assert result["drill"]["papers"] == 32
     assert {r["node"] for r in result["drill"]["children"]} == {90, 91}
