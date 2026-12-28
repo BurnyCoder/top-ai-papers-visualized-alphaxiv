@@ -8,17 +8,27 @@ change which papers you see. They leave the group memberships intact.
 
 ## Find a topic
 
-[Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Cluster name checks](../results/2026-11-30-all/public-hierarchy-labels-verification.json) · [Earlier navigation checks](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
+[Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Click and tap checks](../results/2026-11-30-all/public-hierarchy-navigation-verification.json) · [Original label checks](../results/2026-11-30-all/public-hierarchy-labels-verification.json) · [Earlier navigation checks](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
 
 <a href="images/hierarchy-desktop.png"><img src="images/hierarchy-desktop.png" width="72%" alt="Desktop map with cluster names over the colored points and the resolution slider above"></a>
 <a href="images/hierarchy-mobile.png"><img src="images/hierarchy-mobile.png" width="17%" alt="Phone layout with fewer names over the points and the paper list below"></a>
 
 The public map opens with **Follow zoom** enabled. On a phone the paper list moves under the map. Selecting a paper opens its topic path. Names can repeat or describe a narrower topic than the whole group. Use the paper examples to judge whether a label fits.
 
+## Open a branch
+
 **Click or tap a name on the map** to zoom into that group. The map shows its
 immediate children in blue and orange. Match the dots on their labels to the
 **Topics** list to see their sizes and total likes. Select another map label
 to go deeper. With a keyboard, Tab to a name and press Enter or Space.
+
+<a href="images/hierarchy-branch.png"><img src="images/hierarchy-branch.png" width="72%" alt="Large Language Models opened on desktop, with matching blue and orange labels and entries in Topics"></a>
+<a href="images/hierarchy-branch-mobile.png"><img src="images/hierarchy-branch-mobile.png" width="17%" alt="The same branch on a phone, with Back above the plot and both subclusters listed below"></a>
+
+The [recorded example](../reports/reviews/2026-12-28-topic-navigation.md)
+opens *Large Language Models*. The child labels are *speech recognition* and
+*learning in deep neural networks*. These are the saved names from sampled
+papers. They can overlap in meaning even when the groups have no papers in common.
 
 **Back** returns one level at a time, restoring the previous zoom and resolution.
 **Within … ×** leaves the branch. Paper search, subject, date and like filters
