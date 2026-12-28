@@ -197,6 +197,7 @@ class Hierarchy {
     for(let i=0;i<this.n;i++){
       const slot=this.slot(i);
       if(repaint){
+        plot.nodes[i]=ids[slot];
         const c=this.color(ids[slot]);
         plot.colors[3*i]=c[0];plot.colors[3*i+1]=c[1];plot.colors[3*i+2]=c[2];
       }
@@ -206,7 +207,10 @@ class Hierarchy {
       }
       plot.visible[i]=0;
     }
-    if(repaint)plot.upload("color",plot.colors);
+    if(repaint){
+      plot.upload("cluster",plot.nodes);
+      plot.upload("color",plot.colors);
+    }
     return displayed;
   }
   topic(slot){

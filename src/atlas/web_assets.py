@@ -5,7 +5,7 @@ from .io import save_bytes
 
 
 # Every file the threshold viewer page references, so refreshing an older edition gives the bytes of a full build.
-THRESHOLD_VIEWER = ("date-range.js", "atlas.css", "atlas.js", "progress.html", "index.html")
+THRESHOLD_VIEWER = ("date-range.js", "paper-hover.js", "atlas.css", "atlas.js", "progress.html", "index.html")
 
 
 def install_assets(target, sources):

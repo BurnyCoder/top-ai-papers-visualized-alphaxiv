@@ -99,6 +99,7 @@ export function installHierarchy(url,api,plot,changed){
     el("treeControls").hidden=original;
     if(original){
       tree.pin(null);
+      plot.nodes.set(plot.groups);plot.upload("cluster",plot.nodes);
       for(let i=0;i<n;i++)plot.colors.set(plot.palette.get(plot.groups[i]),3*i);
       plot.upload("color",plot.colors);changed(null);
     }else{
