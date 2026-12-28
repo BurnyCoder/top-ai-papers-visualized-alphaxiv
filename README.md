@@ -8,7 +8,7 @@
 
 <!-- nested-topics:end -->
 
-The [all-papers map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) opens with a [cluster tree](docs/hierarchy-map.md#browse-the-cluster-tree). [Search cluster names](docs/hierarchy-map.md#search-cluster-names) to find topics inside collapsed branches. Results with equally close name matches rank by **total likes** on matching papers. Each cluster shows its paper count below the likes. Select a name to zoom into its [two subclusters](docs/hierarchy-map.md#open-a-branch), or use the parent line to see where it sits in the tree. **Back** returns to the results. Hover over a point to [highlight its cluster](docs/hierarchy-map.md#highlight-a-cluster) and read the paper title.
+The [all-papers map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) opens with a [cluster tree](docs/hierarchy-map.md#browse-the-cluster-tree). Under each parent, subclusters rank by **total likes** on matching papers, highest first. Each cluster shows its paper count below the likes. [Search cluster names](docs/hierarchy-map.md#search-cluster-names) to find topics inside collapsed branches. Equally close matches follow the same ranking. Select a name to zoom into its [two subclusters](docs/hierarchy-map.md#open-a-branch), or use the parent line to see where it sits in the tree. **Back** returns to the results. Hover over a point to [highlight its cluster](docs/hierarchy-map.md#highlight-a-cluster) and read the paper title.
 
 [![Paper Atlas map of papers with more than 10 likes. Dot area shows likes and color shows topic. Search filters appear above the map and the topic index is on the right.](docs/images/paper-atlas-over-10.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/)
 

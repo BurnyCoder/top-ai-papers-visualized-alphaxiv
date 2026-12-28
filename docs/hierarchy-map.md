@@ -70,6 +70,10 @@ the panel sits below the map. The tree starts with the broad fields and
 the parents that connect them. A filled dot marks a group with matching
 papers at the current resolution and shows its map color.
 
+Under each parent, the subcluster with the most total likes appears first.
+Paper filters update this order without moving any paper to a different cluster.
+Ties favor more matching papers, then the higher node ID.
+
 - Use the **arrow** beside a name to show or hide its children without
   changing the map. Each row shows the total likes in bold. A cluster with
   zero likes can still contain papers and open on the map.

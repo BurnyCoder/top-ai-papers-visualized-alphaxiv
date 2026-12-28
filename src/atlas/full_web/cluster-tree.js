@@ -31,6 +31,8 @@ export class ClusterTree {
   constructor(api,likes,included,activate){
     this.api=api;this.likes=likes;this.included=included;this.activate=activate;
     this.list=el("treeList");this.status=el("treeStatus");this.ticket=0;
+    // Rank siblings and equally close search matches by the same filtered totals.
+    this.compare=(a,b)=>this.totals[b]-this.totals[a]||this.counts[b]-this.counts[a]||b-a;
     this.search=new ClusterSearch(this);
     el("treeHome").onclick=()=>{this.clearSearch();this.overview();this.draw();this.list.scrollTop=0;};
     el("treeUp").onclick=()=>{
@@ -120,13 +122,18 @@ export class ClusterTree {
       this.lower=tree.lowerPairs;this.dirty=false;
     }
   }
+  siblings(ids,depth){
+    // children() returns a view into the stored merge pairs. Sort a copy for display only.
+    // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/TypedArray/subarray
+    return Array.from(ids).sort(this.compare).map(id=>this.branch(id,depth));
+  }
   draw(target,focus=false){
     const {tree,list}=this;
     this.refreshStats();
     if(this.search.active){this.search.draw(this.list.scrollTop);return;}
     el("treeUp").hidden=this.root===null;
     const roots=this.root===null?tree.roots:[this.root];
-    list.replaceChildren(...roots.map(id=>this.branch(id,0)));
+    list.replaceChildren(...this.siblings(roots,0));
     if(target==null)return;
     const row=list.querySelector('li[data-node="'+target+'"] > .tree-row');
     if(!row)return;
@@ -186,7 +193,7 @@ export class ClusterTree {
     }
     if(open){
       const group=item("ul");
-      for(const child of children)group.append(this.branch(child,depth+1));
+      group.append(...this.siblings(children,depth+1));
       li.append(group);
     }
     return li;
