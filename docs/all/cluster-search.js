@@ -50,8 +50,6 @@ async function keywordMatches(tree,pattern,stale){
 export class ClusterSearch {
   constructor(outline){
     this.outline=outline;this.input=el("treeSearch");this.keywords=el("treeKeywords");
-    // Keep match quality first. Use paper counts and node IDs only to break ties in likes.
-    this.compare=(a,b)=>outline.totals[b]-outline.totals[a]||outline.counts[b]-outline.counts[a]||b-a;
     // The standard input event also covers paste and a browser's native clear action.
     // https://developer.mozilla.org/en-US/docs/Web/API/Element/input_event
     this.input.oninput=this.keywords.onchange=event=>{
@@ -107,7 +105,7 @@ export class ClusterSearch {
     el("treeClear").hidden=el("treeOptions").hidden=false;
     list.setAttribute("aria-label","Matching clusters");
     this.pattern=literal(this.input.value.trim());
-    this.named=namedMatches(tree,this.ids,this.pattern,this.compare);
+    this.named=namedMatches(tree,this.ids,this.pattern,outline.compare);
     this.page(this.start,scroll);
     // Reuse the matching keyword IDs after filtering. Each page uses the current totals.
     if(!this.keywords.checked||this.fine)return;
@@ -142,7 +140,7 @@ export class ClusterSearch {
     el("treePrev").disabled=!start;el("treeNext").disabled=end>=total;
     el("treeRange").textContent=fmt.format(start+1)+"–"+fmt.format(end);
     // Avoid sorting millions of keyword hits, especially on pages of named results.
-    const ranked=topIndices(fine?.length??0,end-named.length,(a,b)=>this.compare(fine[a],fine[b]));
+    const ranked=topIndices(fine?.length??0,end-named.length,(a,b)=>outline.compare(fine[a],fine[b]));
     const rows=[];
     // Keep focus on a named result when the optional keyword search completes.
     for(let i=append?Math.max(start,named.length):start;i<end;i++){

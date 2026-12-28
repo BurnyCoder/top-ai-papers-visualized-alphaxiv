@@ -335,6 +335,52 @@ def test_cluster_tree_browsing_and_map_share_the_same_nodes(hierarchy_url, viewe
 
 
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
+def test_tree_orders_children_by_filtered_likes(hierarchy_url, viewer):
+    """Compare direct siblings, including repeated names and a lazily loaded pair."""
+    page = viewer
+    _show(page, hierarchy_url)
+    tree = page.locator("#treeList")
+
+    def children(parent):
+        prefix = f'li[data-node="{parent}"] > ul' if parent else ":scope"
+        return tree.locator(prefix + " > li").evaluate_all("rows=>rows.map(li=>Number(li.dataset.node))")
+
+    def toggle(node):
+        return tree.locator(f'li[data-node="{node}"] > .tree-row .tree-toggle')
+
+    assert children(None) == [92, 93]
+    assert children(92) == [89, 88]
+    assert children(93) == [91, 90]
+    toggle(90).click()
+    assert children(90) == [85, 84]
+    toggle(85).click()
+    expect(toggle(85)).to_have_attribute("aria-expanded", "true")
+    assert children(85) == [75, 74]
+    toggle(75).click()
+    assert children(75) == [55, 54]
+    toggle(54).click()
+    assert children(54) == [13, 12]
+
+    # Subject filtering reverses several pairs. The children of 93 tie on
+    # likes, so the one with more matching papers comes first.
+    page.locator("#subject").select_option("cs.AI")
+    assert children(None) == [93, 92]
+    assert children(92) == [88, 89]
+    assert children(93) == [90, 91]
+    assert children(85) == [74, 75]
+    assert children(54) == [12, 13]
+    page.locator("#likes").fill("1601")
+    assert children(93) == [91, 90]  # No matching papers in either child.
+    page.locator("#reset").click()
+    assert children(92) == [89, 88]
+    assert children(85) == [75, 74]
+    toggle(85).press("ArrowRight")
+    expect(toggle(75)).to_be_focused()
+    expect(page.locator("#branchBack")).to_be_hidden()
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+
+
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
 def test_tree_likes_rank_matches_and_follow_paper_filters(hierarchy_url, viewer):
     """The smaller root has more likes. A subject filter reverses the order."""
     page = viewer
@@ -1159,6 +1205,9 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     assert [r["likes"] for r in result["search"]["rows"]] == [3412, 1724]
     assert [r["likes"] for r in result["search"]["filtered_rows"]] == [3411, 1722]
     assert len(result["tree"]["rows"]) == 6 and result["tree"]["split_k"] == 3
+    for key in ("rows", "filtered_rows"):
+        assert [r["node"] for r in result["tree"][key] if r["parent"] == 92] == [89, 88]
+    assert result["drill"]["tree_order"] == [91, 90]
     assert result["drill"]["papers"] == 32
     assert {r["node"] for r in result["drill"]["children"]} == {90, 91}
     assert result["drill"]["zoom"] > result["drill"]["restored_zoom"]

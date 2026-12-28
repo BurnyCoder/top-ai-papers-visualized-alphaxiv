@@ -23,8 +23,8 @@ readers.
   group it sorts by descending likes, paper count and then node number. The
   node number makes ties deterministic. Finer keyword results come after
   named results and use the same ordering. A [bounded heap](../../src/atlas/full_web/ranking.js)
-  selects the prefix needed for the requested page. Browsing the unfiltered
-  outline preserves the original tree order.
+  selects the prefix needed for the requested page. At the time of this check,
+  the outline still followed the stored merge order.
 - **Filters.** The [browser tests](../../tests/test_hierarchy_browser.py) use
   two roots where the smaller root has more likes. A subject filter reverses
   the ranking. The tests distinguish zero likes from an empty group, verify
