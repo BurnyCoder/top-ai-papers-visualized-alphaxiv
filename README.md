@@ -8,6 +8,8 @@
 
 <!-- nested-topics:end -->
 
+On the [all-papers map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/), click or tap a cluster name to zoom in and see its [two subclusters](docs/hierarchy-map.md#open-a-branch). Select another name to go deeper, or use **Back** to return one level.
+
 [![Paper Atlas map of papers with more than 10 likes. Dot area shows likes and color shows topic. Search filters appear above the map and the topic index is on the right.](docs/images/paper-atlas-over-10.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/)
 
 Paper Atlas draws every paper on [alphaXiv](https://www.alphaxiv.org/about) as a dot on an interactive map. Papers whose titles and abstracts say similar things sit close together, and topics get readable names. The project also measures how far you can trust the map. For each paper it checks how many of its ten most similar papers still appear among the ten nearest dots, and it compares the map with a simpler baseline and with random positions. When you select a paper, the explorer lists its ten most similar papers computed from the full embedding rather than from the flat picture.
