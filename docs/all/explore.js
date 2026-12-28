@@ -1,4 +1,4 @@
-import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js?v=fac69d6d480c";
+import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js?v=ebe0334fc04a";
 import {installDateRange} from "./date-range.js?v=4e2026ccd7d5";
 import {Plot,radius} from "./plot.js?v=4b9bc27d56d2";
 import {MapLabels} from "./map-labels.js?v=c5262aad38b9";
@@ -137,10 +137,11 @@ function installTopicMenu(getRanking,onChange,api){
 }
 
 async function main(){
-  const edition=await json("edition.json",{cache:"no-cache"}),base=new URL(edition.base,location.href);
+  // The home page and /all/ resolve the same edition, including its relative side files.
+  const edition=await json("edition.json",{cache:"no-cache"}),base=new URL(edition.base,document.baseURI);
   if(edition.report){el("report").href=edition.report;el("report").textContent="Seed 42 results ↗";}
   const [info,snapshotLikes]=await Promise.all([json(new URL("catalog.json",base)),
-    edition.topic_likes?json(new URL(edition.topic_likes,location.href)).catch(()=>null):null]);
+    edition.topic_likes?json(new URL(edition.topic_likes,document.baseURI)).catch(()=>null):null]);
   const api=new Catalog(base,info),n=info.count;
   const collections=new Map(info.topics.map(t=>[t[0],t]));
   const duplicateNames=new Map();
@@ -149,10 +150,16 @@ async function main(){
   const nameOrder=new Intl.Collator("en");
   el("hub").href=edition.dataset;el("csv").href=new URL("../tables/papers.csv.gz",base);
   el("stamp").textContent=info.date+" snapshot";
-  el("subtitle").textContent=fmt(n)+" papers across all subjects, including papers with zero likes.";
+  const catalogSummary=fmt(n)+" papers across all subjects, including papers with zero likes.";
+  el("subtitle").textContent=catalogSummary;
+  if(!edition.hierarchy){
+    el("modeLabel").hidden=el("guide").hidden=true;
+    document.title="All alphaXiv papers · Paper Atlas";
+    document.querySelector("h1").textContent="All alphaXiv papers";
+  }
   const originalNote="Neighbors use original title and abstract embeddings. Gray points are unassigned.";
   el("note").textContent=originalNote;
-  el("edition").onchange=e=>{location.href=e.target.value;};
+  el("edition").onchange=e=>{location.href=new URL(e.target.value,document.baseURI);};
   for(const a of [0,25,100,400,1600]){
     const sample=node("span",undefined,"size-example"),dot=node("i",undefined,a===0?"hollow":"");
     sample.dataset.likes=a;dot.style.width=(2*radius(a))+"px";dot.setAttribute("aria-hidden","true");sample.append(dot,fmt(a));el("sizeKey").append(sample);
@@ -477,6 +484,9 @@ async function main(){
     if(tree!==next)trail.length=0;
     if(tree!==next||single)el("topic").value="";
     tree=next;
+    el("modeLabel").textContent=tree?"Multiscale clustering":"Original HDBSCAN topics";
+    el("subtitle").textContent=tree?
+      fmt(n)+" papers across all subjects. Zoom in for finer topics or select a cluster to explore its branches.":catalogSummary;
     if(tree&&firstTree&&sel<0&&!el("query").value)tab="tree";
     if(tree)firstTree=false;
     if(!tree&&tab==="tree")tab="topics";
@@ -535,7 +545,7 @@ async function main(){
     if(three){
       help.hidden=false;help.textContent="Loading 3D coordinates…";
       try{
-        xyzPromise??=readXYZ(new URL(edition.umap3d,location.href),api).catch(error=>{xyzPromise=null;throw error;});
+        xyzPromise??=readXYZ(new URL(edition.umap3d,document.baseURI),api).catch(error=>{xyzPromise=null;throw error;});
         xyz=await xyzPromise;
       }catch(error){
         if(ticket===changeLayout){
@@ -587,7 +597,7 @@ async function main(){
   await ordering;
   if(ranking?.pending){ranking=null;topicMenu.refresh();}
   if(edition.hierarchy){
-    const {installHierarchy}=await import("./hierarchy.js?v=09cce64a6420");
+    const {installHierarchy}=await import("./hierarchy.js?v=891f71913173");
     hierarchy=installHierarchy(edition.hierarchy,api,plot,changeCut);
     await hierarchy.start();
   }

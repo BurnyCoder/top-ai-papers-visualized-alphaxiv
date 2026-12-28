@@ -1,4 +1,4 @@
-import {readHierarchy} from "./hierarchy-data.js?v=0405df2ce8e9";
+import {readHierarchy} from "./hierarchy-data.js?v=7a0a861dc259";
 
 const el=id=>document.getElementById(id);
 const fmt=k=>k.toLocaleString("en-US");
@@ -112,7 +112,8 @@ export function installHierarchy(url,api,plot,changed){
     el("hierarchy").hidden=false;
     status("Loading topics…");
     try{
-      tree=await readHierarchy(new URL(url,location.href),api);
+      const manifest=new URL(url,document.baseURI);
+      tree=await readHierarchy(manifest,api);
       const {presets,download}=tree.manifest;
       // Tree navigation can open a parent above the broadest automatic preset.
       min=tree.manifest.components;
@@ -120,7 +121,7 @@ export function installHierarchy(url,api,plot,changed){
       span=Math.log(n/min);count.min=min;count.max=n;
       addPresets(preset,tree.manifest);
       if(download){
-        const target=new URL(download,new URL(url,location.href));
+        const target=new URL(download,manifest);
         if(["http:","https:"].includes(target.protocol)){
           el("treeDownload").href=target;el("treeDownload").hidden=false;
         }

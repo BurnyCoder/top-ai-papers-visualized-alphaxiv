@@ -1,16 +1,24 @@
 <!doctype html>
 <html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Search and explore a dated semantic map of every paper on the public alphaXiv feed.">
-  <title>All alphaXiv papers · Paper Atlas</title>
+  <meta name="description" content="Explore alphaXiv papers with multiscale clustering. Zoom from broad research fields to fine topics, search the cluster tree and open individual papers.">
+  <title>Paper Atlas · Multiscale clustering of alphaXiv papers</title>
   <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="full.css">
   <script type="module" src="explore.js"></script>
 </head><body>
-  <header class="mast"><div class="wrap top"><a class="brand" href="./"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
-    <nav aria-label="Research resources"><select id="edition" aria-label="Atlas edition"><option value="./">All papers</option><option value="../over-10/">Over 10 likes</option><option value="../over-20/">Over 20 likes</option><option value="../over-50/">Over 50 likes</option><option value="../">Over 100 likes</option></select><a id="report" href="paper.pdf">Paper ↗</a><a id="hub" href="https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas">Dataset ↗</a></nav>
+  <header class="mast"><div class="wrap top"><a class="brand" href="../" aria-label="Paper Atlas home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
+    <nav aria-label="Research resources">
+      <select id="edition" aria-label="Atlas edition"><option value="../">All papers</option><option value="../over-10/">Over 10 likes</option><option value="../over-20/">Over 20 likes</option><option value="../over-50/">Over 50 likes</option><option value="../over-100/">Over 100 likes</option></select>
+      <a id="guide" href="https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv/blob/main/docs/hierarchy-map.md">Map guide <span>↗</span></a>
+      <a id="hub" href="https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas">Dataset <span>↗</span></a>
+    </nav>
   </div></header>
   <main class="wrap">
-    <div class="heading"><div><h1>All alphaXiv <em>papers</em></h1><p id="subtitle">Loading the dated collection…</p></div><span class="snapshot" id="stamp"></span></div>
+    <div class="heading"><div>
+      <p class="kicker" id="modeLabel">Multiscale clustering</p>
+      <h1>alphaXiv <em>at every scale</em></h1>
+      <p id="subtitle">Loading the paper collection…</p>
+    </div><span class="snapshot" id="stamp"></span></div>
     <section class="toolbar" aria-label="Search and filters">
       <label class="search"><span>Search papers</span><input type="search" id="query" autocomplete="off" placeholder="Title, author or paper ID"></label>
       <div id="topicPicker" class="topic-picker">
@@ -107,6 +115,6 @@
         <div class="sidebody" id="side" aria-live="polite"></div>
       </aside>
     </div>
-    <footer><span id="note"></span><div><a id="treeDownload" hidden>Download hierarchy ↗</a><a id="csv">Download CSV ↓</a><a href="progress.html">Run details</a><a href="https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv">Source ↗</a></div></footer>
+    <footer><span id="note"></span><div><a id="treeDownload" hidden>Download hierarchy ↗</a><a id="csv">Download CSV ↓</a><a id="report" href="paper.pdf">Paper ↗</a><a href="progress.html">Run details</a><a href="https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv">Source ↗</a></div></footer>
   </main>
 </body></html>

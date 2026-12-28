@@ -144,7 +144,9 @@ def test_multiscale_home_and_original_edition(tmp_path, viewer):
             assert page.locator('a[href="progress.html"]').evaluate("a=>a.href") == url + "all/progress.html"
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.locator("#year").select_option("custom")
-            expect(page.locator("#dateFrom")).to_be_enabled()
+            page.locator("#dateFrom").fill("2020-02-29")
+            page.locator("#dateTo").fill("2020-02-29")
+            expect(page.locator("#count")).to_have_text("1 visible")
             page.locator("#edition").select_option(label="Over 100 likes")
             page.wait_for_url(url + "over-100/")
             expect(page.locator("#edition")).to_have_value("100")

@@ -543,11 +543,13 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
     url=url.rstrip("/")+"/"
     version=revision or "atlas-"+folder.name
     xyz_receipt=read_json(folder/"public-umap-3d-verification.json") if xyz else {}
-    edition=wait_for_deployment(url,folder.name,version,xyz_receipt.get("manifest"),hierarchy)
+    # The landing page points at the same pinned files as the existing /all/ route.
+    assets=urljoin(url,"all/") if url==PAGES else url
+    edition=wait_for_deployment(assets,folder.name,version,xyz_receipt.get("manifest"),hierarchy)
     web=(numeric_root or artifacts(folder))/"release"/"web"
     info=read_json(web/"catalog.json")
     paper_table=web.parent/"tables"/"papers.parquet"
-    tree=hierarchy_reference(folder,urljoin(url,edition["hierarchy"]),info,
+    tree=hierarchy_reference(folder,urljoin(assets,edition["hierarchy"]),info,
                              paper_table=paper_table if names else None) if edition.get("hierarchy") else None
     if names and not tree:raise ValueError("Cluster name checks require a hierarchy release")
     with gzip.open(web/"rank.bin.gz","rb") as src:rank=np.frombuffer(src.read(),dtype="<u4")
@@ -574,6 +576,9 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                 if display_only:expect(link).to_have_text("Seed 42 results ↗")
                 else:expect(link).to_have_attribute("href","paper.pdf")
                 if names:
+                    expect(page).to_have_url(url)
+                    expect(page.locator("#modeLabel")).to_have_text("Multiscale clustering")
+                    expect(page.locator("#topicMode")).to_have_value("hierarchy")
                     expect(page.locator("#treeTab")).to_have_attribute("aria-pressed","true")
                     expect(page.locator("#mapLabels button").first).to_be_visible(timeout=45000)
                 page.screenshot(path=shots/("mobile.png" if mobile else "desktop.png"),full_page=True)
@@ -621,7 +626,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
         result.update(xyz_revision=xyz_receipt["revision"],layouts=[*result["layouts"],"umap-3d"])
     if tree:
         result.update(hierarchy_manifest=tree["url"],hierarchy_revision=tree["revision"])
-        receipt="public-hierarchy-sibling-order-verification.json" if names else "public-hierarchy-browser-verification.json"
+        receipt="public-multiscale-home-verification.json" if names else "public-hierarchy-browser-verification.json"
         save_json(folder/receipt,result)
     elif xyz:
         save_json(folder/"public-umap-3d-browser-verification.json",result)
@@ -637,7 +642,7 @@ def print_result(result):
 
 
 if __name__=="__main__":
-    cli=argparse.ArgumentParser(description=__doc__);cli.add_argument("snapshot");cli.add_argument("--url",default=PAGES+"all/")
+    cli=argparse.ArgumentParser(description=__doc__);cli.add_argument("snapshot");cli.add_argument("--url",default=PAGES)
     cli.add_argument("--display-only",action="store_true",help="Verify the pinned single-seed edition")
     cli.add_argument("--umap-3d",action="store_true",help="Verify the pinned 3D extension in desktop and touch browsers")
     cli.add_argument("--hierarchy",metavar="MANIFEST_URL",help="Wait for this hierarchy URL and verify the release")

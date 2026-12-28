@@ -122,13 +122,15 @@ def check_date_range(page, papers):
 
 def run(url,channel,shots):
     url=url.rstrip("/")+"/"
-    data=remote_catalog(url)
+    # The original map still reads its archived data from the project root.
+    assets=urljoin(url,"../") if url.endswith("/over-100/") else url
+    data=remote_catalog(assets)
     papers=data["papers"]
     leading=max(papers,key=lambda p:p["likes"])
     abstract=leading.get("abstract")
     if data.get("abstract_chunk_size"):
         i=papers.index(leading);size=data["abstract_chunk_size"]
-        with urlopen(urljoin(url,f"abstracts/{i//size}.json")) as r:abstract=json.load(r)[i%size]
+        with urlopen(urljoin(assets,f"abstracts/{i//size}.json")) as r:abstract=json.load(r)[i%size]
     shots.mkdir(parents=True,exist_ok=True)
     with sync_playwright() as pw:
         browser=pw.chromium.launch(channel=channel or None,headless=True)
@@ -192,7 +194,7 @@ def run(url,channel,shots):
             root = urljoin(url, "../")
             for other in ((20,50,100,10) if threshold==10 else (50,100,20)):
                 page.get_by_role("combobox",name="Atlas edition").select_option(str(other))
-                page.wait_for_url(root if other == 100 else urljoin(root, f"over-{other}/"))
+                page.wait_for_url(urljoin(root, f"over-{other}/"))
                 wait_for_index(page)
                 expect(page.locator("#subtitle")).to_contain_text(f"more than {other} likes")
                 expect(page.locator("#likes")).to_have_value(str(other+1))

@@ -153,12 +153,12 @@ def publish_git(folder,phase,report):
            if n!="papers.jsonl.gz" and (folder/n).exists() and (folder/n).stat().st_size<40_000_000]]
     if phase=="embeddings":paths.append(DOWNLOADS)
     if phase=="display-map":
-        paths.append(ROOT/"docs"/"all")
+        paths.extend([ROOT/"docs"/"all",ROOT/"docs"/"index.html"])
         presentation=report.parent/"seed-42"
         if presentation.is_dir():
             paths.append(presentation)
     if phase=="release":
-        paths.extend([ROOT/"docs"/"all",ROOT/"reports"/"all"])
+        paths.extend([ROOT/"docs"/"all",ROOT/"docs"/"over-100"/"index.html",ROOT/"reports"/"all"])
         paths.extend(ROOT/"docs"/d/name for d in ("","over-10","over-20","over-50") for name in ("index.html","atlas.js"))
     with tempfile.TemporaryDirectory(dir=folder/"work") as directory:
         tmp=Path(directory)

@@ -16,7 +16,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from .figures import figures
-from .editions import CAPPED, PREVIOUS, above_threshold, edition_path
+from .editions import CAPPED, PREVIOUS, above_threshold, edition_path, threshold_route
 from .catalog import local_catalog
 from .geometry import SEEDS, load_arrays, save_arrays
 from .io import COLLECTION, GITHUB, HUB, PACKAGE, PAGES, ROOT, RESULTS, file_hash, papers_at, read_json, replace_block, save_bytes, save_json
@@ -30,7 +30,9 @@ def install_web_assets(destination,names=None):
     """Install both inline and chunked threshold viewers from the same source assets."""
     assets=PACKAGE/"web"
     paths=assets.iterdir() if names is None else (assets/name for name in names)
-    install_assets(destination, sorted(paths, key=lambda p: (p.name=="index.html", p.name=="atlas.js")))
+    # The original edition keeps its public data URLs, but a rebuild must leave the home map alone.
+    entries = (destination / threshold_route(100),) if destination.name == "docs" else ()
+    install_assets(destination, sorted(paths, key=lambda p: (p.name=="index.html", p.name=="atlas.js")), entries=entries)
 
 
 def color_for(group):
