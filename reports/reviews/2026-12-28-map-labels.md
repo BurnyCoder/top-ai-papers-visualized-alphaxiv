@@ -40,3 +40,25 @@ fixture also checks specific keyword text and camera motion. These tests
 cannot establish that a name summarizes the entire topic or that neighboring
 papers all belong to it. See the [map guide](../../docs/hierarchy-map.md)
 for reproduction steps and screenshots.
+
+## Public deployment checks
+
+The [browser observations](../../results/2026-11-30-all/public-hierarchy-labels-verification.json)
+record the group ID, anchor paper row and exact text of each displayed label.
+For an additional check against the [download](../../docs/hierarchy.md), I
+started with each anchor's node in `cut-100000.parquet`, followed the parents
+in `merges.parquet` up to the displayed cut, and looked up the resulting ID in
+`names.json.gz` or the corresponding line of `keywords.txt.gz`. This also
+covers manual keywords and the rotated view. It checks the sampled labels
+captured by the browsers. It does not evaluate every possible viewport.
+
+The first successful browser pass saved the Unicode labels, then a redirected
+Windows console failed to print a Greek letter. The checker now prints
+[ASCII-escaped JSON](https://docs.python.org/3/library/json.html#json.dumps)
+and preserves the original strings in the evidence file. A subsequent mobile
+check reported a geometry or pointer failure at the manual cut. The initial
+error did not identify a specific box. Repeated isolated checks on the live
+and local pages did not reproduce it. The checker now waits for
+[stable plot bounds](https://playwright.dev/python/docs/actionability#stable)
+and records the offending geometry on failure. A negative test puts a
+pointer-blocking element over the points and requires rejection.
