@@ -10,8 +10,8 @@ change which papers you see. They leave the group memberships intact.
 
 [Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Tree checks](../results/2026-11-30-all/public-hierarchy-tree-verification.json) · [Click and tap checks](../results/2026-11-30-all/public-hierarchy-navigation-verification.json) · [Original label checks](../results/2026-11-30-all/public-hierarchy-labels-verification.json) · [Earlier navigation checks](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
 
-<a href="images/hierarchy-desktop.png"><img src="images/hierarchy-desktop.png" width="72%" alt="Desktop map with the connected cluster tree beside the colored points and the resolution slider above"></a>
-<a href="images/hierarchy-mobile.png"><img src="images/hierarchy-mobile.png" width="17%" alt="Phone layout with an expandable tree of clusters under the map"></a>
+<a href="images/hierarchy-likes-overview.png"><img src="images/hierarchy-likes-overview.png" width="72%" alt="Desktop map beside the cluster tree with total likes shown in bold above paper counts."></a>
+<a href="images/hierarchy-likes-overview-mobile.png"><img src="images/hierarchy-likes-overview-mobile.png" width="17%" alt="Phone layout with the expandable tree and total likes below the map."></a>
 
 ## Search cluster names
 
@@ -34,10 +34,13 @@ Typing in the tree leaves the map and filters alone.
 
 Use **Search papers** above the map for individual titles, authors or paper IDs.
 
-<a href="images/hierarchy-search.png"><img src="images/hierarchy-search.png" width="72%" alt="A search for diffusion in the cluster tree shows highlighted name matches, parent labels, node numbers and paper counts beside the unchanged map."></a>
-<a href="images/hierarchy-search-mobile.png"><img src="images/hierarchy-search-mobile.png" width="17%" alt="Phone layout with the same diffusion results in the tree below the map."></a>
+Try **mechanist**. A smaller interpretability cluster appears above a larger
+drying cluster because its papers received more likes in total.
 
-[How search was checked](../reports/reviews/2026-12-28-cluster-search.md) · [Public browser observations](../results/2026-11-30-all/public-hierarchy-search-verification.json)
+<a href="images/hierarchy-likes.png"><img src="images/hierarchy-likes.png" width="72%" alt="Desktop search for mechanist ranks matching clusters by total likes with the number of papers underneath."></a>
+<a href="images/hierarchy-likes-mobile.png"><img src="images/hierarchy-likes-mobile.png" width="17%" alt="The same mechanist results ranked by likes in the phone layout."></a>
+
+[How likes were checked](../reports/reviews/2026-12-28-cluster-likes.md) · [Public totals and filters](../results/2026-11-30-all/public-hierarchy-likes-verification.json) · [Earlier search checks](../reports/reviews/2026-12-28-cluster-search.md) · [Earlier search observations](../results/2026-11-30-all/public-hierarchy-search-verification.json)
 
 ## Highlight a cluster
 
@@ -87,8 +90,8 @@ The topic selection and **Within** narrow the map. The tree keeps other branches
 available so you can jump directly to a sibling. **Topics** ranks the groups
 in the current selection by total likes. **Papers** lists matching records.
 
-<a href="images/hierarchy-tree.png"><img src="images/hierarchy-tree.png" width="72%" alt="A highlighted Large Language Models row with two children in the tree. Their dots match the two colored groups in the desktop map."></a>
-<a href="images/hierarchy-tree-mobile.png"><img src="images/hierarchy-tree-mobile.png" width="17%" alt="The same selected parent and two child rows below the touch map"></a>
+<a href="images/hierarchy-likes-tree.png"><img src="images/hierarchy-likes-tree.png" width="72%" alt="The selected Large Language Models parent and its two child clusters with separate totals. Their dots match the two colors on the map."></a>
+<a href="images/hierarchy-likes-tree-mobile.png"><img src="images/hierarchy-likes-tree-mobile.png" width="17%" alt="The selected parent and child rows with likes and paper counts on a phone."></a>
 
 The [tree review](../reports/reviews/2026-12-28-cluster-tree.md) checks the
 displayed parent links and counts against the published hierarchy.
