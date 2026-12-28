@@ -12,7 +12,7 @@ from threading import Thread
 import httpx
 import numpy as np
 import pytest
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Error as BrowserError, expect, sync_playwright
 
 from atlas.full_site import install_site
 from atlas.io import read_json, save_json
@@ -109,6 +109,11 @@ def test_map_names_follow_visible_groups_and_allow_picking(hierarchy_url, viewer
     assert set(labels.all_text_contents()) == {"Group 92", "Group 93"}
     check_labels = run_path("scripts/check_full_pages.py")["check_labels"]
     assert len(check_labels(page)) == 2
+    # A real obstruction must still fail after scrolling and waiting for layout.
+    blocker = page.add_style_tag(content="#mapLabels span { pointer-events: auto }")
+    with pytest.raises(BrowserError, match="Invalid map label"):
+        check_labels(page)
+    blocker.evaluate("style => style.remove()")
     toggle.uncheck()
     expect(labels).to_have_count(0)
     toggle.check()
