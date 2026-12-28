@@ -335,6 +335,60 @@ def test_cluster_tree_browsing_and_map_share_the_same_nodes(hierarchy_url, viewe
 
 
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
+def test_tree_likes_rank_matches_and_follow_paper_filters(hierarchy_url, viewer):
+    """The smaller root has more likes. A subject filter reverses the order."""
+    page = viewer
+    _show(page, hierarchy_url)
+    tree = page.locator("#treeList")
+    search = page.locator("#treeSearch")
+    expect(page.locator(".tree-key")).to_contain_text("Total likes")
+
+    def row(node):
+        return tree.locator(f'li[data-node="{node}"] > .tree-row')
+
+    def stats(node, likes, papers):
+        current = row(node)
+        total = current.locator(".tree-likes")
+        expect(total).to_have_text(f"{likes:,}")
+        expect(current.locator(".tree-papers")).to_have_text(f"{papers:,} " + ("paper" if papers == 1 else "papers"))
+        expect(current.locator(".tree-link")).to_have_accessible_name(
+            re.compile(rf"{likes:,} likes? {papers:,} papers?$"))
+        assert total.evaluate("el=>Number(getComputedStyle(el).fontWeight)") > 500
+
+    stats(92, 15136, 16)
+    stats(93, 10273, 32)
+    search.fill("Group")
+    expect(tree.locator("li").first).to_have_attribute("data-node", "92")
+    stats(92, 15136, 16)
+    stats(93, 10273, 32)
+    assert tree.evaluate("el=>el.scrollWidth<=el.clientWidth")
+    page.locator("#subject").select_option("cs.AI")
+    expect(tree.locator("li").first).to_have_attribute("data-node", "93")
+    stats(93, 3424, 11)
+    stats(92, 1712, 5)
+    page.locator("#subject").select_option("")
+    search.fill("Shared")
+    stats(85, 3412, 8)
+    stats(84, 1724, 8)
+    row(85).locator(".tree-link").click()
+    # Loading the lower hierarchy must preserve the parent total. Search
+    # across branches still includes the sibling outside the pinned cluster.
+    stats(85, 3412, 8)
+    stats(74, 1701, 4)
+    stats(75, 1711, 4)
+    search.fill("Shared")
+    stats(84, 1724, 8)
+    page.locator("#maxLikes").fill("1")
+    stats(85, 1, 3)
+    page.locator("#maxLikes").fill("0")
+    stats(85, 0, 2)
+    expect(row(85).locator(".tree-link")).to_be_enabled()
+    page.locator("#likes").fill("1")
+    stats(85, 0, 0)
+    expect(row(85).locator(".tree-link")).to_be_disabled()
+
+
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
 def test_tree_search_finds_collapsed_names_and_preserves_navigation(hierarchy_url, viewer):
     """Same name and parent, distinct nodes. Finding either must not move the camera."""
     page = viewer
@@ -421,6 +475,8 @@ def test_tree_search_keyboard_filters_and_fine_labels(hierarchy_url, viewer):
     # 42 lower pairs, but six already have Qwen names at the automatic boundary.
     expect(count).to_have_text("36 matches")
     expect(outline.locator(".tree-name")).to_have_count(20)
+    first_page = outline.locator(".tree-likes").all_text_contents()
+    assert first_page == sorted(first_page, key=lambda x: int(x.replace(",", "")), reverse=True)
     page.get_by_role("button", name="Next matches").click()
     expect(outline.locator(".tree-name")).to_have_count(16)
     expect(outline.locator('li[data-node="48"] .tree-name')).to_have_text("Words 48")
@@ -436,12 +492,20 @@ def test_tree_search_keyboard_filters_and_fine_labels(hierarchy_url, viewer):
     assert previous > 0 and outline.evaluate("el=>el.scrollTop") == previous
     page.get_by_role("button", name="Previous matches").click()
     expect(outline.locator('li[data-node="83"] .tree-name')).to_have_text("Words 83")
+    page.locator("#subject").select_option("cs.AI")
+    expect(outline.locator(".tree-name").first).not_to_have_text("Words 83")
+    filtered = outline.locator(".tree-likes").all_text_contents()
+    assert filtered == sorted(filtered, key=lambda x: int(x.replace(",", "")), reverse=True)
+    page.locator("#subject").select_option("")
     search.fill("Words 49")
     expect(outline.locator(".tree-count")).to_have_text("2")
+    expect(outline.locator(".tree-likes")).to_have_text("111")
     page.locator("#subject").select_option("cs.AI")
     expect(outline.locator(".tree-count")).to_have_text("1")
+    expect(outline.locator(".tree-likes")).to_have_text("100")
     search.fill("Words 50")
     expect(outline.locator(".tree-count")).to_have_text("0")
+    expect(outline.locator(".tree-likes")).to_have_text("0")
     expect(outline.locator(".tree-link")).to_be_disabled()
     page.get_by_role("button", name="Reset filters").click()
     expect(search).to_be_empty()
@@ -503,6 +567,7 @@ def test_tree_disclosures_download_retry_filters_and_leaf(hierarchy_url, viewer)
     toggle(48).click()
     leaf = tree.locator('li[data-node="0"] .tree-link')
     expect(leaf.locator(".tree-name")).to_have_text("Optical fields record 0")
+    expect(leaf.locator(".tree-likes")).to_have_text("0")
     expect(tree.locator('li[data-node="1"] .tree-link')).to_be_disabled()
     expect(page.locator("#count")).to_have_text("16 visible")
     leaf.click()
