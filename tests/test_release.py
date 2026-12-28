@@ -34,6 +34,7 @@ def test_viewer_refresh_matches_a_full_install(tmp_path,monkeypatch):
     (src/"progress.html").write_bytes(b"<h1>Progress</h1>\n")
     (src/"index.html").write_bytes(b'<a href="progress.html">Run details</a><script defer src="atlas.js"></script>\n')
     (src/"date-range.js").write_bytes(b"export const range = {};\n")
+    (src/"paper-hover.js").write_bytes(b"export class PaperHover {}\n")
     (src/"atlas.css").write_bytes(b"body{}\n")
     (src/"atlas.js").write_bytes(b'import {range} from "./date-range.js";\n')
     monkeypatch.setattr(publish,"PACKAGE",src.parent)

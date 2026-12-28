@@ -13,6 +13,22 @@ change which papers you see. They leave the group memberships intact.
 <a href="images/hierarchy-desktop.png"><img src="images/hierarchy-desktop.png" width="72%" alt="Desktop map with the connected cluster tree beside the colored points and the resolution slider above"></a>
 <a href="images/hierarchy-mobile.png"><img src="images/hierarchy-mobile.png" width="17%" alt="Phone layout with an expandable tree of clusters under the map"></a>
 
+## Highlight a cluster
+
+Hover over a paper dot to see its **cluster name**, **paper title** and likes.
+A ring marks that paper. Other papers in the same cluster keep their color
+while the rest of the map fades. The matching label and visible rows in
+**Tree**, **Topics** or **Papers** are highlighted without scrolling the panel.
+If there is no room for a map label, the preview still shows the cluster name.
+
+The highlight follows the current resolution and filters. Move off the dot
+or press **Escape** to clear it. Click or tap a dot to open the paper. Select
+a cluster name on the map or in the tree to explore its children.
+
+At individual resolution each paper is its own group. In the original topics
+view and the smaller editions, gray **Unassigned** papers have no cluster.
+Hovering one of them reveals just that paper.
+
 ## Browse the cluster tree
 
 The map opens with **Tree** selected and **Follow zoom** enabled. On a phone

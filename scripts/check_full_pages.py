@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 from playwright.sync_api import expect,sync_playwright
 
 from atlas.batch_run import artifacts
-from atlas.full_export import shard
+from atlas.full_export import POINT,shard
 from atlas.io import PAGES,RESULTS,ROOT,now,read_json,save_json
 
 
@@ -133,6 +133,53 @@ def hierarchy_reference(folder, url, info, *, names=False):
     return ref
 
 
+def group_at(reference,row,k):
+    """Replay the upper merges for a single row from the checked release."""
+    node=int(reference["labels"][row])
+    stop=2*reference["manifest"]["count"]-k
+    while (parent:=reference["parents"].get(node)) is not None and parent<stop:
+        node=parent
+    return node
+
+
+def check_hover(page,reference,info,web,row,paper,shots):
+    """Find a known paper on the opening map directly from the exported coordinates."""
+    broad=min(p["k"] for p in reference["manifest"]["presets"])
+    node=group_at(reference,row,broad)
+    name=reference["names"][str(node)]["name"]
+    block,offset=divmod(row,info["point_chunk"])
+    with gzip.open(web/"points"/f"{block}.bin.gz","rb") as src:
+        x,y,likes,*_=POINT.unpack_from(src.read(),offset*POINT.size)
+    if paper["likes"]!=likes:raise ValueError("Hover reference disagrees with the point tile")
+    canvas=page.locator("#canvas")
+    canvas.scroll_into_view_if_needed()
+    box=canvas.bounding_box()
+    x0,x1,y0,y1=info["bounds"]["umap"]
+    scale=min((box["width"]-45)/(x1-x0),(box["height"]-45)/(y1-y0))
+    px=box["x"]+box["width"]/2+(x-(x0+x1)/2)*scale
+    py=box["y"]+box["height"]/2+((y0+y1)/2-y)*scale
+    page.mouse.move(px,py)
+    tip=page.locator("#tip")
+    expect(tip).to_be_visible(timeout=15000)
+    expect(tip.locator(".tip-topic")).to_have_text(name)
+    expect(tip.locator(".tip-title")).to_have_text(paper["title"],timeout=45000)
+    expect(tip.locator(".tip-likes")).to_have_text(f"{likes:,} "+("like" if likes==1 else "likes"))
+    expect(page.locator(f'#treeList li[data-node="{node}"] > .tree-row.point-hover')).to_have_count(1)
+    label=page.locator(f'#mapLabels button[data-node="{node}"]')
+    if label.count():expect(page.locator("#mapLabels button.point-hover")).to_have_text([name])
+    if tip.evaluate("(t,[x,y])=>{const r=t.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom}",[px,py]):
+        raise ValueError("Hover preview covers its paper")
+    page.screenshot(path=shots/"desktop-hover.png",full_page=True)
+    observation=dict(row=row,node=node,papers=reference["sizes"][node],name=tip.locator(".tip-topic").text_content(),
+                     title=tip.locator(".tip-title").text_content(),likes=likes,map_label=bool(label.count()))
+    page.keyboard.press("Escape")
+    expect(tip).to_be_hidden()
+    expect(page.locator(".point-hover")).to_have_count(0)
+    expect(page.locator("#branchBack")).to_be_hidden()
+    page.mouse.move(1,1)
+    return observation
+
+
 def check_labels(page, reference=None, k=None):
     """Verify rendered boxes and independently replay upper merges for their anchor papers."""
     expect(page.get_by_role("checkbox",name="Cluster names")).to_be_checked()
@@ -164,9 +211,7 @@ def check_labels(page, reference=None, k=None):
     if reference is not None:
         n=reference["manifest"]["count"]
         for item in rows:
-            node=int(reference["labels"][item["row"]])
-            while (parent:=reference["parents"].get(node)) is not None and parent<2*n-k:
-                node=parent
+            node=group_at(reference,item["row"],k)
             if item["node"]!=node or node<n or item["name"]!=reference["names"][str(node)]["name"]:
                 raise ValueError("Map label disagrees with the verified membership or name")
     return rows
@@ -417,7 +462,9 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
                     expect(page.locator("#treeTab")).to_have_attribute("aria-pressed","true")
                     expect(page.locator("#mapLabels button").first).to_be_visible(timeout=45000)
                 page.screenshot(path=shots/("mobile.png" if mobile else "desktop.png"),full_page=True)
+                preview=check_hover(page,tree,info,web,int(rank[0]),highest,shots) if names and not mobile else None
                 groups=check_hierarchy(page,tree,int(rank[0]),highest,mobile,shots) if tree else None
+                if preview:groups["hover"]=preview
                 ranges = check_publication_dates(page, web.parent/"tables"/"papers.parquet")
                 for ordinal,paper in ((int(rank[-1]),lowest),(int(rank[0]),highest)):
                     page.get_by_role("searchbox").fill(paper["id"])
@@ -459,7 +506,7 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
         result.update(xyz_revision=xyz_receipt["revision"],layouts=[*result["layouts"],"umap-3d"])
     if tree:
         result.update(hierarchy_manifest=tree["url"],hierarchy_revision=tree["revision"])
-        receipt="public-hierarchy-tree-verification.json" if names else "public-hierarchy-browser-verification.json"
+        receipt="public-hierarchy-hover-verification.json" if names else "public-hierarchy-browser-verification.json"
         save_json(folder/receipt,result)
     elif xyz:
         save_json(folder/"public-umap-3d-browser-verification.json",result)

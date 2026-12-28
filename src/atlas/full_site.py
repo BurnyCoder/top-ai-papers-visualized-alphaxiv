@@ -11,7 +11,8 @@ def install_viewer(target: Path):
     """Update static assets independently of the pinned metadata and numerical release."""
     target.mkdir(parents=True,exist_ok=True)
     shared, full = PACKAGE/"web", PACKAGE/"full_web"
-    install_assets(target, [shared/"atlas.css", shared/"date-range.js", full/"full.css", full/"data.js",
+    install_assets(target, [shared/"atlas.css", shared/"date-range.js", shared/"paper-hover.js",
+                            full/"full.css", full/"data.js",
                             full/"hierarchy-data.js", full/"hierarchy.js", full/"orbit.js", full/"plot.js",
                             full/"map-labels.js", full/"cluster-tree.js", full/"explore.js", full/"index.html"])
     progress=(PACKAGE/"web"/"progress.html").read_text(encoding="utf-8")

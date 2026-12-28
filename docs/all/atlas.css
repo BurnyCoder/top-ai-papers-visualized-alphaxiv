@@ -21,3 +21,17 @@ body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,
 .date-range input[aria-invalid="true"] { border-color:#a03e2f; }
 #dateFeedback { color:var(--muted); font-size:12px; align-self:center; }
 .date-range [hidden] { display:none; }
+/* Color keys stay tied to the plotted topic while text uses a high-contrast background. */
+#tip { width:max-content; max-width:min(320px,calc(100% - 14px)); padding:10px 13px;
+  border:1px solid #ffffffbd; border-radius:8px; background:#153a32;
+  overflow-wrap:anywhere; box-shadow:0 4px 16px #132f2933; }
+#tip span { display:block; line-height:1.35; }
+.tip-topic { color:#b9f1d8; font:650 12px system-ui; }
+.tip-topic::before { content:""; display:inline-block; width:9px; height:9px;
+  border-radius:50%; margin-right:7px; background:var(--topic); box-shadow:0 0 0 1px white; }
+.tip-title { margin:5px 0; font:600 14px system-ui; }
+.tip-likes { color:#c8ddd6; font:500 11px system-ui; font-variant-numeric:tabular-nums; }
+.side .point-hover { color:#073f34; background:#d5f0e2; box-shadow:inset 3px 0 #086654; }
+/* Extend the highlight into the panel padding without reflowing a long title. */
+.side .point-hover:is(.row,.topic-row,.paper-row,h2) { color:#073f34; background:#d5f0e2;
+  box-shadow:-5px 0 #d5f0e2,-8px 0 #086654,5px 0 #d5f0e2; }

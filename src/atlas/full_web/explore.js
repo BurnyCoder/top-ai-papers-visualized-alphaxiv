@@ -3,6 +3,7 @@ import {installDateRange} from "./date-range.js";
 import {Plot,radius} from "./plot.js";
 import {MapLabels} from "./map-labels.js";
 import {ClusterTree} from "./cluster-tree.js";
+import {PaperHover} from "./paper-hover.js";
 
 const el=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("en-US");
@@ -162,7 +163,7 @@ async function main(){
   let plot,rank,layout="umap",baseXY=null,sel=-1,tab="papers",limit=20,displayed=0;
   let matches=null,topicSet=null,tagSet=null,year=null,min=-Infinity,max=Infinity;
   let publicationDays;
-  let querySeq=0,renderSeq=0,hoverSeq=0,changeLayout=0,hoverTimer,timer;
+  let querySeq=0,renderSeq=0,changeLayout=0,timer;
   let queryStatus="";
   const included=i=>(!matches||matches[i])&&
     (!tagSet||tagSet[plot.tags[i]])&&(year===null||plot.years[i]===year)&&plot.likes[i]>=min&&plot.likes[i]<=max&&
@@ -276,7 +277,7 @@ async function main(){
       outline:tab==="tree"?outline.snapshot():null,
       follow:el("followZoom").checked,camera:plot.camera(),layout,tab,sel};
     function enter(){
-      trail.push(previous);dismiss();hover(-1,0,0);topicMenu.close();
+      trail.push(previous);dismiss();topicMenu.close();
       if(tree){tree.pin(id);el("topic").value="";}
       else el("topic").value=titleFor(id);
       if(previous.tab==="tree"){tab="tree";treeView={locate:id};}
@@ -297,7 +298,7 @@ async function main(){
     const previous=trail[index];
     if(!previous)return;
     function restore(){
-      trail.length=index;dismiss();hover(-1,0,0);topicMenu.close();
+      trail.length=index;dismiss();topicMenu.close();
       tree?.pin(clear?null:previous.branch);
       el("topic").value=clear?"":previous.topic;
       if(!clear&&previous.outline)treeView={restore:previous.outline};
@@ -321,14 +322,15 @@ async function main(){
   function topicButton(t){
     const b=button("","topic-row",()=>pickTopic(t.id)),sw=node("i",undefined,"topic-swatch");
     sw.style.background=t.color;b.append(sw,node("span",t.name,"topic-name"),topicStats(t));
-    if(tree)b.dataset.node=t.id;
+    b.dataset.node=t.id;
     return b;
   }
   async function hierarchyList(body){
     const id=tree.branch?.id,slot=tree.slots[id];
     if(id!==undefined&&tree.ids[slot]===id&&displayed){
       const cluster=tree.topic(slot);
-      body.append(node("h2",cluster.name),topicStats(cluster),
+      const heading=node("h2",cluster.name);heading.dataset.node=cluster.id;
+      body.append(heading,topicStats(cluster),
         button("Explore children","smallbtn",()=>openCluster(id)),
         button("Browse matching papers","textbutton",()=>{tab="papers";tabVisual();renderList();}));
       const evidence=tree.names[id]?.evidence;
@@ -363,7 +365,8 @@ async function main(){
         const topics=topicRanking();
         const g=topicSet?.size===1?[...topicSet][0]:null;
         if(g!==null){
-          body.append(node("h2",titleFor(g)),topicStats(topics.byId.get(g)));
+          const heading=node("h2",titleFor(g));heading.dataset.node=g;
+          body.append(heading,topicStats(topics.byId.get(g)));
           if(g>=0){
             const chunk=await api.get("clusters/"+info.topic_parts[g]+".json.gz",true),topic=chunk[g];
             body.append(node("p",topic.terms.join(" · "),"paper-meta"),node("h3","Papers supporting this name"));
@@ -423,7 +426,8 @@ async function main(){
     try{
       const paper=await api.paper(i,"details");if(ticket!==renderSeq)return;
       const body=document.createDocumentFragment();
-      body.append(button("← Back to results","textbutton",()=>{dismiss();renderList();}),node("h2",paper.title),
+      const heading=node("h2",paper.title);heading.dataset.row=i;
+      body.append(button("← Back to results","textbutton",()=>{dismiss();renderList();}),heading,
         node("p",paper.authors.join(", "),"paper-meta"),node("p",[paper.date,likeCount(paper.likes),paper.paper_id].join(" · "),"paper-meta"),
         link("Open on alphaXiv ↗",alphaLink(paper.paper_id)),node("p",paper.subjects.join(" · "),"paper-meta"),
         tree?paperPath(i,paper):button(titleFor(paper.cluster),"textbutton",()=>pickTopic(paper.cluster)));
@@ -436,18 +440,18 @@ async function main(){
       if(ticket===renderSeq)companion.replaceChildren(...neighbors);
     }catch(error){if(ticket===renderSeq)side.replaceChildren(node("p",error.message));}
   }
-  let previousHover=-1;
-  function hover(i,x,y){
-    const tip=el("tip");tip.style.left=clamp(x+9,0,Math.max(0,plot.w-250))+"px";tip.style.top=Math.max(0,y-45)+"px";
-    if(i===previousHover)return;
-    previousHover=i;clearTimeout(hoverTimer);const ticket=++hoverSeq;tip.hidden=true;
-    if(i<0)return;
-    hoverTimer=setTimeout(async()=>{try{
-      const p=await api.paper(i);if(ticket!==hoverSeq)return;
-      tip.textContent=p[2]+" · "+likeCount(plot.likes[i]);tip.hidden=false;
-    }catch{/* The selected-paper panel provides a retryable metadata lookup. */}},120);
+  // Use the same ID and color as the plotted point, including keyword levels
+  // beyond automatic zoom. Unassigned papers share no topic with one another.
+  const preview=new PaperHover(()=>plot.clearHover());
+  function hover(i){
+    if(i===plot.hovered)return;
+    plot.preview(i);
+    if(i<0){preview.hide();return;}
+    const id=plot.nodes[i],name=tree?(id<n?"Individual paper":tree.label(id)):titleFor(id);
+    const color="rgb("+plot.colors.subarray(i*3,i*3+3)+")";
+    preview.show({row:i,id,name,color,likes:likeCount(plot.likes[i]),title:async()=>(await api.paper(i))[2],
+      point:plot.project(i),radius:radius(plot.likes[i])});
   }
-  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const fit=()=>plot.fitVisible(displayed);
   plot=new Plot(el("canvas"),el("overlay"),info,{
     hover,select:selectPaper,fit,zoom:()=>hierarchy?.zoom(),frame:()=>labels.draw()

@@ -3,6 +3,7 @@ import {Orbit,PickBuffer} from "./orbit.js";
 const vertex=`#version 300 es
 precision highp float;
 in vec2 point; in vec3 xyz,color; in float likes; in float visible;
+in highp int cluster; uniform highp int focused;
 uniform vec2 center,viewport; uniform float scale,dpi;
 uniform bool spatial; uniform mat3 basis; uniform vec3 target; uniform float depth;
 flat out highp uint paper;
@@ -13,6 +14,13 @@ void main(){
   paper=uint(gl_VertexID)+1u;
   radius=likes<=0.?1.35:sqrt(likes/10.); zero=likes<=0.?1.:0.;
   extent=2.*(radius+1.); gl_PointSize=extent*dpi; rgb=color;
+  // Keep the likes scale and hollow zero markers intact. Two disjoint depth
+  // ranges bring members above the pale context even in a dense projection.
+  if(focused>=0){
+    bool member=cluster==focused;
+    gl_Position.z=gl_Position.z*.49+(member?-.5:.5);
+    if(!member)rgb=mix(vec3(.949,.957,.929),color,.14);
+  }
 }`;
 const fragment=`#version 300 es
 precision highp float;
@@ -41,6 +49,8 @@ export class Plot {
     this.canvas=canvas;this.overlay=overlay;this.pen=overlay.getContext("2d");this.info=info;this.events=callbacks;
     const n=info.count;
     this.xy=new Float32Array(2*n);this.likes=new Float32Array(n);this.groups=new Int32Array(n);
+    // Keep the original groups for switching back from the active hierarchy cut.
+    this.nodes=new Int32Array(n);this.hovered=-1;this.focused=-1;
     this.years=new Int32Array(n);this.tags=new Int32Array(n);this.colors=new Uint8Array(3*n);
     this.live=new Uint8Array(n);this.visible=new Uint8Array(n);
     this.next=new Int32Array(n);this.head=new Int32Array(256*256).fill(-1);
@@ -58,14 +68,18 @@ export class Plot {
     gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
     gl.useProgram(p);this.program=p;
     this.buffers={};this.uniforms={};
-    for(const k of ["center","viewport","scale","dpi","spatial","basis","target","depth","picking"])
+    for(const k of ["center","viewport","scale","dpi","spatial","basis","target","depth","picking","focused"])
       this.uniforms[k]=gl.getUniformLocation(p,k);
     for(const [key,array,width,type,normal] of [
       ["point",this.xy,2,gl.FLOAT,false],["color",this.colors,3,gl.UNSIGNED_BYTE,true],
+      ["cluster",this.nodes,1,gl.INT,false],
       ["likes",this.likes,1,gl.FLOAT,false],["visible",this.visible,1,gl.UNSIGNED_BYTE,false]]) {
       const buf=gl.createBuffer();this.buffers[key]=buf;gl.bindBuffer(gl.ARRAY_BUFFER,buf);
       gl.bufferData(gl.ARRAY_BUFFER,array.byteLength,gl.DYNAMIC_DRAW);
-      const loc=gl.getAttribLocation(p,key);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,width,type,normal,0,0);
+      const loc=gl.getAttribLocation(p,key);gl.enableVertexAttribArray(loc);
+      // https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/vertexAttribIPointer
+      if(type===gl.INT)gl.vertexAttribIPointer(loc,width,type,0,0);
+      else gl.vertexAttribPointer(loc,width,type,normal,0,0);
     }
     gl.clearColor(.949,.957,.929,1);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   }
@@ -133,7 +147,7 @@ export class Plot {
     if(vals.length%6)throw Error("Malformed paper positions");
     const stop=start+vals.length/6;
     for(let i=start,j=0;i<stop;i++,j+=6) {
-      this.xy[2*i]=vals[j];this.xy[2*i+1]=vals[j+1];this.likes[i]=ints[j+2];this.groups[i]=ints[j+3];
+      this.xy[2*i]=vals[j];this.xy[2*i+1]=vals[j+1];this.likes[i]=ints[j+2];this.groups[i]=this.nodes[i]=ints[j+3];
       this.years[i]=ints[j+4];this.tags[i]=ints[j+5];
       this.colors.set(this.palette.get(this.groups[i]),3*i);this.live[i]=1;this.visible[i]=active(i)?1:0;
       this.addToGrid(i);
@@ -142,6 +156,7 @@ export class Plot {
     this.upload("point",this.xy.subarray(2*start,2*stop),8*start);
     this.upload("likes",this.likes.subarray(start,stop),4*start);
     this.upload("color",this.colors.subarray(3*start,3*stop),3*start);
+    this.upload("cluster",this.nodes.subarray(start,stop),4*start);
     this.upload("visible",this.visible.subarray(start,stop),start);this.draw();
   }
   positions(array,bounds) {
@@ -161,7 +176,7 @@ export class Plot {
       gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,0,0);
     }
     this.spatial=three;this.canvas.dataset.view=three?"3d":"2d";
-    this.events.hover(-1,0,0);this.draw();
+    this.draw();
   }
   focusPaper(i) {
     if(this.spatial)this.orbit.center=Array.from(this.xyz.subarray(3*i,3*i+3));
@@ -228,9 +243,16 @@ export class Plot {
   }
   paintGL(picking=false) {
     const g=this.gl,u=this.uniforms,spatial=Boolean(this.spatial);
+    // A hover changes only the display. The depth-aware picker must still see
+    // the original scene, including the next paper the pointer can move onto.
+    const focused=picking?-1:this.focused;
+    g.uniform1i(u.focused,focused);
     if(picking){g.disable(g.BLEND);g.disable(g.DITHER);g.clearColor(0,0,0,0);}
     else {g.enable(g.BLEND);g.enable(g.DITHER);g.clearColor(.949,.957,.929,1);}
-    if(spatial)g.enable(g.DEPTH_TEST);else g.disable(g.DEPTH_TEST);
+    if(spatial||focused>=0)g.enable(g.DEPTH_TEST);else g.disable(g.DEPTH_TEST);
+    // Equal-depth 2D papers retain the existing draw order by likes.
+    // https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/depthFunc
+    g.depthFunc(spatial?g.LESS:g.LEQUAL);
     g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
     g.uniform1i(u.spatial,spatial);g.uniform1i(u.picking,picking);
     g.uniform2f(u.center,this.cx,this.cy);g.uniform2f(u.viewport,this.w,this.h);
@@ -243,8 +265,11 @@ export class Plot {
     else g.drawArrays(g.POINTS,0,this.live.length);
   }
   draw() {
+    cancelAnimationFrame(this.hoverFrame);
     this.serial++;if(this.pending)return;
-    this.pending=true;requestAnimationFrame(()=>{
+    this.pending=true;
+    if(this.hovered>=0)this.events.hover(-1);
+    requestAnimationFrame(()=>{
       this.pending=false;
       const zoom=this.zoomRatio();
       this.canvas.dataset.zoom=zoom;
@@ -271,10 +296,52 @@ export class Plot {
       if(j>=0)requestAnimationFrame(next);
     };next();
   }
+  // Hovering another paper in the same group only moves the ring. Do not
+  // invalidate the camera, picking buffer, label positions or zoom controls.
+  preview(row) {
+    this.hovered=row;
+    const id=row<0?-1:this.nodes[row];
+    if(id!==this.focused){
+      this.focused=id;
+      if(this.gl){if(!this.pending)this.paintGL();}
+      else this.previewCanvas(id);
+    }
+    this.highlight();
+  }
+  previewCanvas(id) {
+    cancelAnimationFrame(this.inkFrame);
+    if(id<0){this.ink.hidden=true;return;}
+    // On browsers without WebGL, keep the progressively rendered base intact.
+    // https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas
+    if(!this.ink){
+      this.ink=document.createElement("canvas");this.ink.className="cluster-ink";
+      this.ink.setAttribute("aria-hidden","true");this.canvas.after(this.ink);
+    }
+    const layer=this.ink,ctx=layer.getContext("2d");
+    layer.width=this.canvas.width;layer.height=this.canvas.height;layer.hidden=false;
+    ctx.setTransform(this.dpi,0,0,this.dpi,0,0);
+    ctx.fillStyle=ctx.strokeStyle="rgb("+this.colors.subarray(3*this.hovered,3*this.hovered+3)+")";
+    let i=0;
+    const paint=()=>{
+      const start=performance.now();
+      for(;i<this.nodes.length;i++){
+        if((i&8191)===0&&performance.now()-start>8){this.inkFrame=requestAnimationFrame(paint);return;}
+        if(this.nodes[i]!==id||!this.visible[i])continue;
+        const x=this.sx(this.xy[2*i]),y=this.sy(this.xy[2*i+1]),r=radius(this.likes[i]);
+        if(x< -r||y< -r||x>this.w+r||y>this.h+r)continue;
+        ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);if(this.likes[i]<=0)ctx.stroke();else ctx.fill();
+      }
+    };
+    paint();
+  }
   highlight() {
     const p=this.pen;p.clearRect(0,0,this.w,this.h);
-    if(this.selected<0||!this.visible[this.selected])return;
-    const i=this.selected,[x,y]=this.project(i);
+    if(this.selected!==this.hovered)this.ring(this.selected);
+    this.ring(this.hovered);
+  }
+  ring(i) {
+    if(i<0||!this.visible[i])return;
+    const p=this.pen,[x,y]=this.project(i);
     p.beginPath();p.arc(x,y,radius(this.likes[i])+3,0,Math.PI*2);p.lineWidth=4.5;p.strokeStyle="white";p.stroke();
     p.lineWidth=2;p.strokeStyle="#153c31";p.stroke();
   }
@@ -298,7 +365,8 @@ export class Plot {
   controls() {
     const c=this.canvas,pos=e=>{const r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
     const pointers=new Map();
-    let hoverFrame=0;
+    const clearHover=()=>{cancelAnimationFrame(this.hoverFrame);if(this.hovered>=0)this.events.hover(-1);};
+    this.clearHover=clearHover;
     this.zoom=(factor,x=this.w/2,y=this.h/2)=>{
       if(this.spatial){this.orbit.zoom(factor,x,y,this.w,this.h);this.draw();return;}
       const old=this.scale;this.scale=clamp(old*factor,.001,1000000);
@@ -307,6 +375,7 @@ export class Plot {
     c.onwheel=e=>{e.preventDefault();this.zoom(Math.exp(clamp(-e.deltaY*.0015,-1,1)),...pos(e));};
     c.oncontextmenu=e=>{if(this.spatial)e.preventDefault();};
     c.onpointerdown=e=>{
+      clearHover();
       const xy=pos(e);
       const label=e.target.closest("#mapLabels button");
       pointers.set(e.pointerId,{xy,origin:xy,label,moved:false,pan:e.shiftKey||e.button===2});
@@ -331,10 +400,10 @@ export class Plot {
           else this.orbit.rotate(dx*.008,-dy*.008);
           this.draw();
         }
-        drag.xy=[x,y];this.events.hover(-1,x,y);
-      }else{
-        cancelAnimationFrame(hoverFrame);
-        hoverFrame=requestAnimationFrame(()=>this.events.hover(this.nearest(x,y),x,y));
+        drag.xy=[x,y];
+      }else if(e.pointerType!=="touch"){
+        cancelAnimationFrame(this.hoverFrame);
+        this.hoverFrame=requestAnimationFrame(()=>this.events.hover(this.nearest(x,y)));
       }
     };
     c.onpointerup=e=>{
@@ -345,8 +414,8 @@ export class Plot {
       if(drag.label){if(drag.label.isConnected)drag.label.click();return;}
       const p=this.nearest(...pos(e));if(p>=0)this.events.select(p);
     };
-    c.onlostpointercapture=c.onpointercancel=e=>pointers.delete(e.pointerId);
-    c.onpointerleave=()=>{cancelAnimationFrame(hoverFrame);this.events.hover(-1,0,0);};
+    c.onlostpointercapture=c.onpointercancel=e=>{pointers.delete(e.pointerId);clearHover();};
+    c.onpointerleave=clearHover;
     // Share pointer capture and wheel handling so names never form dead zones for gestures.
     // https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events#capturing_the_pointer
     const names=c.parentElement.querySelector("#mapLabels");

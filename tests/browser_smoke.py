@@ -23,7 +23,7 @@ def wait_for_index(page):
             arg=message, timeout=120_000)
 
 
-def check_like_sizes(page, papers):
+def check_like_sizes(page, papers, clusters):
     """Measure isolated dots on the rendered canvas, including their clickable edges."""
     legend = page.get_by_role("group", name="Likes per paper", exact=True)
     expect(legend).to_be_visible(timeout=5000)
@@ -59,6 +59,13 @@ def check_like_sizes(page, papers):
     y = box["y"] + box["height"] / 2
     page.mouse.move(x, y)
     expect(page.locator("#tip")).to_contain_text(f'{largest["likes"]:,} likes')
+    topic = clusters[str(largest["cluster"])]
+    expect(page.locator("#tip .tip-topic")).to_have_text(topic.get("display_name") or topic["name"])
+    expect(page.locator("#tip .tip-title")).to_have_text(largest["title"])
+    expect(page.locator("#sideBody .row.point-hover")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(page.locator("#tip")).to_be_hidden()
+    expect(page.locator(".point-hover")).to_have_count(0)
     page.mouse.click(x, y)
     expect(page.locator("#sideBody h2")).to_have_text(largest["title"])
     page.get_by_role("button", name="Reset", exact=True).click()
@@ -136,7 +143,7 @@ def run(url,channel,shots):
         expect(page.locator("#subtitle")).to_contain_text(f"more than {threshold} likes")
         check_date_range(page,papers)
         check_topic_order(page,papers)
-        check_like_sizes(page, papers)
+        check_like_sizes(page, papers, data["clusters"])
         if data.get("controls"):
             for mode in ("pca","shuffled","umap"):
                 page.get_by_role("combobox",name="Map projection").select_option(mode)
