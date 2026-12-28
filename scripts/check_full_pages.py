@@ -132,17 +132,23 @@ def check_labels(page, reference=None, k=None):
     expect(page.get_by_role("checkbox",name="Cluster names")).to_be_checked()
     labels=page.locator("#mapLabels span")
     expect(labels.first).to_be_visible(timeout=45000)
-    page.locator("#plot").evaluate("plot => plot.scrollIntoView({block:'center'})")
+    # The mobile controls can reflow when the download message disappears. Wait
+    # for stable bounds before hit testing in viewport coordinates.
+    # https://playwright.dev/python/docs/actionability#stable
+    plot=page.locator("#plot")
+    plot.scroll_into_view_if_needed()
+    expect(plot).to_be_in_viewport(ratio=.999)
     rows=labels.evaluate_all("""elements => {
         const plot=document.querySelector('#plot').getBoundingClientRect();
         const boxes=[document.querySelector('.zoom').getBoundingClientRect()];
         return elements.map(el=>{
             const r=el.getBoundingClientRect();
             const target=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+            const overlap=boxes.find(b=>r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top);
             if(target?.id!=='canvas' || r.left<plot.left || r.right>plot.right ||
-               r.top<plot.top || r.bottom>plot.bottom || el.scrollWidth>el.clientWidth ||
-               boxes.some(b=>r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top))
-                throw Error('Clipped, overlapping or pointer-blocking map label');
+               r.top<plot.top || r.bottom>plot.bottom || el.scrollWidth>el.clientWidth || overlap)
+                throw Error('Invalid map label '+JSON.stringify({name:el.textContent,r,plot,overlap,
+                    target:target?.id,screen:[innerWidth,innerHeight],width:[el.scrollWidth,el.clientWidth]}));
             boxes.push(r);
             return {node:Number(el.dataset.node),row:Number(el.dataset.row),name:el.textContent};
         });
@@ -199,7 +205,10 @@ def check_hierarchy(page, reference, row, paper, mobile, shots):
     canvas.press("+")
     zoom=min(auto,int(broad*1.5**2+.5))
     at(zoom)
-    if annotations:annotations["zoom_labels"]=check_labels(page,reference,zoom)
+    if annotations:
+        annotations["zoom_labels"]=check_labels(page,reference,zoom)
+        page.mouse.move(1,1)
+        page.locator("#plot").screenshot(path=shots/("mobile-zoom.png" if mobile else "desktop-zoom.png"))
     page.locator("#preset").select_option(str(auto))
     expect(follow).not_to_be_checked()
     canvas.press("Home")
@@ -331,6 +340,12 @@ def check(folder,url,*,revision=None,display_only=False,numeric_root=None,xyz=Fa
     return result
 
 
+def print_result(result):
+    """Escape non-ASCII names only in the terminal copy so legacy Windows pipes work."""
+    # https://docs.python.org/3/library/json.html#json.dumps
+    print(json.dumps(result,ensure_ascii=True))
+
+
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__);cli.add_argument("snapshot");cli.add_argument("--url",default=PAGES+"all/")
     cli.add_argument("--display-only",action="store_true",help="Verify the pinned single-seed edition")
@@ -347,5 +362,5 @@ if __name__=="__main__":
         folder,root=locations(args.snapshot,args.artifacts)
     display=bool(args.display_only or args.umap_3d or args.hierarchy)
     revision=read_json(folder/"public-display-map-verification.json")["revision"] if display else None
-    print(check(folder,args.url,revision=revision,display_only=display,numeric_root=root,xyz=args.umap_3d,
-                hierarchy=args.hierarchy,names=args.cluster_names))
+    print_result(check(folder,args.url,revision=revision,display_only=display,numeric_root=root,xyz=args.umap_3d,
+                       hierarchy=args.hierarchy,names=args.cluster_names))

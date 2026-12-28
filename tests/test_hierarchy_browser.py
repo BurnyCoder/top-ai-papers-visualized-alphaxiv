@@ -12,7 +12,7 @@ from threading import Thread
 import httpx
 import numpy as np
 import pytest
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import Error as BrowserError, expect, sync_playwright
 
 from atlas.full_site import install_site
 from atlas.io import read_json, save_json
@@ -109,6 +109,11 @@ def test_map_names_follow_visible_groups_and_allow_picking(hierarchy_url, viewer
     assert set(labels.all_text_contents()) == {"Group 92", "Group 93"}
     check_labels = run_path("scripts/check_full_pages.py")["check_labels"]
     assert len(check_labels(page)) == 2
+    # A real obstruction must still fail after scrolling and waiting for layout.
+    blocker = page.add_style_tag(content="#mapLabels span { pointer-events: auto }")
+    with pytest.raises(BrowserError, match="Invalid map label"):
+        check_labels(page)
+    blocker.evaluate("style => style.remove()")
     toggle.uncheck()
     expect(labels).to_have_count(0)
     toggle.check()
@@ -390,6 +395,13 @@ def test_all_cuts_match_forward_replay(hierarchy_url, viewer):
     assert options == [["50000", "Topics · 50,000"], ["100000", "100,000 · Manual"], ["200000", "Individual papers"]]
 
 
+def test_public_check_prints_unicode_labels_on_windows(capsys):
+    """Redirected command output can use a legacy code page even for a UTF-8 site."""
+    result = {"manual_labels": [{"name": "α_s · parton · dis"}]}
+    run_path("scripts/check_full_pages.py")["print_result"](result)
+    assert json.loads(capsys.readouterr().out.encode("cp1252")) == result
+
+
 def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path):
     """Run the same independent receipt and UI checks used after a public release."""
     audit = run_path("scripts/check_full_pages.py")
@@ -405,6 +417,7 @@ def test_deployment_checks_on_installed_fixture(hierarchy_url, viewer, tmp_path)
     paper = dict(id="group-004", title="Optical fields record 4", neighbors=list(range(5, 15)))
     result = audit["check_hierarchy"](viewer, reference, 4, paper, False, tmp_path)
     assert result["auto_node"] == 84 and result["support_at_auto"] == 3
+    assert (tmp_path / "desktop-zoom.png").is_file()
     assert result["manual_k"] == 12 and result["singleton"] == 4
     assert {label["name"] for label in result["broad_labels"]} == {"Group 92", "Group 93"}
     assert all(84 <= label["node"] <= 89 for label in result["auto_labels"])

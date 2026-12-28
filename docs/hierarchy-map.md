@@ -8,10 +8,10 @@ change which papers you see. They leave the group memberships intact.
 
 ## Find a topic
 
-[Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Desktop and phone verification](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
+[Open the live map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Cluster name checks](../results/2026-11-30-all/public-hierarchy-labels-verification.json) · [Earlier navigation checks](../results/2026-11-30-all/public-hierarchy-browser-verification.json)
 
-<a href="images/hierarchy-desktop.png"><img src="images/hierarchy-desktop.png" width="72%" alt="Desktop map showing the entire catalog, Follow zoom and the resolution slider above the map"></a>
-<a href="images/hierarchy-mobile.png"><img src="images/hierarchy-mobile.png" width="17%" alt="Phone layout showing the same topic controls above the map and paper list"></a>
+<a href="images/hierarchy-desktop.png"><img src="images/hierarchy-desktop.png" width="72%" alt="Desktop map with cluster names over the colored points and the resolution slider above"></a>
+<a href="images/hierarchy-mobile.png"><img src="images/hierarchy-mobile.png" width="17%" alt="Phone layout with fewer names over the points and the paper list below"></a>
 
 The public map opens with **Follow zoom** enabled. On a phone the paper list moves under the map. Selecting a paper opens its topic path. Names can repeat or describe a narrower topic than the whole group. Use the paper examples to judge whether a label fits.
 
@@ -19,6 +19,12 @@ The public map opens with **Follow zoom** enabled. On a phone the paper list mov
 move as you pan, zoom or rotate the map. Click or tap through a name to select a
 paper, or clear the checkbox for an unobstructed view. When names compete for
 space, the map shows a subset. Open **Topics** to browse the other groups.
+
+With **Follow zoom** on, press **+** once from the opening view. More specific
+names appear as the groups split, including *dark matter* and *Deep
+visual learning* in this desktop view.
+
+[![Zoomed map with readable topic names on pale backgrounds above the colored paper clusters](images/hierarchy-zoom.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/)
 
 1. **Follow zoom** starts with the broadest preset. Zoom in to reveal finer topics,
    using the wheel, pinch, map buttons or keyboard. Zoom out or fit the full map to

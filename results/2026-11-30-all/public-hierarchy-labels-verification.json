@@ -1,0 +1,446 @@
+{
+  "snapshot": "2026-11-30-all",
+  "version": "c43535fc61499da090ef65c9308b5ed3a9eba37d",
+  "url": "https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/",
+  "verified_at": "2026-12-28T07:52:28+00:00",
+  "layouts": [
+    "umap",
+    "pca",
+    "shuffle",
+    "umap-3d"
+  ],
+  "browser": [
+    {
+      "viewport": "desktop",
+      "all_points": 3502876,
+      "low_id": "01a22e87-7b7a-75e1-8253-bebe4293f65e",
+      "high_id": "019644e8-4d48-7a86-a3b9-4cf9d8eadfe1",
+      "neighbors_per_paper": 10,
+      "publication_intervals": [
+        {
+          "first": "2024-02-29",
+          "last": "2024-02-29",
+          "papers": 1134
+        },
+        {
+          "first": "2023-12-31",
+          "last": "2024-01-01",
+          "papers": 664
+        }
+      ],
+      "umap_3d": {
+        "visible": "3,502,876 visible",
+        "score": "Exploratory 3D UMAP · seed 42 · 9.17% of the original ten neighbors retained in XYZ.",
+        "viewer_script": "explore.js?v=910ffa4aa559",
+        "rotated_labels": [
+          {
+            "node": 7005739,
+            "row": 3042338,
+            "name": "cell differentiation"
+          },
+          {
+            "node": 7005736,
+            "row": 47121,
+            "name": "spin dynamics in graphene"
+          },
+          {
+            "node": 7005735,
+            "row": 317533,
+            "name": "Large Language Models"
+          },
+          {
+            "node": 7005720,
+            "row": 1676837,
+            "name": "galaxy clusters"
+          },
+          {
+            "node": 7005738,
+            "row": 1817107,
+            "name": "discontinuous Galerkin methods"
+          }
+        ],
+        "selected_title": "Perception Encoder: The best visual embeddings are not at the output of the network",
+        "selected_url": "https://www.alphaxiv.org/abs/2504.13181",
+        "picked_with": "click"
+      },
+      "hierarchy": {
+        "zoom_k": 23,
+        "auto_k": 25000,
+        "auto_node": 6966465,
+        "support_at_auto": 2,
+        "first_k": 100000,
+        "manual_k": 100000,
+        "singleton": 815651,
+        "download": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/main/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release",
+        "broad_labels": [
+          {
+            "node": 7005739,
+            "row": 3215956,
+            "name": "cell differentiation"
+          },
+          {
+            "node": 7005733,
+            "row": 1816283,
+            "name": "Graphs of bounded degree"
+          },
+          {
+            "node": 7005735,
+            "row": 100582,
+            "name": "Large Language Models"
+          },
+          {
+            "node": 7005736,
+            "row": 762118,
+            "name": "spin dynamics in graphene"
+          },
+          {
+            "node": 7005720,
+            "row": 1769740,
+            "name": "galaxy clusters"
+          },
+          {
+            "node": 7005741,
+            "row": 800078,
+            "name": "quantum field theory"
+          },
+          {
+            "node": 7005540,
+            "row": 1075760,
+            "name": "Wireless communication networks"
+          }
+        ],
+        "zoom_labels": [
+          {
+            "node": 7005728,
+            "row": 292356,
+            "name": "Tamarkin--Tsygan calculus"
+          },
+          {
+            "node": 7005727,
+            "row": 3012612,
+            "name": "Large Language Models"
+          },
+          {
+            "node": 7005725,
+            "row": 3349268,
+            "name": "SARS-CoV-2 infection"
+          },
+          {
+            "node": 7005716,
+            "row": 1250654,
+            "name": "quantum Hall edge states"
+          },
+          {
+            "node": 7005720,
+            "row": 2708028,
+            "name": "galaxy clusters"
+          },
+          {
+            "node": 7005704,
+            "row": 31002,
+            "name": "black hole gravity"
+          },
+          {
+            "node": 7005724,
+            "row": 323049,
+            "name": "Deep visual learning"
+          },
+          {
+            "node": 7005726,
+            "row": 2323593,
+            "name": "nonlinear Schrödinger equations"
+          },
+          {
+            "node": 7005717,
+            "row": 2155245,
+            "name": "dark matter"
+          },
+          {
+            "node": 7005711,
+            "row": 1430366,
+            "name": "Time series anomaly detection"
+          },
+          {
+            "node": 7005598,
+            "row": 3459709,
+            "name": "withdrawn papers"
+          }
+        ],
+        "auto_labels": [
+          {
+            "node": 6980158,
+            "row": 2778575,
+            "name": "software vulnerability detection"
+          },
+          {
+            "node": 6979289,
+            "row": 2934449,
+            "name": "deepfake detection"
+          },
+          {
+            "node": 6964546,
+            "row": 264690,
+            "name": "Sign Language Translation"
+          },
+          {
+            "node": 6979258,
+            "row": 2046080,
+            "name": "magnetic reconnection"
+          },
+          {
+            "node": 6980354,
+            "row": 3222914,
+            "name": "NLR immune signaling"
+          },
+          {
+            "node": 6977169,
+            "row": 998049,
+            "name": "quantum channel capacities"
+          },
+          {
+            "node": 6980347,
+            "row": 2010529,
+            "name": "polar codes"
+          },
+          {
+            "node": 6971573,
+            "row": 86872,
+            "name": "quantum heat engine"
+          },
+          {
+            "node": 6979712,
+            "row": 837935,
+            "name": "Khovanov homology"
+          },
+          {
+            "node": 6973182,
+            "row": 3466564,
+            "name": "Wastewater surveillance for SARS-CoV-2"
+          },
+          {
+            "node": 6974111,
+            "row": 856297,
+            "name": "machine unlearning"
+          },
+          {
+            "node": 6979519,
+            "row": 2218319,
+            "name": "recurrent nova"
+          }
+        ],
+        "manual_labels": [
+          {
+            "node": 6856364,
+            "row": 2892249,
+            "name": "α_s · parton · dis"
+          },
+          {
+            "node": 6894928,
+            "row": 2460384,
+            "name": "arrow · arrow time · time"
+          },
+          {
+            "node": 6903822,
+            "row": 2979819,
+            "name": "dehazing · image dehazing · image"
+          },
+          {
+            "node": 6866709,
+            "row": 3326151,
+            "name": "nuclear · chromatin · genome"
+          },
+          {
+            "node": 6870270,
+            "row": 2238678,
+            "name": "coronal · oscillations · loops"
+          },
+          {
+            "node": 6898377,
+            "row": 1085476,
+            "name": "peer · peer peer · energy"
+          },
+          {
+            "node": 6896416,
+            "row": 2964421,
+            "name": "judge · llm · llm judge"
+          },
+          {
+            "node": 6886660,
+            "row": 1263088,
+            "name": "fourier coefficients · fourier · coefficients"
+          },
+          {
+            "node": 6888017,
+            "row": 2311983,
+            "name": "transmission · km · optical"
+          },
+          {
+            "node": 6895600,
+            "row": 1976048,
+            "name": "spectrum sensing · sensing · spectrum"
+          },
+          {
+            "node": 6883008,
+            "row": 1810870,
+            "name": "star formation · star · galaxy"
+          },
+          {
+            "node": 6880496,
+            "row": 655568,
+            "name": "sir · epidemic · epidemics"
+          }
+        ]
+      }
+    },
+    {
+      "viewport": "mobile",
+      "all_points": 3502876,
+      "low_id": "01a22e87-7b7a-75e1-8253-bebe4293f65e",
+      "high_id": "019644e8-4d48-7a86-a3b9-4cf9d8eadfe1",
+      "neighbors_per_paper": 10,
+      "publication_intervals": [
+        {
+          "first": "2024-02-29",
+          "last": "2024-02-29",
+          "papers": 1134
+        },
+        {
+          "first": "2023-12-31",
+          "last": "2024-01-01",
+          "papers": 664
+        }
+      ],
+      "umap_3d": {
+        "visible": "3,502,876 visible",
+        "score": "Exploratory 3D UMAP · seed 42 · 9.17% of the original ten neighbors retained in XYZ.",
+        "viewer_script": "explore.js?v=910ffa4aa559",
+        "rotated_labels": [
+          {
+            "node": 7005736,
+            "row": 1768710,
+            "name": "spin dynamics in graphene"
+          },
+          {
+            "node": 7005739,
+            "row": 3362978,
+            "name": "cell differentiation"
+          },
+          {
+            "node": 7005720,
+            "row": 2034367,
+            "name": "galaxy clusters"
+          },
+          {
+            "node": 7005740,
+            "row": 623290,
+            "name": "optimal control"
+          }
+        ],
+        "selected_title": "Perception Encoder: The best visual embeddings are not at the output of the network",
+        "selected_url": "https://www.alphaxiv.org/abs/2504.13181",
+        "picked_with": "tap"
+      },
+      "hierarchy": {
+        "zoom_k": 23,
+        "auto_k": 25000,
+        "auto_node": 6966465,
+        "support_at_auto": 2,
+        "first_k": 100000,
+        "manual_k": 100000,
+        "singleton": 815651,
+        "download": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/main/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release",
+        "broad_labels": [
+          {
+            "node": 7005733,
+            "row": 2480291,
+            "name": "Graphs of bounded degree"
+          },
+          {
+            "node": 7005735,
+            "row": 711478,
+            "name": "Large Language Models"
+          },
+          {
+            "node": 7005739,
+            "row": 3045817,
+            "name": "cell differentiation"
+          },
+          {
+            "node": 7005741,
+            "row": 2813777,
+            "name": "quantum field theory"
+          }
+        ],
+        "zoom_labels": [
+          {
+            "node": 7005725,
+            "row": 3389122,
+            "name": "SARS-CoV-2 infection"
+          },
+          {
+            "node": 7005728,
+            "row": 570447,
+            "name": "Tamarkin--Tsygan calculus"
+          },
+          {
+            "node": 7005727,
+            "row": 2688802,
+            "name": "Large Language Models"
+          },
+          {
+            "node": 7005716,
+            "row": 1250408,
+            "name": "quantum Hall edge states"
+          }
+        ],
+        "auto_labels": [
+          {
+            "node": 6970370,
+            "row": 767800,
+            "name": "Fair allocation of indivisible goods"
+          },
+          {
+            "node": 6977983,
+            "row": 764630,
+            "name": "Social bias in large language models"
+          },
+          {
+            "node": 6979258,
+            "row": 2605615,
+            "name": "magnetic reconnection"
+          },
+          {
+            "node": 6975431,
+            "row": 931805,
+            "name": "few-shot learning"
+          }
+        ],
+        "manual_labels": [
+          {
+            "node": 6856364,
+            "row": 2908099,
+            "name": "α_s · parton · dis"
+          },
+          {
+            "node": 6901409,
+            "row": 1678216,
+            "name": "laser · acceleration · ion"
+          },
+          {
+            "node": 6870270,
+            "row": 2238678,
+            "name": "coronal · oscillations · loops"
+          },
+          {
+            "node": 6873566,
+            "row": 3124701,
+            "name": "myeloma · multiple myeloma · multiple"
+          }
+        ]
+      }
+    }
+  ],
+  "xyz_revision": "bc50349a42e007fe05f4c5b7852d71b67b3398da",
+  "hierarchy_manifest": "https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release/manifest.json",
+  "hierarchy_revision": "443c372331d9081830fb26b7b065c6a1387178db"
+}
