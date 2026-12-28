@@ -211,7 +211,9 @@ def _naming(pilot, names, audit):
     if names:
         sections.append(f"The completed production pass recorded {names['count']:,} validated names, including "
                         f"{names['cached']:,} restored from cache, in {names['seconds']:,.2f} seconds. "
-                        "Validation checks format and citations. It cannot certify each title's meaning.")
+                        "Validation checks format and citations. It cannot certify each title's meaning. "
+                        "Names reflect sampled papers and can describe only part of a broad group. "
+                        "Different groups may share the same name. Use the numeric node ID for joins.")
         if "recovered" in names:
             sections.append(f"Extra constrained retries recovered {names['recovered']:,} production names. "
                             f"These [post hoc retries]({ROOT}{PROTOCOL}#release-criteria) are excluded from all "
