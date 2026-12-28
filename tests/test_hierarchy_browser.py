@@ -353,7 +353,7 @@ def test_tree_likes_rank_matches_and_follow_paper_filters(hierarchy_url, viewer)
         expect(current.locator(".tree-papers")).to_have_text(f"{papers:,} " + ("paper" if papers == 1 else "papers"))
         expect(current.locator(".tree-link")).to_have_accessible_name(
             re.compile(rf"{likes:,} likes? {papers:,} papers?$"))
-        assert total.evaluate("el=>Number(getComputedStyle(el).fontWeight)") > 500
+        expect(total).to_have_css("font-weight", "700")
 
     stats(92, 15136, 16)
     stats(93, 10273, 32)
@@ -371,6 +371,9 @@ def test_tree_likes_rank_matches_and_follow_paper_filters(hierarchy_url, viewer)
     stats(85, 3412, 8)
     stats(84, 1724, 8)
     row(85).locator(".tree-link").click()
+    # The result and the newly opened branch share a node ID. Wait for the
+    # actual switch before measuring the replacement row's style.
+    expect(row(85).locator(".tree-link")).to_have_attribute("aria-current", "true")
     # Loading the lower hierarchy must preserve the parent total. Search
     # across branches still includes the sibling outside the pinned cluster.
     stats(85, 3412, 8)
