@@ -378,6 +378,8 @@ def test_tree_search_finds_collapsed_names_and_preserves_navigation(hierarchy_ur
     expect(search).to_be_empty()
     expect(row(90).locator(".tree-toggle")).to_have_attribute("aria-expanded", "true")
     expect(row(85).locator(".tree-toggle")).to_be_focused()
+    assert row(85).evaluate("row=>getComputedStyle(row).backgroundColor") != row(84).evaluate(
+        "row=>getComputedStyle(row).backgroundColor")
     expect(page.locator("#branchBack")).to_be_hidden()
     assert "lower.gz" not in requested and "keywords.gz" not in requested
     search.fill("Shared")
@@ -422,6 +424,16 @@ def test_tree_search_keyboard_filters_and_fine_labels(hierarchy_url, viewer):
     page.get_by_role("button", name="Next matches").click()
     expect(outline.locator(".tree-name")).to_have_count(16)
     expect(outline.locator('li[data-node="48"] .tree-name')).to_have_text("Words 48")
+    last = outline.locator('li[data-node="48"] .tree-link')
+    last.scroll_into_view_if_needed()
+    previous = outline.evaluate("el=>el.scrollTop")
+    last.click()
+    expect(page.locator("#count")).to_have_text("2 visible")
+    page.locator("#branchBack").click()
+    expect(search).to_have_value("Words")
+    expect(page.locator("#treeKeywords")).to_be_checked()
+    expect(page.locator("#treeRange")).to_have_text("21–36")
+    assert previous > 0 and outline.evaluate("el=>el.scrollTop") == previous
     page.get_by_role("button", name="Previous matches").click()
     expect(outline.locator('li[data-node="83"] .tree-name')).to_have_text("Words 83")
     search.fill("Words 49")
@@ -554,6 +566,11 @@ def test_tree_back_restores_expansion_and_scroll_above_the_first_preset(hierarch
         tree.locator(f'li[data-node="{node}"] > .tree-row .tree-toggle').click()
     before = tree.locator(".tree-name").all_text_contents()
     position = tree.evaluate("el=>{el.scrollTop=70;return el.scrollTop}")
+    search = page.locator("#treeSearch")
+    search.fill("Shared")
+    search.press("Escape")
+    assert tree.locator(".tree-name").all_text_contents() == before
+    assert tree.evaluate("el=>el.scrollTop") == position
     assert position > 0
     page.locator('#mapLabels button[data-node="89"]').click()
     tree.locator('li[data-node="92"] > .tree-row .tree-link').click()

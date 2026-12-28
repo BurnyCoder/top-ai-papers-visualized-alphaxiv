@@ -1,6 +1,6 @@
 // Indented hierarchy with independent disclosure and map controls. Keep the native
 // list/button semantics from https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/.
-import {ClusterSearch} from "./cluster-search.js?v=1d6d853085e0";
+import {ClusterSearch} from "./cluster-search.js?v=ac92676de093";
 
 const el=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat("en-US");
@@ -161,6 +161,7 @@ export class ClusterTree {
       const locate=item("button","tree-locate");
       locate.type="button";locate.title="Show in tree · "+context+" · #"+id;
       locate.setAttribute("aria-label","Show "+label+" in tree, "+context+", #"+id);
+      locate.id="context-"+id;link.setAttribute("aria-describedby",locate.id);
       locate.append(item("span",null,context),item("span",null,"#"+id));
       locate.onclick=()=>{this.clearSearch();this.reveal(id);this.draw(id,true);};
       row.append(locate);

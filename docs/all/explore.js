@@ -2,7 +2,7 @@ import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js?v=fa
 import {installDateRange} from "./date-range.js?v=4e2026ccd7d5";
 import {Plot,radius} from "./plot.js?v=4b9bc27d56d2";
 import {MapLabels} from "./map-labels.js?v=c5262aad38b9";
-import {ClusterTree} from "./cluster-tree.js?v=9deaa24f6d55";
+import {ClusterTree} from "./cluster-tree.js?v=910f7e077368";
 import {PaperHover} from "./paper-hover.js?v=5c9f2697d3b8";
 
 const el=id=>document.getElementById(id);

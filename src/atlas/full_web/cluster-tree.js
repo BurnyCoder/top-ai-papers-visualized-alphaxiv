@@ -161,6 +161,7 @@ export class ClusterTree {
       const locate=item("button","tree-locate");
       locate.type="button";locate.title="Show in tree · "+context+" · #"+id;
       locate.setAttribute("aria-label","Show "+label+" in tree, "+context+", #"+id);
+      locate.id="context-"+id;link.setAttribute("aria-describedby",locate.id);
       locate.append(item("span",null,context),item("span",null,"#"+id));
       locate.onclick=()=>{this.clearSearch();this.reveal(id);this.draw(id,true);};
       row.append(locate);

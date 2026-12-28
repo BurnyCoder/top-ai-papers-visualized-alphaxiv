@@ -52,13 +52,13 @@ export class ClusterSearch {
     this.outline=outline;this.input=el("treeSearch");this.keywords=el("treeKeywords");
     // The standard input event also covers paste and a browser's native clear action.
     // https://developer.mozilla.org/en-US/docs/Web/API/Element/input_event
-    this.input.oninput=this.keywords.onchange=()=>{
+    this.input.oninput=this.keywords.onchange=event=>{
       const previous=this.before??outline.list.scrollTop;
-      outline.cancel();this.start=0;
+      outline.cancel();this.start=0;this.fine=null;
       if(!this.input.value.trim()){
         this.close();outline.draw();outline.list.scrollTop=previous;
       }else{
-        this.before=previous;this.draw();
+        this.before=previous;this.draw(0,event.target===this.input);
       }
     };
     el("treeClear").onclick=()=>{
@@ -95,7 +95,7 @@ export class ClusterSearch {
     el("treeMatches").textContent="";
     this.outline.list.setAttribute("aria-label","Cluster hierarchy");
   }
-  async draw(scroll=0){
+  async draw(scroll=0,typing=false){
     const {outline}=this,{ticket,tree,list}=outline;
     const stale=()=>ticket!==outline.ticket;
     if(this.tree!==tree){
@@ -106,37 +106,47 @@ export class ClusterSearch {
     list.setAttribute("aria-label","Matching clusters");
     this.pattern=literal(this.input.value.trim());
     this.named=namedMatches(tree,this.ids,this.pattern,outline.counts);
-    this.fine=null;
     this.page(this.start,scroll);
-    if(!this.keywords.checked)return;
+    // A changed filter or cut can reuse keyword IDs. Only the counts have changed.
+    if(!this.keywords.checked||this.fine)return;
     outline.status.textContent=tree.words?"Searching finer labels…":"Loading finer topics…";
     try{
+      if(typing){
+        await new Promise(resolve=>setTimeout(resolve,150));
+        if(stale())return;
+      }
       await tree.ensureLower();
       if(stale())return;
       outline.refreshCounts();
       const matches=await keywordMatches(tree,this.pattern,stale);
       if(stale())return;
       outline.status.textContent="";this.fine=matches;
-      this.page(this.start,list.scrollTop||scroll);
+      this.page(this.start,list.scrollTop||scroll,true);
     }catch{
       if(stale())return;
       this.keywords.checked=false;
+      this.page(0);
       outline.status.textContent="Could not search finer labels. Check the box to retry.";
     }
   }
-  page(start,scroll=0){
+  page(start,scroll=0,append=false){
     const {outline,named,fine}=this,total=named.length+(fine?.length??0);
     const end=Math.min(start+pageSize,total);
     this.start=start;
-    el("treeMatches").textContent=total?fmt.format(total)+(total===1?" match":" matches"):"No matches";
-    el("treePages").hidden=total<=pageSize;
+    const pending=this.keywords.checked&&!fine;
+    el("treeMatches").textContent=total?fmt.format(total)+(total===1?" match":" matches"):
+      pending?"Searching…":"No matches";
+    el("treePages").hidden=total<=pageSize||start>=total;
     el("treePrev").disabled=!start;el("treeNext").disabled=end>=total;
     el("treeRange").textContent=fmt.format(start+1)+"–"+fmt.format(end);
     const rows=[];
-    for(let i=start;i<end;i++){
+    // Keep focus on a named result when the optional keyword search completes.
+    for(let i=append?Math.max(start,named.length):start;i<end;i++){
       const id=named[i]??fine[i-named.length];
       rows.push(outline.branch(id,0,this.pattern));
     }
-    outline.list.replaceChildren(...rows);outline.list.scrollTop=scroll;
+    if(append)outline.list.append(...rows);
+    else outline.list.replaceChildren(...rows);
+    outline.list.scrollTop=scroll;
   }
 }
