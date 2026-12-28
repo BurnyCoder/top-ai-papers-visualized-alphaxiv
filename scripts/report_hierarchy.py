@@ -1,6 +1,9 @@
 """Rebuild just the exploratory extension from verified measurements. Preserve historical editions."""
+import argparse
+from pathlib import Path
+
 from atlas.hierarchy import SNAPSHOT
-from atlas.hierarchy_report import render
+from atlas.hierarchy_report import card, render
 from atlas.hierarchy_supplement import supplement
 from atlas.io import ROOT, RESULTS, file_hash, read_json, save_bytes
 
@@ -24,4 +27,11 @@ def report(folder, repo):
 
 
 if __name__ == "__main__":
-    report(RESULTS / SNAPSHOT, ROOT)
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--dataset-card", type=Path, help="Local copy of the current Hugging Face README")
+    args = cli.parse_args()
+    folder = RESULTS / SNAPSHOT
+    report(folder, ROOT)
+    if args.dataset_card:
+        card(args.dataset_card, read_json(folder / "posthoc-hierarchy.json"),
+             read_json(folder / "posthoc-hierarchy-pilot.json"), read_json(folder / "posthoc-hierarchy-release.json"))
