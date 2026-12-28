@@ -171,11 +171,6 @@ async function main(){
   const active=i=>included(i)&&(!topicSet||topicSet.has(plot.groups[i]));
   let ranking=null,hierarchy,tree=null;
   let firstTree=true,treeView;
-  const outline=new ClusterTree(api,plot.likes,included,id=>{
-    if(id>=n)openCluster(id);
-    else if(plot.visible[id])selectPaper(id,true);
-    else openCluster(tree.parents[id],undefined,id);
-  });
   const trail=[],back=el("branchBack");
   function topicRanking(){
     if(tree)return tree;
@@ -455,6 +450,11 @@ async function main(){
   const fit=()=>plot.fitVisible(displayed);
   plot=new Plot(el("canvas"),el("overlay"),info,{
     hover,select:selectPaper,fit,zoom:()=>hierarchy?.zoom(),frame:()=>labels.draw()
+  });
+  const outline=new ClusterTree(api,plot.likes,included,id=>{
+    if(id>=n)openCluster(id);
+    else if(plot.visible[id])selectPaper(id,true);
+    else openCluster(tree.parents[id],undefined,id);
   });
   const labels=new MapLabels(plot,titleFor,openCluster);
   const dates=installDateRange(()=>{dismiss();filter();},async()=>{
