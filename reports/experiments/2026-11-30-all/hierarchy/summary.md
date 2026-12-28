@@ -1,6 +1,6 @@
 # Nested topics for all papers
 
-**Post hoc extension of the 2026-11-30-all snapshot.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The pilot selected 25,000 groups for automatic zoom. The 49,999 validated names await a separate audit.
+**Post hoc extension of the 2026-11-30-all snapshot.** All 3,502,876 paper groups have an assignment in the first 100,000-group partition. The pilot selected 25,000 groups for automatic zoom. On fresh pairs, Qwen name matching scored 77.00% (73.50%–80.62%) with a 95% interval. The full download is pending.
 
 [First partition](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/56224fb87febefc6f6d5ae16186628a0243a45f1/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/first) · [Protocol and run matrix](../../../../reports/posthoc/2026-12-27-hierarchy.md) · [Reproduce the stages](../../../../docs/hierarchy.md) · [Download format](../../../../docs/hierarchy-export.md)
 
@@ -8,7 +8,7 @@
 
 ## Recorded stages
 
-[Fit · 2026-12-27T22:15:26+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy.json) · [Pilot · 2026-12-27T22:40:30+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy-pilot.json) · [Names · 2026-12-28T03:13:16+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy-names.json)
+[Fit · 2026-12-27T22:15:26+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy.json) · [Pilot · 2026-12-27T22:40:30+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy-pilot.json) · [Names · 2026-12-28T03:13:16+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy-names.json) · [Audit · 2026-12-28T03:19:15+00:00](../../../../results/2026-11-30-all/posthoc-hierarchy-audit.json)
 
 Each merge joins two existing groups, so each paper belongs to exactly one group at every reachable level from one connected component to 3,502,876 individual papers. Disconnected components remain separate. The first export checks every ID, assignment and group size. Complete coverage does not guarantee that each paper fits its topic.
 
@@ -53,6 +53,7 @@ Each withheld text competes against its group's name and a neighboring group's n
 | Selection | 50,000 | 200 | 75.88% (71.88%–80.00%) | 48.25% (46.50%–49.88%) | 76.25% (72.25%–79.88%) | 51 | 3 |
 | Selection | 25,000 | 200 | 72.00% (67.88%–76.12%) | 50.25% (48.25%–52.50%) | 76.00% (71.88%–80.12%) | 52 | 5 |
 | Selection | 10,000 | 200 | 74.38% (71.00%–78.00%) | 49.00% (46.88%–50.88%) | 79.50% (75.62%–83.12%) | 61 | 3 |
+| Audit | 25,000 | 200 | 77.00% (73.50%–80.62%) | 49.38% (47.38%–51.50%) | 78.38% (74.62%–81.88%) | 60 | 3 |
 
 | Sample | Seed | Groups | Unpaired groups | Undersized pairs | Overlapping pairs | Eligible pairs before sampling | Sampled pairs lacking evidence |
 |---|---|---|---|---|---|---|---|
@@ -60,6 +61,7 @@ Each withheld text competes against its group's name and a neighboring group's n
 | Selection | 42 | 50,000 | 0 | 1 | 0 | 24999 | 0 |
 | Selection | 42 | 25,000 | 0 | 0 | 0 | 12500 | 0 |
 | Selection | 42 | 10,000 | 0 | 0 | 0 | 5000 | 0 |
+| Audit | 43 | 25,000 | 0 | 0 | 1202 | 11298 | 0 |
 
 The selection rule requires 90% of papers in groups of ten or more and a matching lower bound above 50%. Among those cuts, take the finest within 25% of the fastest seconds per accepted name. The audit excludes every branch sharing a paper with sampled selection branches.
 
@@ -73,6 +75,7 @@ Timing includes retries and validation. Only new accepted names count toward thr
 | Selection 50,000 | 99,999 | 397 | 0 | 3 | 407 | 249.86 | 1.589 | 0.629 |
 | Selection 25,000 | 49,999 | 395 | 0 | 5 | 412 | 155.17 | 2.546 | 0.393 |
 | Selection 10,000 | 19,999 | 397 | 0 | 3 | 409 | 148.14 | 2.680 | 0.373 |
+| Audit 25,000 | 49,999 | 397 | 0 | 3 | 407 | 131.73 | 3.014 | 0.332 |
 | Intermediate | — | 198 | 0 | 2 | 204 | 71.93 | 2.753 | 0.363 |
 
 The pilot projected 5.25 hours of naming across the endpoint and its ancestors. This estimate excludes evidence preparation, extra production-only retries and publication.
@@ -95,6 +98,20 @@ Paper rows use the frozen zero-based order. Excerpts are truncated in the receip
 | Selection | 25,000 | 6963010 | 3152529 | dotdotdot: an automated approach to quantify multiplex single molecule fluorescent in situ hybridization (smFISH) images in complex tissues Multiplex single-molecule fluorescent i | spatial transcriptomics | spatial transcriptomics spatial transcriptomics |
 | Selection | 10,000 | 6936544 | 3357814 | Parameter Optimization for Iterative MINFLUX Microscopy enabled Single Particle Tracking MINFLUX fluorescence microscopy is a recently introduced super-resolution approach for stu | single particle diffusion | diffusion single single particle |
 | Selection | 10,000 | 6992578 | 2668643 | Knudsen gas in a finite random tube: transport diffusion and first passage properties We consider transport diffusion in a stochastic billiard in a random tube which is elongated | membrane protein diffusion | diffusion membrane membranes |
+| Audit | 25,000 | 6953276 | 3206804 | The Interpretation of Computational Model Parameters Depends on the Context Reinforcement Learning (RL) models have revolutionized the cognitive and brain sciences, promising to e | neural cognitive decision making | cognitive neural decision making |
+| Audit | 25,000 | 6954568 | 884438 | A Survey of Dimension Estimation Methods It is a standard assumption that datasets in high dimension have an internal structure which means that they in fact lie on, or near, subs | intrinsic dimension | intrinsic dimension intrinsic dimension |
+
+## Subject agreement and neighbor support
+
+At the 16,994-group cut, represented group counts matched on the same papers assigned by HDBSCAN. Large groups contribute disproportionately many pairs. Among tagged papers in the same group, a pair agrees if it shares any subject. The control permutes intact tag sets among tagged papers with seed 42. Pairs share papers and are statistically dependent.
+
+| Method | Papers | Groups | Largest share | Tagged papers | Shared / pairs | Permuted shared / pairs |
+|---|---|---|---|---|---|---|
+| Selected cut, all papers | 3,502,876 | 25,000 | 0.03% | 3,006,663 (85.83%) | 244,543,341 / 339,707,264 (71.99%) | 16,445,803 / 339,707,264 (4.84%) |
+| Hierarchy, assigned | 1,399,084 | 16,711 | 0.08% | 1,223,267 (87.43%) | 91,326,702 / 120,748,518 (75.63%) | 6,005,991 / 120,748,518 (4.97%) |
+| HDBSCAN, assigned | 1,399,084 | 16,711 | 0.44% | 1,223,267 (87.43%) | 212,934,786 / 272,974,361 (78.01%) | 13,593,661 / 272,974,361 (4.98%) |
+
+At the endpoint, 60.92% of the original 10 nearest neighbors on average shared the paper's group. This reuses the fitting graph and cannot supply a calibrated probability of correctness.
 
 ## Reproduction and scope
 
