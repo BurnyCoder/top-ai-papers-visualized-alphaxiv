@@ -65,7 +65,7 @@ def social(s, tree):
     page = Sheet(1800, 900, (18, 9), NIGHT)
     page.brand(67, 103, 37, MINT, LIGHT)
     page.line(377, 71, 377, 110, "#517078", 2)
-    page.text(405, 102, "alphaXiv   /   Post hoc study", 24, "#C2D8D6")
+    page.text(405, 102, "alphaXiv  /  Post hoc study", 23, "#C2D8D6")
     page.text(67, 245, "MULTISCALE CLUSTERING", 35, MINT, bold=True)
     page.text(62, 399, f"{s.n:,}", 145, LIGHT, serif=True, bold=True, limit=670)
     page.text(65, 503, "papers in one tree", 88, MINT, serif=True, italic=True, limit=675)
@@ -73,7 +73,7 @@ def social(s, tree):
     page.text(69, 672, "Use the slider for individual papers.", 34, LIGHT, limit=665)
     page.line(69, 759, 692, 759, "#3A6066", 2)
     page.text(69, 829, f"{AUTHOR}   /   {AFFILIATION}", 27, "#C2D8D6", limit=665)
-    draw_tree(page.ax, tree, 1253, 423, 274, page.unit, BRIGHT, "#DCF9F3", NIGHT)
+    draw_tree(page.ax, tree, 1253, 423, 274, page.unit, BRIGHT, "#DCF9F3", NIGHT, label_size=21)
     page.text(1253, 860, f"{len(tree.tips):,} topic clusters shown", 26, "#C2D8D6", align="center")
     return page
 

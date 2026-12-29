@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from gzip import decompress
 from hashlib import sha256
-from math import cos, log, sin, tau
+from math import cos, log, radians, sin, tau
 from struct import iter_unpack
 from textwrap import fill
 
@@ -109,24 +109,27 @@ def _layout(tree):
 # Each slot gives a horizontal text anchor, alignment and wrap width at radius 200.
 # Only the placement is fixed. The merge tree supplies each angle and node ID.
 _LABELS = (
-    (-242, 57, "right", 12), (-242, -83, "right", 10),
+    (-238, 57, "right", 12), (-238, -83, "right", 10),
     (-190, -202, "right", 13), (-32, -263, "center", 16),
     (157, -224, "left", 16), (222, -137, "left", 10),
-    (241, 0, "left", 10), (189, 185, "left", 16),
+    (241, 0, "left", 10), (180, 185, "left", 16),
     (63, 262, "center", 22), (-170, 223, "right", 16),
 )
 
 
-def _label(ax, node, name, angle, slot, cx, cy, radius, unit, color, ink, background):
+def _label(ax, row, arc, slot, scale, unit, font_size, ink, background):
     """Join the middle of a field band to its label, including single-tip fields.
 
     Offset text and clade bars follow https://yulab-smu.top/treedata-book/chapter5.html
     The figure's y-axis points down, so increasing angles run clockwise.
     """
     dx, dy, align, wrap = slot
-    scale = radius/200
+    cx, cy = arc.center
+    angle = radians((arc.theta1 + arc.theta2)/2)
+    radius = arc.r - arc.width/2
+    node, color = row["node"], arc.get_facecolor()
     x, y = cx + dx*scale, cy + dy*scale
-    start = cx + 1.045*radius*cos(angle), cy + 1.045*radius*sin(angle)
+    start = cx + radius*cos(angle), cy + radius*sin(angle)
     if align == "center":
         end = x, y - np.sign(dy)*31*scale
     else:
@@ -134,12 +137,12 @@ def _label(ax, node, name, angle, slot, cx, cy, radius, unit, color, ink, backgr
     size = scale*unit
     ax.plot(*zip(start, end), lw=2.3*size, color=color, solid_capstyle="round", gid=f"leader-{node}")
     ax.scatter(*start, s=(10*size)**2, color=color, edgecolors=background, linewidths=1.6*size, zorder=4)
-    label = fill(name, width=wrap, break_long_words=False, break_on_hyphens=False)
-    ax.text(x, y, label, fontsize=19*size, color=ink, family="DejaVu Sans", weight="bold",
+    label = fill(row["name"], width=wrap, break_long_words=False, break_on_hyphens=False)
+    ax.text(x, y, label, fontsize=font_size*size, color=ink, family="DejaVu Sans", weight="bold",
             ha=align, va="center", linespacing=1.09, zorder=5, gid=f"field-{node}")
 
 
-def draw_tree(ax, tree, cx, cy, radius, unit, colors, trunk, background):
+def draw_tree(ax, tree, cx, cy, radius, unit, colors, trunk, background, *, label_size=19):
     """Draw all forks as smooth radial links with one color per opening field.
 
     Interpolating angle at increasing radius keeps both children inside the parent's
@@ -179,8 +182,9 @@ def draw_tree(ax, tree, cx, cy, radius, unit, colors, trunk, background):
     half = .95*180 / len(tree.tips)
     for group, slot in zip(groups, _LABELS, strict=True):
         angles = np.degrees([coords[t][0] for t in tree.tips if field[t] == group])
-        ax.add_patch(Wedge((cx, cy), radius*1.061, angles.min()-half, angles.max()+half,
-                           width=radius*.032, color=palette[group], lw=0, gid=f"arc-{group}"))
-        _label(ax, group, tree.fields[group]["name"], coords[group][0], slot, cx, cy, radius,
-               unit, palette[group], palette[group] if group == tree.focus else trunk, background)
+        arc = Wedge((cx, cy), radius*1.061, angles.min()-half, angles.max()+half,
+                    width=radius*.032, color=palette[group], lw=0, gid=f"arc-{group}")
+        ax.add_patch(arc)
+        _label(ax, tree.fields[group], arc, slot, radius/200, unit, label_size,
+               palette[group] if group == tree.focus else trunk, background)
     return palette[tree.focus]
