@@ -1,5 +1,5 @@
 import {installDateRange, paperDay} from "./date-range.js?v=4e2026ccd7d5";
-import {PaperHover} from "./paper-hover.js?v=5c9f2697d3b8";
+import {PaperHover} from "./paper-hover.js?v=82fa3c597034";
 // The published explorer runs entirely on frozen artifacts. Canvas uses an equal scale on both axes.
 const by = id => document.getElementById(id);
 const canvas = by("canvas"), plot = by("plot"), ctx = canvas.getContext("2d");

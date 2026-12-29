@@ -3,7 +3,7 @@ import {installDateRange} from "./date-range.js?v=4e2026ccd7d5";
 import {Plot,radius} from "./plot.js?v=095c88e8c487";
 import {MapLabels} from "./map-labels.js?v=cf964d91a69c";
 import {ClusterTree} from "./cluster-tree.js?v=f32825eceb6a";
-import {PaperHover} from "./paper-hover.js?v=5c9f2697d3b8";
+import {PaperHover} from "./paper-hover.js?v=82fa3c597034";
 
 const el=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("en-US");
