@@ -45,6 +45,24 @@ def test_exclude_decoded_self_from_every_affected_norm():
             np.testing.assert_allclose(actual, aggregate_norms(x, pairs, mask), atol=1e-10)
 
 
+def test_streamed_norms_share_one_scale_across_unequal_panels(tmp_path, monkeypatch):
+    from atlas.semantic_stream import prepare_exact
+    from atlas.io import load_arrays
+    rng = np.random.default_rng(16)
+    x = rng.standard_normal((102, 11), dtype="f")
+    x[2, :4] = 0  # one panel can be zero while the vector is not
+    x[40] = -x[41]
+    children, recent = _chain(len(x)), np.arange(len(x)) % 3 != 1
+    train = np.array([4, 33, 99])
+    monkeypatch.setenv("ATLAS_SEARCH_SCRATCH", str(tmp_path/"scratch"))
+    prepare_exact(tmp_path, x, children, recent, train, width=4, rows=13)
+    expected = aggregate_norms(x, children)
+    np.testing.assert_allclose(load_arrays(tmp_path/"norms.npz")["norms"], expected, atol=1e-12)
+    np.testing.assert_allclose(load_arrays(tmp_path/"recent-norms.npz")["norms"],
+                               aggregate_norms(x, children, recent), atol=1e-12)
+    np.testing.assert_array_equal(load_arrays(tmp_path/"sample.npz")["rows"], x[train])
+
+
 def test_overlap_ties_empty_and_grouping():
     values = np.array([4., np.nan, 3., 3., 3., -2., 2., np.nan])
     assert pq_search.top(values, 3) == [0, 2, 3]
@@ -139,3 +157,22 @@ def test_small_build_resume_and_heldout_separation(tmp_path, monkeypatch):
     assert metrics["papers"]["n"] == 100
     assert "grouped" in metrics and "filtered" in metrics and "current" in metrics
     assert report["passed"] == all(metrics[key]["mean"] >= .8 for key in ["papers", "combined"])
+
+
+def test_streamed_widths_match_separate_faiss_calls_and_reject_damage(tmp_path, monkeypatch):
+    faiss = pytest.importorskip("faiss")
+    rng = np.random.default_rng(42)
+    x = rng.normal(size=(1025, 16)).astype("f")
+    # This fixture checks assignment and recovery, independently of training.
+    frozen = {m: rng.normal(size=(m, 256, 16//m)).astype("f") for m in (2, 4)}
+    monkeypatch.setattr(pq_search, "_train", lambda data, width: frozen[width])
+    args = (tmp_path, x, np.arange(512), list(frozen))
+    result = pq_search._encode(*args)
+    for m, (codes, books) in result.items():
+        q = faiss.ProductQuantizer(16, m, 8)
+        faiss.copy_array_to_vector(books.ravel(), q.centroids)
+        np.testing.assert_array_equal(codes, q.compute_codes(unit(x)))
+    result[2][0][0, 0] ^= 1
+    result[2][0].flush()
+    with pytest.raises(ValueError, match="Damaged"):
+        pq_search._encode(*args)

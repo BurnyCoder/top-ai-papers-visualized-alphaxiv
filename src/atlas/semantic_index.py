@@ -31,7 +31,7 @@ def paper_scores(x, query):
 
 
 @njit(cache=True)
-def _norms(x, pairs, keep, books):
+def _norms(x, pairs, keep, books, scale):
     # Visit larger subtrees first. A pending sum waits only while the smaller
     # sibling runs, so at most floor(log2(n)) + 1 vectors are live.
     n, d = x.shape
@@ -56,7 +56,7 @@ def _norms(x, pairs, keep, books):
             for k in range(d):
                 sums[depth-1,k] += sums[depth,k]
                 squared += sums[depth-1,k]**2
-            lengths[j] = np.sqrt(squared)
+            lengths[j] = np.sqrt(squared) if scale is None else squared
         elif i < n:
             if keep[i]:
                 # Decode a single row into the existing stack slot. This avoids
@@ -68,12 +68,15 @@ def _norms(x, pairs, keep, books):
                     for j in range(books.shape[0]):
                         for k in range(width):
                             sums[depth, j*width+k] = books[j, x[i, j], k]
-                squared = 0.
-                for k in range(d):
-                    squared += sums[depth,k]**2
-                if squared <= 0 or not np.isfinite(squared):
-                    raise ValueError("Invalid indexed vector")
-                inv = 1/np.sqrt(squared)
+                if scale is None:
+                    squared = 0.
+                    for k in range(d):
+                        squared += sums[depth,k]**2
+                    if squared <= 0 or not np.isfinite(squared):
+                        raise ValueError("Invalid indexed vector")
+                    inv = 1/np.sqrt(squared)
+                else:
+                    inv = scale[i]
                 for k in range(d):
                     sums[depth,k] *= inv
             else:
@@ -102,7 +105,7 @@ def aggregate_norms(x, children, mask=None, *, books=None):
     if books is not None and (x.dtype != np.uint8 or books.ndim != 3 or
                               books.shape[:2] != (x.shape[1], 256) or not books.shape[2]):
         raise ValueError("Invalid byte product quantizer")
-    return _norms(x, children, mask, books)
+    return _norms(x, children, mask, books, None)
 
 
 @njit(cache=True)

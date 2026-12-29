@@ -95,6 +95,17 @@ for branch sizes and the current-level check. Its secondary date filter includes
 papers from 2020 onward. Subject coverage and unrounded overlaps are in the
 per-model benchmark receipts. Empty reference lists have no recall value.
 
+The [streaming implementation](../src/atlas/semantic_stream.py) shares a single
+row normalization across narrow column panels. The hierarchy pass reads each panel
+into memory, accumulates squared lengths, and takes one final square root. It also
+caches both unfiltered and date-filtered lengths. Quantizers for the candidate
+widths share a sequential read of paper rows. Development tests still stop at
+the first passing width. Only this selection enters the final evaluation.
+Set `ATLAS_SEARCH_SCRATCH` to a fast disk for temporary panels and query scores.
+By default the panels use available space in `.atlas-cache/semantic-scratch` and
+overflow to the model workspace. Allow space for one extra copy of the largest
+matrix during this step, in addition to the model outputs and compressed files.
+
 The `release` directory under each model contains a manifest, evaluation record,
 codebooks, row shards and centroid lengths. The original matrix reuses the
 [published NPY shards](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all/embeddings).
