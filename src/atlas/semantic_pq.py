@@ -110,16 +110,17 @@ class _Candidate:
         save_json(self.progress, dict(books=sha256(self.books).hexdigest(), blocks=self.hashes))
 
 
-def _candidate(directory, x, train, width):
+def _candidate(directory, x, train, width, sample=None):
     """Open or train one quantizer using only the disjoint training sample."""
     import faiss
     directory.mkdir(parents=True, exist_ok=True)
     book_path, data_path, progress = (directory / name for name in ("books.npz", "codes.npy", "encoded.json"))
     if not book_path.exists():
         LOG.info("Training %d-byte product quantizer on %d eligible rows", width, len(train))
-        sample = directory.parent/"exact"/"sample.npz"
-        training = load_arrays(sample)["rows"] if sample.is_file() else x[train]
-        save_arrays(book_path, books=_train(unit(training), width))
+        if sample is None:
+            path = directory.parent/"exact"/"sample.npz"
+            sample = load_arrays(path)["rows"] if path.is_file() else x[train]
+        save_arrays(book_path, books=_train(unit(sample), width))
     books = load_arrays(book_path)["books"]
     quantizer = faiss.ProductQuantizer(x.shape[1], width, 8)
     faiss.copy_array_to_vector(books.ravel(), quantizer.centroids)
@@ -134,19 +135,29 @@ def _candidate(directory, x, train, width):
     return _Candidate(quantizer, codes, books, progress, state.get("blocks", {}))
 
 
-def _encode(work, x, train, widths, xp=np):
+def _encode(work, x, train, widths, xp=np, *, source=None):
     """Read each large disk block once, encoding widths independently of any test observations."""
-    candidates = [_candidate(work/f"pq-{m}", x, train, m) for m in widths]
+    sample = source.training if source is not None else None
+    candidates = [_candidate(work/f"pq-{m}", x, train, m, sample) for m in widths]
     if xp is not np:
         from .semantic_gpu import NearestCodes
         gpu = {len(c.books): NearestCodes(xp, c.books) for c in candidates}
     for start in range(0, len(x), 65536):
         end = min(start+65536, len(x))
+        if start and source is not None:
+            # Drop the previous shard's resident pages across all candidate
+            # widths. Completed code blocks have already been flushed.
+            for candidate in candidates:
+                candidate.codes = np.load(candidate.codes.filename, mmap_mode="r+")
         pending = [c for c in candidates if not c.verified(start, end)]
+        # The archive scan may have unfinished score or panel work even if
+        # every code block has already been committed.
+        block = source.block(start, end, bool(pending)) if source is not None else x[start:end]
         if not pending:
+            del block
             continue
         for offset in range(start, end, 8192):
-            batch = unit(x[offset:min(end, offset+8192)])
+            batch = unit(block[offset-start:offset-start+8192])
             if xp is not np:
                 device_rows = xp.asarray(batch)
                 for candidate in pending:
@@ -161,6 +172,7 @@ def _encode(work, x, train, widths, xp=np):
                     candidate.codes[offset+pos:offset+pos+len(rows)] = candidate.quantizer.compute_codes(rows)
         for candidate in pending:
             candidate.commit(start, end)
+        del block
         LOG.info("Encoded %d/%d papers at widths %s", end, len(x), widths)
     return {len(c.books): (c.codes, c.books) for c in candidates}
 
@@ -205,10 +217,18 @@ def without_query(norms, children, keep, row, self_scores, recompute=None):
         sums[n+j] = sums[a]+sums[b]
         counts[n+j] = counts[a]+counts[b]
         if node == a or node == b:
+            previous, sibling = node, b if node == a else a
             node = n+j
             remaining = counts[node]-1
             if remaining < 2:
                 result[j] = remaining
+            elif counts[previous] == 1:
+                # Removing the query leaves precisely its sibling's membership.
+                # Reuse the identical length so subtractive rounding cannot split
+                # an exact competition-rank tie on a filtered chain.
+                result[j] = norms[sibling-n]
+            elif counts[sibling] == 0:
+                result[j] = result[previous-n]
             else:
                 squared = norms[j]**2 - 2*sums[node] + 1
                 # When the squared norm is at floating point cancellation scale,
@@ -270,9 +290,10 @@ def overlap(reference, retrieved):
     return len(set(reference) & set(retrieved))/len(reference) if reference else None
 
 
-def _scores(output, x, queries, data, books, xp):
+def _scores(output, x, queries, data, books, xp, *, directions=None):
     """Scan once per split. Tile rows and keep the query-major score matrix on disk."""
-    directions = x[queries]
+    if directions is None:
+        directions = x[queries]
     if books is not None:
         # A second set of directions is used only to remove indexed selves.
         directions = np.vstack((directions, decode(data[queries], books)))
@@ -296,6 +317,7 @@ class _Study:
         self.all, self.recent = np.ones(len(x), bool), recent
         self.starts, self.sizes = layout(children)
         self.current = np.unique(branches[branches >= len(x)])-len(x)
+        self.original = None
 
     def _ranking(self, query, scores, self_scores, norms, mask):
         """Exclude the query from the candidate sets, the numerator and the denominator."""
@@ -350,17 +372,29 @@ class _Study:
         path = directory / (stage+".json")
         finished = read_json(path) if path.exists() else {}
         pending = [int(i) for i in queries if str(i) not in finished]
-        if pending:
+
+        def finish(query, scores, self_scores):
+            finished[str(query)] = self.retrieve(query, scores, self_scores, norms, recent)
+            save_json(path, finished, compact=True)
+            LOG.info("%s %s ranked %d/%d queries", directory.name, stage, len(finished), len(queries))
+
+        if pending and books is None and self.original is not None:
+            # Dot products are cached in catalog order. Do not rank any held-out
+            # query until selected.json has frozen the development decision.
+            for query in pending:
+                row = self.original.score(query)
+                finish(query, row, row)
+        elif pending:
             # At 3.5M rows, 100 original and 100 self directions occupy ~5.6 GB
             # of temporary mapped disk space. Only one query is ranked at a time.
             with TemporaryFile(dir=score_directory() if len(data)>100_000 else directory) as scratch:
                 count = len(pending)*(2 if books is not None else 1)
-                scores = np.memmap(scratch, mode="w+", dtype="f8", shape=(count, len(data)))
-                _scores(scores, self.x, pending, data, books, self.xp)
+                scores = (self.original.temporary(scratch, count) if self.original is not None else
+                          np.memmap(scratch, mode="w+", dtype="f8", shape=(count, len(data))))
+                directions = self.original.directions(pending) if self.original is not None else None
+                _scores(scores, self.x, pending, data, books, self.xp, directions=directions)
                 for pos, query in enumerate(pending):
-                    finished[str(query)] = self.retrieve(query, scores[pos], scores[pos-len(pending)], norms, recent)
-                    save_json(path, finished, compact=True)
-                    LOG.info("%s %s ranked %d/%d queries", directory.name, stage, len(finished), len(queries))
+                    finish(query, scores[pos], scores[pos-len(pending)])
                 del scores
         return finished, norms
 
@@ -391,7 +425,7 @@ def _report(width, rows, metadata, reference, retrieved):
     return dict(m=width, passed=passed, metrics=metrics, queries=queries, subjects=dict(subjects))
 
 
-def build(folder, model, x, children, destination):
+def build(folder, model, x, children, destination, *, original=None):
     """Choose the first passing width on development only. Never retry after held-out results.
 
     The package builder validates snapshot, matrix and tree identity first. Keep
@@ -419,12 +453,16 @@ def build(folder, model, x, children, destination):
         raise ValueError("The semantic benchmark checkpoint belongs to a different split or index")
     save_json(path, split)
     study = _Study(x, children, branches, recent, xp)
-    if x.nbytes > (2 << 30) and not all((work/"exact"/part).exists()
+    if original is not None:
+        from .semantic_original import prepare_original
+        encoded, study.original = prepare_original(work, x, study, train, widths, np.r_[dev, final], original)
+    elif x.nbytes > (2 << 30) and not all((work/"exact"/part).exists()
             for part in ("sample.npz", "norms.npz", "recent-norms.npz")):
         prepare_exact(work/"exact", x, children, recent, train)
     exact, _ = study.measure(work / "exact", "development", dev, x)
     development = []
-    encoded = _encode(work, x, train, widths, xp)
+    if original is None:
+        encoded = _encode(work, x, train, widths, xp)
     for width in widths:
         directory = work / f"pq-{width}"
         codes, books = encoded[width]
@@ -436,6 +474,8 @@ def build(folder, model, x, children, destination):
                  record["metrics"]["papers"]["mean"], record["metrics"]["combined"]["mean"])
         if record["passed"]:
             break
+        if original is not None:
+            del encoded[width]  # Release the previous candidate's memory map.
     # Freeze the decision even when all development widths missed the target.
     # Reporting the widest failed candidate on held-out data does not turn it
     # into a passing development result.
@@ -451,4 +491,6 @@ def build(folder, model, x, children, destination):
                     target=TARGET, protocol=split, scoring=study.xp.__name__,
                     development=development, held_out=held)
     save_json(work / "benchmark.json", evidence)
+    if study.original is not None:
+        study.original.release()
     return codes, books, norms, evidence

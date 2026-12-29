@@ -17,6 +17,20 @@ def scratch():
     return path
 
 
+def row_scale(data):
+    """Use one binary64 norm for every coordinate panel of each float32 row."""
+    squared = np.einsum("ij,ij->i", data, data, dtype=np.float64)
+    if np.any(~np.isfinite(squared) | (squared <= 0)):
+        raise ValueError("Invalid full precision paper")
+    return 1/np.sqrt(squared)
+
+
+def add_panel(totals, data, children, recent, scale):
+    """Accumulate squared lengths for the same two masks on both streaming paths."""
+    for name, mask in (("norms", np.ones(len(data), bool)), ("recent-norms", recent)):
+        totals[name] += _norms(data, children, mask, None, scale)
+
+
 def prepare_exact(directory, x, children, recent, train, *, width=96, rows=8192):
     """Sum squared lengths across disjoint columns using one common row normalization.
 
@@ -49,22 +63,17 @@ def prepare_exact(directory, x, children, recent, train, *, width=96, rows=8192)
             data = np.array(x[start:end], copy=True)
             a, b = np.searchsorted(train, [start, end])
             sample[a:b] = data[train[a:b]-start]
-            squared = np.einsum("ij,ij->i", data, data, dtype=np.float64)
-            if np.any(~np.isfinite(squared) | (squared <= 0)):
-                raise ValueError("Invalid full precision paper")
-            scale[start:end] = 1/np.sqrt(squared)
+            scale[start:end] = row_scale(data)
             for path, j, length in panels:
                 with path.open("ab") as stream:
                     np.ascontiguousarray(data[:, j:j+length]).tofile(stream)
             if end == n or start % (rows*16) == 0:
                 LOG.info("Partitioned %d/%d paper vectors", end, n)
         save_arrays(directory/"sample.npz", rows=sample)
-        masks = {"norms": np.ones(n, bool), "recent-norms": recent}
-        totals = {name: np.zeros(n-1) for name in masks}
+        totals = {name: np.zeros(n-1) for name in ("norms", "recent-norms")}
         for path, j, length in panels:
             data = np.fromfile(path, dtype="<f4").reshape(n, length)
-            for name, mask in masks.items():
-                totals[name] += _norms(data, children, mask, None, scale)
+            add_panel(totals, data, children, recent, scale)
             del data
             path.unlink()
             LOG.info("Accumulated centroid lengths through dimension %d/%d", j+length, dim)

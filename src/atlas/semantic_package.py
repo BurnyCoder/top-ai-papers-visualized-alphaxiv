@@ -1,6 +1,7 @@
 """Build immutable, browser-readable index files separately from the Pages viewer."""
 from __future__ import annotations
 
+from hashlib import sha256
 import io
 import re
 from urllib.parse import urljoin
@@ -14,6 +15,9 @@ from .semantic_encode import INPUT, MODELS, N, ORDER, ORIGINAL, PLAN, TREE, chec
 
 ROOT = f"snapshots/{SNAPSHOT}"
 ARCHIVE = f"{HUB}/resolve/c43535fc61499da090ef65c9308b5ed3a9eba37d/{ROOT}/embeddings/"
+# SHA-256 of ARCHIVE + "index.json". Each individually resumable shard has a
+# trusted digest in this frozen, independently checked release index.
+ORIGINAL_INDEX = "510a71ceb631a7de1278c9e3fdcf76cb58718163cacc9a32164829f8ee6af8c1"
 
 
 def _hashes(rows, step):
@@ -38,13 +42,11 @@ def shards(directory, name, data, step, size):
     return parts
 
 
-def original_parts(data, step, meta, expected):
-    """Reconstruct and check each released NPY header, then reuse the existing pinned URLs."""
+def original_layout(data, meta, expected):
+    """Validate row boundaries and derive NPY headers without touching matrix pages."""
     if meta["sha256"] != expected or meta["shape"] != list(data.shape) or meta["dtype"] != "<f4":
         raise ValueError("Archived embeddings do not match the catalog")
-    import hashlib
-
-    parts, row = [], 0
+    row = 0
     for part in meta["parts"]:
         name, start, end = part["name"], part["start"], part["end"]
         if not re.fullmatch(r"part-\d{4}\.npy", name) or row != start or not start < end <= len(data):
@@ -52,16 +54,25 @@ def original_parts(data, step, meta, expected):
         rows = data[start:end]
         header = io.BytesIO()
         np.lib.format.write_array_header_1_0(header, np.lib.format.header_data_from_array_1_0(rows))
-        fingerprint = hashlib.sha256(header.getvalue())
-        fingerprint.update(rows)
-        if fingerprint.hexdigest() != part["sha256"]:
-            raise ValueError(f"Original shard checksum mismatch in {name}")
-        parts.append(dict(url=ARCHIVE+name, start=start, end=end, offset=header.tell(),
-                          hashes=_hashes(rows, step)))
+        yield part, header.getvalue()
         row = end
     if row != len(data):
         raise ValueError("Incomplete original catalog")
-    return parts
+
+def original_part(rows, step, part, header):
+    """Check one complete archived payload before exposing any of its block hashes."""
+    fingerprint = sha256(header)
+    fingerprint.update(rows)
+    if fingerprint.hexdigest() != part["sha256"]:
+        raise ValueError("Original shard checksum mismatch in "+part["name"])
+    return dict(url=ARCHIVE+part["name"], start=part["start"], end=part["end"],
+                offset=len(header), hashes=_hashes(rows, step))
+
+
+def original_parts(data, step, meta, expected):
+    """Reconstruct and check each released NPY header, then reuse the existing pinned URLs."""
+    return [original_part(data[part["start"]:part["end"]], step, part, header)
+            for part, header in original_layout(data, meta, expected)]
 
 
 def describe(directory, name, parts, step, norms, books=None):
@@ -98,7 +109,15 @@ def package(folder, model, children):
         raise ValueError("Refusing to pair a different encoder or catalog with the frozen hierarchy")
     path = folder/"work"/"artifacts"/"embeddings.npy" if original else root/"vectors.f32"
     sha = record["vectors_sha256"]
-    if file_hash(path) != sha or (original and sha != ORIGINAL):
+    archive = None
+    if original:
+        # The prior openai stage checked the source receipt. The shared scan
+        # validates the actual input bytes against the pinned per-shard hashes.
+        index = folder/"work"/"hub"/ROOT/"embeddings"/"index.json"
+        if sha != ORIGINAL or file_hash(index) != ORIGINAL_INDEX:
+            raise ValueError("Incorrect original release or archive index")
+        archive = index, sha, 4096
+    elif file_hash(path) != sha:
         raise ValueError("Damaged matrix or incorrect release")
     x = np.load(path, mmap_mode="r") if original else np.memmap(path, "<f4", mode="r", shape=(N, dim))
     if x.shape != (N, dim):
@@ -107,16 +126,15 @@ def package(folder, model, children):
     _ordered_ids(pq.read_table(papers, columns=["id"])["id"], dict(count=N, ordered_group_sha256=ORDER))
     # Include the matrix hash to prevent reuse of codes from a numerically different rebuild.
     benchmark = root/sha
-    codes, books, norms, evidence = build(folder, model, x, children, benchmark)
+    codes, books, norms, evidence = build(folder, model, x, children, benchmark, original=archive)
     evidence.update(plan=PLAN, tree=TREE, vectors_sha256=sha, snapshot=SNAPSHOT, status="exploratory post hoc")
     save_json(folder/f"posthoc-semantic-pq-{model}.json", evidence)
     save_json(directory/"benchmark.json", evidence)
     LOG.info("Packaging %s, %d bytes per compressed vector", model, len(books))
     compact = shards(directory, "codes", codes, 65_536, 524_288)
-    step = 4096 if original else 16384
+    step = archive[2] if original else 16384
     if original:
-        meta = read_json(folder/"work"/"hub"/ROOT/"embeddings"/"index.json")
-        full = original_parts(x, step, meta, sha)
+        full = read_json(benchmark/"pq-work"/"original-parts.json")
     else:
         full = shards(directory, "vectors", x, step, 262_144)
     exact = load_arrays(benchmark/"pq-work"/"exact"/"norms.npz")["norms"]
