@@ -3,7 +3,6 @@
 https://neurips.cc/Conferences/2026/PosterInstructions
 """
 from itertools import groupby
-from math import sqrt
 
 from matplotlib.patches import Rectangle
 from reportlab.graphics.barcode.qr import QrCodeWidget
@@ -20,7 +19,7 @@ RULE, PALE, WARM = "#BDCECC", "#E6F5EF", "#AD402E"
 COLORS = ("#CB315C", "#E37528", "#C3971A", "#799338", "#009979",
           "#0B8099", "#285EAC", "#7747B0", "#AE348F", "#4A2880")
 LEFT, RIGHT, COLUMN = 65, 1895, 843
-CX, CY, RADIUS = 423, 536, 276
+CX, CY, RADIUS = 423, 532, 200
 
 
 def _qr(page, x, y, size):
@@ -62,15 +61,14 @@ def _example(page, s, color):
               22, INK, limit=RIGHT-x)
     page.text(x, 360, "ParHAC merged groups by average similarity. Zooming in reverses the merges.", 22, INK)
     _, _, parent, children = s.branch
-    # The worked opening group occupies the rightmost band in the radial layout.
+    # Continue from the rightmost field name so the example needs no duplicate label.
     mid = 450
-    rim = CX + sqrt((RADIUS*1.045)**2 - (mid-CY)**2)
-    page.line(rim, mid, x+9, mid, color, 2)
-    page.dot(rim, mid, 10, "white")
-    page.dot(rim, mid, 7, color)
+    page.line(CX+357, CY, x-38, CY, color, 2)
+    page.line(x-38, CY, x-38, mid, color, 2)
+    page.line(x-38, mid, x+9, mid, color, 2)
     page.dot(x+9, mid, 9, color)
-    page.text(x+34, mid-11, parent["name"], 26, color, bold=True, limit=362)
-    page.text(x+34, mid+30, f"{parent['papers']:,} papers", 25, INK)
+    page.text(x+34, mid-6, f"{parent['papers']:,} papers", 33, color, bold=True, limit=350)
+    page.text(x+34, mid+30, "at the Fields preset", 24, INK)
     join = x+437
     page.line(x+398, mid, join, mid, color, 3)
     page.line(join, mid-45, join, mid+45, color, 3)
@@ -155,7 +153,7 @@ def poster(page, study, tree):
     """Let the hierarchy lead, followed by the operating point and its limitations."""
     _header(page, study)
     color = draw_tree(page.ax, tree, CX, CY, RADIUS, page.unit, COLORS, INK, page.background)
-    page.text(CX, 858, f"Colors mark {len(tree.fields):,} broad groups. The tips show {len(tree.tips):,} clusters.",
+    page.text(CX, 858, f"{len(tree.fields):,} named groups   ·   {len(tree.tips):,} topic clusters at the tips",
               21, INK, bold=True, align="center", limit=750)
     page.text(CX, 889, "Follow the tree outward. Branch length does not measure similarity.", 19, MUTED,
               align="center", limit=754)

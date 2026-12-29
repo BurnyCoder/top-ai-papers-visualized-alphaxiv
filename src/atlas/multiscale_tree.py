@@ -2,8 +2,9 @@
 from dataclasses import dataclass
 from gzip import decompress
 from hashlib import sha256
-from math import log, tau
+from math import cos, log, sin, tau
 from struct import iter_unpack
+from textwrap import fill
 
 from matplotlib.collections import LineCollection
 from matplotlib.patches import Wedge
@@ -16,9 +17,16 @@ from .hierarchy_export import presets
 class TreeView:
     root: int
     children: dict[int, tuple[int, int]]
-    fields: set[int]
+    fields: dict[int, dict]
     tips: set[int]
     focus: int
+
+    @property
+    def clockwise(self):
+        """Read the chart from the example on the right, independent of browser ranking."""
+        groups = _layout(self)[-1]
+        start = groups.index(self.focus)
+        return [self.fields[g] for g in groups[start:] + groups[:start]]
 
 
 def read_tree(folder, study):
@@ -37,7 +45,11 @@ def read_tree(folder, study):
     limit = levels["Topics"]
     if len(pairs) != study.k-1 or limit > study.k:
         raise ValueError("Incomplete upper tree")
-    fields = {r["node"] for r in study.view["tree"]["rows"] if r["on_map"]}
+    visible = [r for r in study.view["tree"]["rows"] if r["on_map"]]
+    fields = {r["node"]: r for r in visible}
+    if (len(fields) != len(visible) or any(not r["name"].strip() for r in visible)
+            or sum(r["papers"] for r in visible) != study.n):
+        raise ValueError("The opening map must name every field and cover every paper")
     frontier = {root}
     children = {}
     for step in range(1, limit):
@@ -48,7 +60,7 @@ def read_tree(folder, study):
         children[parent] = left, right
         frontier.remove(parent)
         frontier.update((left, right))
-        if len(frontier) == levels["Fields"] and frontier != fields:
+        if len(frontier) == levels["Fields"] and frontier != fields.keys():
             raise ValueError("The opening groups differ from the map")
     focus = study.view["drill"]["parent"]["node"]
     if focus not in fields or set(children[focus]) != {r["node"] for r in study.view["drill"]["children"]}:
@@ -93,6 +105,40 @@ def _layout(tree):
     return coords, spans, field, groups
 
 
+# Typography for this release, in the same angular order as the color palettes.
+# Each slot gives a horizontal text anchor, alignment and wrap width at radius 200.
+# Only the placement is fixed. The merge tree supplies each angle and node ID.
+_LABELS = (
+    (-242, 57, "right", 12), (-242, -83, "right", 10),
+    (-190, -202, "right", 13), (-32, -263, "center", 16),
+    (157, -224, "left", 16), (222, -137, "left", 10),
+    (241, 0, "left", 10), (189, 185, "left", 16),
+    (63, 262, "center", 22), (-170, 223, "right", 16),
+)
+
+
+def _label(ax, node, name, angle, slot, cx, cy, radius, unit, color, ink, background):
+    """Join the middle of a field band to its label, including single-tip fields.
+
+    Offset text and clade bars follow https://yulab-smu.top/treedata-book/chapter5.html
+    The figure's y-axis points down, so increasing angles run clockwise.
+    """
+    dx, dy, align, wrap = slot
+    scale = radius/200
+    x, y = cx + dx*scale, cy + dy*scale
+    start = cx + 1.045*radius*cos(angle), cy + 1.045*radius*sin(angle)
+    if align == "center":
+        end = x, y - np.sign(dy)*31*scale
+    else:
+        end = x - np.sign(dx)*10*scale, y
+    size = scale*unit
+    ax.plot(*zip(start, end), lw=2.3*size, color=color, solid_capstyle="round", gid=f"leader-{node}")
+    ax.scatter(*start, s=(10*size)**2, color=color, edgecolors=background, linewidths=1.6*size, zorder=4)
+    label = fill(name, width=wrap, break_long_words=False, break_on_hyphens=False)
+    ax.text(x, y, label, fontsize=19*size, color=ink, family="DejaVu Sans", weight="bold",
+            ha=align, va="center", linespacing=1.09, zorder=5, gid=f"field-{node}")
+
+
 def draw_tree(ax, tree, cx, cy, radius, unit, colors, trunk, background):
     """Draw all forks as smooth radial links with one color per opening field.
 
@@ -131,8 +177,10 @@ def draw_tree(ax, tree, cx, cy, radius, unit, colors, trunk, background):
     # Each outer band groups adjacent displayed tips of the same field.
     # Its span depends on the number of tips, never on a paper or like count.
     half = .95*180 / len(tree.tips)
-    for group in groups:
+    for group, slot in zip(groups, _LABELS, strict=True):
         angles = np.degrees([coords[t][0] for t in tree.tips if field[t] == group])
         ax.add_patch(Wedge((cx, cy), radius*1.061, angles.min()-half, angles.max()+half,
-                           width=radius*.032, color=palette[group], lw=0))
+                           width=radius*.032, color=palette[group], lw=0, gid=f"arc-{group}"))
+        _label(ax, group, tree.fields[group]["name"], coords[group][0], slot, cx, cy, radius,
+               unit, palette[group], palette[group] if group == tree.focus else trunk, background)
     return palette[tree.focus]
