@@ -6,7 +6,7 @@ from pypdf import PdfReader
 import pytest
 
 from atlas.hierarchy import SNAPSHOT
-from atlas.io import PAGES, RESULTS
+from atlas.io import PAGES, RESULTS, ROOT
 from atlas.multiscale_evidence import INPUTS, read_study
 
 
@@ -90,3 +90,12 @@ def test_publication_is_reproducible_and_preserves_old_graphics(evidence, tmp_pa
     for name in outputs:
         assert (folder / name).read_bytes() == first[name]
         assert (previous / name).read_bytes() == b"archived"
+
+
+def test_readme_leads_with_the_hierarchy_and_preserves_dated_images():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    archive = f"reports/experiments/{SNAPSHOT}/seed-42/"
+    for png, target in (("poster.png", "poster.pdf"), ("social.png", "social.png")):
+        primary = f"](reports/{png})](reports/{target})"
+        assert readme.index("docs/images/multiscale.png") < readme.index(primary) < readme.index(f"]({archive}{png})")
+    assert f"]({archive}poster.png)]({archive}poster.pdf)" in readme

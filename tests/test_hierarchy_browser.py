@@ -138,6 +138,14 @@ def test_multiscale_home_and_original_edition(tmp_path, viewer):
             expect(page.locator('link[rel="canonical"]')).to_have_attribute("href", PAGES)
             expect(page.locator('meta[property="og:url"]')).to_have_attribute("content", PAGES)
             preview = page.locator('meta[property="og:image"]').get_attribute("content")
+            assert preview == PAGES + "images/multiscale-social.png"
+            expect(page.locator('meta[name="twitter:image"]')).to_have_attribute("content", preview)
+            alt = page.locator('meta[property="og:image:alt"]').get_attribute("content")
+            assert "tree" in alt and "clusters" in alt
+            expect(page.locator('meta[name="twitter:image:alt"]')).to_have_attribute("content", alt)
+            with Image.open(ROOT / "docs/images/multiscale-social.png") as card:
+                for dim, pixels in zip(("width", "height"), card.size, strict=True):
+                    expect(page.locator(f'meta[property="og:image:{dim}"]')).to_have_attribute("content", str(pixels))
             assert preview.startswith(PAGES) and (ROOT / "docs" / preview.removeprefix(PAGES)).is_file()
             expect(page.locator("#topicMode")).to_have_value("hierarchy")
             expect(page.locator("#followZoom")).to_be_checked()
@@ -147,6 +155,9 @@ def test_multiscale_home_and_original_edition(tmp_path, viewer):
             paper = page.get_by_role("link", name="Research paper")
             expect(paper).to_be_visible()
             assert paper.evaluate("a=>a.href") == url + "paper.pdf"
+            poster = page.get_by_role("link", name="Conference poster")
+            expect(poster).to_be_visible()
+            assert poster.evaluate("a=>a.href") == url + "poster.pdf"
             if page.viewport_size["width"] <= 520:
                 # The selector sits above the links on phones. Include padding in both tap targets.
                 selector = page.locator("#edition").bounding_box()
