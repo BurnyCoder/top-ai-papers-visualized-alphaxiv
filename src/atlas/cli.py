@@ -94,8 +94,11 @@ def main():
     update.add_argument("--max-api-usd",type=Decimal,help="Hard cumulative reservation ceiling for this snapshot")
     rebuild = commands.add_parser("build", help="Rebuild static outputs from the frozen files without API calls")
     rebuild.add_argument("--snapshot", required=True)
-    rebuild.add_argument("--paper-only", action="store_true",
-                         help="Rebuild the multiscale research paper from published records without running models")
+    publication = rebuild.add_mutually_exclusive_group()
+    publication.add_argument("--paper-only", action="store_true",
+                             help="Rebuild the multiscale research paper from published records without running models")
+    publication.add_argument("--graphics-only", action="store_true",
+                             help="Rebuild the multiscale conference poster and X summary image offline")
     xyz = commands.add_parser("umap-3d", help="Fit, resume and export the exploratory full-catalog 3D display offline")
     xyz.add_argument("--snapshot", required=True)
     xyz.add_argument("--artifacts", help="Numerical archive containing embeddings.npy and the frozen graph")
@@ -146,12 +149,15 @@ def main():
         posthoc(RESULTS / args.snapshot, args.analysis)
         return
     folder = RESULTS / args.snapshot
-    if args.action == "build" and args.paper_only:
+    if args.action == "build" and (args.paper_only or args.graphics_only):
         from .hierarchy import SNAPSHOT
-        from .multiscale_paper import build
+        if args.graphics_only:
+            from .multiscale_graphics import build
+        else:
+            from .multiscale_paper import build
         if args.snapshot != SNAPSHOT:
-            parser.error(f"The published multiscale paper uses --snapshot {SNAPSHOT}")
-        start_log(args.snapshot + "-multiscale-paper")
+            parser.error(f"The published multiscale study uses --snapshot {SNAPSHOT}")
+        start_log(args.snapshot + ("-multiscale-graphics" if args.graphics_only else "-multiscale-paper"))
         build(folder, ROOT)
         return
     full=full_edition(folder)

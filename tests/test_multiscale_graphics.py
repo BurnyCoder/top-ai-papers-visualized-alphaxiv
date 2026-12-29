@@ -1,6 +1,4 @@
 """The primary poster and X image must depict the released tree without changing the seed study."""
-from hashlib import sha256
-from pathlib import Path
 from shutil import copyfile
 
 from PIL import Image
@@ -8,7 +6,7 @@ from pypdf import PdfReader
 import pytest
 
 from atlas.hierarchy import SNAPSHOT
-from atlas.io import PAGES, RESULTS, ROOT
+from atlas.io import PAGES, RESULTS
 from atlas.multiscale_evidence import INPUTS, read_study
 
 
@@ -78,6 +76,9 @@ def test_publication_is_reproducible_and_preserves_old_graphics(evidence, tmp_pa
         assert term.casefold() in text.casefold(), term
     links = {a.get_object()["/A"]["/URI"] for a in page["/Annots"]}
     assert {PAGES, PAGES+"paper.pdf", read_study(evidence).release["download"]} <= links
+    for annotation in page["/Annots"]:
+        x, y, x2, y2 = annotation.get_object()["/Rect"]
+        assert 0 < x < x2 < page.mediabox.width and 0 < y < y2 < page.mediabox.height
     for name, size in (("poster.png", (2800, 1800)), ("social.png", (1800, 900))):
         with Image.open(folder / name) as image:
             assert image.size == size and image.format == "PNG"
