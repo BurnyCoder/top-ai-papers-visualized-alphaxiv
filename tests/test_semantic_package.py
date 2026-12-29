@@ -19,7 +19,7 @@ def test_hashes_cover_every_row_after_sharding(tmp_path):
             for row in range(p["start"], p["end"], 3)]
     norms = np.arange(21, dtype="f")
     index = describe(tmp_path, "full", parts, 3, norms)
-    assert index["norms"]["bytes"] == len(norms)*4 and index["m"] == 0
+    assert index["norms"]["bytes"] == len(norms)*8 and index["m"] == 0
 
 
 def test_reuse_pinned_original_with_checked_payload(tmp_path):

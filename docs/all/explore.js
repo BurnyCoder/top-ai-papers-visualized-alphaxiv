@@ -596,7 +596,7 @@ async function main(){
     if(semantic||!tree)return;
     semanticToggle.disabled=true;
     try{
-      const {installSemantic}=await import("./semantic-ui.js?v=82d3e96d35ed");
+      const {installSemantic}=await import("./semantic-ui.js?v=610d69c91220");
       if(!tree)return;
       semantic=installSemantic({tree,edition,catalog:api,plot,labels,
         eligible:{includes:metadataMatch,signature:()=>[el("subject").value,year,min,max,...validDates]},

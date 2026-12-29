@@ -58,6 +58,30 @@ def test_overlap_ties_empty_and_grouping():
     assert pq_search.grouped(scores, starts, sizes, 6) == [9, 11, 7, 8]
 
 
+def test_removing_query_cannot_leave_a_spurious_centroid():
+    x = np.array([[1., 0.], [-1., 0.], [1., 1.]], dtype="f")
+    children = _chain(3)
+    keep = np.ones(3, bool)
+    scores = np.empty((1, 3))
+    pq_search._scores(scores, x, [2], x, None, np)
+    lengths = pq_search.without_query(aggregate_norms(x, children), children, keep, 2, scores[0])
+    np.testing.assert_array_equal(lengths, [0, 0])
+    keep[2] = False
+    result = pq_search.rank_clusters(scores[0], children, lengths, keep, filtered=True)
+    assert np.isnan(result["combined"]).all()
+    assert np.isfinite(result["closest"]).all()
+
+
+def test_eighty_percent_is_inclusive_for_both_primary_endpoints():
+    ids = list(range(100))
+    metadata = {i: {"subjects": []} for i in ids}
+    expected = {str(i): dict(papers=list(range(10)), combined=list(range(10))) for i in ids}
+    actual = {str(i): dict(papers=list(range(2, 12)), combined=list(range(2, 12))) for i in ids}
+    assert pq_search._report(32, ids, metadata, expected, actual)["passed"]
+    actual["99"]["combined"] = list(range(3, 13))
+    assert not pq_search._report(32, ids, metadata, expected, actual)["passed"]
+
+
 def test_small_build_resume_and_heldout_separation(tmp_path, monkeypatch):
     """Run a complete small CPU-only PQ fixture, then reuse the checkpoints."""
     faiss = pytest.importorskip("faiss")
@@ -89,7 +113,7 @@ def test_small_build_resume_and_heldout_separation(tmp_path, monkeypatch):
         faiss.omp_set_num_threads(threads)
     assert codes.shape == (n, 16) and codes.dtype == np.uint8
     assert books.shape == (16, 256, 1)
-    assert norms.dtype == np.float32
+    assert norms.dtype == np.float64
     np.testing.assert_allclose(norms, aggregate_norms(pq_search.decode(codes, books), args[3]), rtol=1e-6)
     assert report == repeated[-1]
     np.testing.assert_array_equal(codes, repeated[0])

@@ -5,6 +5,7 @@ See reports/posthoc/2026-12-29-semantic-search.md for the exploratory protocol.
 """
 from collections import Counter
 from hashlib import sha256
+from math import fsum
 from tempfile import TemporaryFile
 
 from numba import njit
@@ -141,7 +142,7 @@ def layout(children):
 
 
 @njit(cache=True)
-def without_query(norms, children, keep, row, self_scores):
+def without_query(norms, children, keep, row, self_scores, recompute=None):
     """Remove the indexed unit vector v via ||S-v||² = ||S||² - 2 v·S + 1.
 
     The decoded self direction v generally differs from the uncompressed query.
@@ -154,7 +155,9 @@ def without_query(norms, children, keep, row, self_scores):
     sums = np.empty(2*n-1, np.float64)
     counts = np.empty(2*n-1, np.int32)
     for i in range(n):
-        sums[i] = self_scores[i] if keep[i] else 0.
+        # A unit vector dotted with itself is exactly one. Do not retain BLAS
+        # rounding in this term when subtracting the query from an ancestor.
+        sums[i] = (1. if i == row else self_scores[i]) if keep[i] else 0.
         counts[i] = int(keep[i])
     node = row
     for j in range(n-1):
@@ -164,7 +167,16 @@ def without_query(norms, children, keep, row, self_scores):
         if node == a or node == b:
             node = n+j
             remaining = counts[node]-1
-            result[j] = remaining if remaining < 2 else np.sqrt(max(0., norms[j]**2-2*sums[node]+1))
+            if remaining < 2:
+                result[j] = remaining
+            else:
+                squared = norms[j]**2 - 2*sums[node] + 1
+                # When the squared norm is at floating point cancellation scale,
+                # indicate that the caller should recompute it by direct summation.
+                tolerance = 32*np.finfo(np.float64).eps*max(1., norms[j]**2, abs(sums[node]))
+                result[j] = np.sqrt(squared) if squared > tolerance else 0.
+                if squared <= tolerance and recompute is not None:
+                    recompute[0] = True
     return result
 
 
@@ -247,9 +259,12 @@ class _Study:
 
     def _ranking(self, query, scores, self_scores, norms, mask):
         """Exclude the query from the candidate sets, the numerator and the denominator."""
-        lengths = without_query(norms, self.children, mask, query, self_scores)
+        recompute = np.zeros(1, bool)
+        lengths = without_query(norms, self.children, mask, query, self_scores, recompute)
         eligible = mask.copy()
         eligible[query] = False
+        if recompute[0]:
+            lengths = aggregate_norms(self.data, self.children, eligible, books=self.books)
         metrics = rank_clusters(scores, self.children, lengths, eligible, filtered=True)
         return top(np.where(eligible, scores, np.nan)), metrics
 
@@ -282,6 +297,7 @@ class _Study:
     def measure(self, directory, stage, queries, data, books=None):
         """Persist each completed ranking. A restart scores only unfinished queries."""
         directory.mkdir(parents=True, exist_ok=True)
+        self.data, self.books = data, books
         def lengths(name, mask):
             path = directory / (name+".npz")
             if not path.exists():
@@ -317,7 +333,7 @@ def _summary(queries, key):
     values = np.array([q["overlap"][key] for q in valid])
     means = np.random.default_rng(SEED).choice(values, (2000, len(values))).mean(axis=1)
     worst = sorted(valid, key=lambda q: q["overlap"][key])[:5]
-    return dict(n=len(valid), empty=len(queries)-len(valid), mean=float(values.mean()),
+    return dict(n=len(valid), empty=len(queries)-len(valid), mean=fsum(values)/len(values),
                 ci95=np.percentile(means, [2.5, 97.5]).tolist(),
                 worst=[dict(id=q["id"], overlap=q["overlap"][key]) for q in worst])
 
@@ -389,4 +405,4 @@ def build(folder, model, x, children, destination):
                     target=TARGET, protocol=split, scoring=study.xp.__name__,
                     development=development, held_out=held)
     save_json(work / "benchmark.json", evidence)
-    return codes, books, norms.astype("<f4"), evidence
+    return codes, books, norms, evidence
