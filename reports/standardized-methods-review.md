@@ -79,3 +79,5 @@ Use the [W3C guidance on complex images](https://www.w3.org/WAI/tutorials/images
 ## Camera checks when clearing a branch · 29 December 2026
 
 Use the [existing cluster framing rule](../src/atlas/full_web/plot.js) on the matching papers before widening the filter. Test the screen position independently by picking papers with known coordinates. Check that the [translation](https://d3js.org/d3-zoom#zoom_translateTo) leaves the scale unchanged. Include a rotated 3D view, a touch screen, duplicate names, an empty result and a separate check that Back restores the saved camera.
+
+Pair the highlight with the branch name and a text control to clear it, following the [W3C guidance on use of color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html). Check the rendered points against known members and outsiders after changing resolution. Confirm that a temporary paper preview leaves the highlighted branch intact and that clearing the highlight restores the ordinary colors without moving the map.

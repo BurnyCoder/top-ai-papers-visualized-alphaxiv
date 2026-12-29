@@ -37,3 +37,5 @@ The [ggtree guide to annotating clades](https://yulab-smu.top/treedata-book/chap
 ## Leaving a branch on the map · 29 December 2026
 
 [D3 zoom](https://d3js.org/d3-zoom#zoom_translateTo) distinguishes moving a point to the viewport center from changing magnification. This distinction matters when showing the rest of the catalog around a cluster. A reader can inspect neighboring points at the scale they were just using.
+
+[deck.gl](https://deck.gl/docs/api-reference/core/layer#highlightedobjectindex) distinguishes an explicit highlight from automatic highlighting under the pointer. In the atlas, the previous branch and the hovered topic can correspond to different resolutions. Keeping the branch's original membership lets the reader identify those papers even after the topic boundaries change.
