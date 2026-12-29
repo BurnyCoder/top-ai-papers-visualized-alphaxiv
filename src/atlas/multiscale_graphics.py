@@ -92,9 +92,9 @@ def build(folder, repo):
     tree = read_tree(folder, study)
     date = datetime.combine(REVISION, datetime.min.time(), tzinfo=timezone.utc)
     fields = ", ".join(r["name"] for r in tree.clockwise)
-    description = (f"One tree for {study.n:,} alphaXiv papers. The {len(tree.fields)} fields, clockwise "
-                   f"from the right, are {fields}. The {len(tree.tips):,} tips represent topic clusters. "
-                   f"Automatic zoom reaches {study.k:,} clusters. The slider reaches individual papers.")
+    description = (f"One tree for {study.n:,} alphaXiv papers. The {len(tree.fields)} broad clusters clockwise "
+                   f"from the right are {fields}. The tree shows {len(tree.tips):,} topics. "
+                   f"Zoom to {study.k:,} topics or use the slider for individual papers.")
     info = {"Title": title(study), "Author": AUTHOR}
     # Keep vector labels selectable in PDF. Both backends use Matplotlib's bundled typefaces.
     # https://matplotlib.org/stable/users/explain/text/fonts.html
@@ -109,6 +109,10 @@ def build(folder, repo):
         save_bytes(repo / "reports" / name, image)
     save_bytes(repo / "docs/poster.pdf", pdf)
     save_bytes(repo / "docs/images/multiscale-social.png", share)
+    # The static viewer can be installed from the package without a paper archive.
+    viewer = repo / "src/atlas/full_web"
+    if viewer.is_dir():
+        save_bytes(viewer / "multiscale-alt.txt", (description + "\n").encode())
     readme = repo / "README.md"
     if readme.is_file():
         replace_block(readme, "broad-clusters", field_table(tree), required=True)
