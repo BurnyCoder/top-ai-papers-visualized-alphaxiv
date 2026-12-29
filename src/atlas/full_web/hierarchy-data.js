@@ -200,10 +200,10 @@ class Hierarchy {
   }
   filter(plot,included,query){
     const {counts,totals,branch,ids}=this;
-    // A second nonzero value in the existing visibility byte identifies
-    // highlighted papers. Totals and active cluster IDs still use the full cut.
-    const retained=plot.retained;
-    if(retained)retained.count=0;
+    // Both the open branch and the last branch in the overview can use the
+    // foreground byte. Only one of the two is active at a time.
+    const foreground=plot.context??plot.retained;
+    if(foreground)foreground.count=0;
     // Recolor only on a new cut or a change between overview and sibling comparison.
     // Select the pair before filtering so a hidden sibling never changes the other's color.
     const split=branch?.id===2*this.n-this.k?branch.id:null,repaint=this.split!==split;
@@ -221,12 +221,15 @@ class Hierarchy {
         const c=this.color(ids[slot]);
         plot.colors[3*i]=c[0];plot.colors[3*i+1]=c[1];plot.colors[3*i+2]=c[2];
       }
-      if((!branch||branch.members[i])&&included(i)){
-        counts[slot]++;totals[slot]+=plot.likes[i];
+      const selected=!branch||branch.members[i];
+      if((selected||plot.context)&&included(i)){
+        // The extra points belong on the map only. Keep the Topics ranking,
+        // paper list and subcluster totals scoped to the chosen branch.
+        if(selected){counts[slot]++;totals[slot]+=plot.likes[i];}
         if(!match||match[slot]){
-          const marked=retained&&retained.members[i];
+          const marked=foreground&&foreground.members[i];
           plot.visible[i]=marked?2:1;
-          if(marked)retained.count++;
+          if(marked)foreground.count++;
           displayed++;continue;
         }
       }

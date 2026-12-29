@@ -35,3 +35,7 @@ The [ggtree manual](https://bioconductor.org/packages/release/bioc/manuals/ggtre
 [MapLibre's symbol sort key](https://maplibre.org/maplibre-style-spec/layers/#symbol-sort-key) gives priority to selected labels when space is limited. The [map labels](../src/atlas/full_web/map-labels.js) can reserve space for the previous branch first. Its name must remain available even if the regular sample misses a small cluster.
 
 The [cluster list](../src/atlas/full_web/cluster-tree.js) already uses [disclosure buttons](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) and a path to each node's ancestors. The same path can expose a hidden cluster when its filter is removed. Reserve [aria-current](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-current) for the branch that currently limits the papers.
+
+## Selecting nearby papers · 29 December 2026
+
+[deck.gl layers](https://deck.gl/docs/api-reference/core/layer) expose appearance and picking as separate options. A lighter point can still receive input. The [atlas renderer](../src/atlas/full_web/plot.js) can retain its existing point buffers and prioritize selected papers in drawing and picking using [WebGL depth testing](https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/depthFunc). The Canvas fallback must offer the same interaction.

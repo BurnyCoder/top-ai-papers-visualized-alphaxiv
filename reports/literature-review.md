@@ -41,3 +41,7 @@ The [ggtree guide to annotating clades](https://yulab-smu.top/treedata-book/chap
 [deck.gl](https://deck.gl/docs/api-reference/core/layer#highlightedobjectindex) distinguishes an explicit highlight from automatic highlighting under the pointer. In the atlas, the previous branch and the hovered topic can correspond to different resolutions. Keeping the branch's original membership lets the reader identify those papers even after the topic boundaries change.
 
 The [W3C tree view guidance](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/) treats keyboard focus and selection as separate states. A reader returning to the map should be able to keep using its keyboard controls while identifying the same cluster in the tree. Repeated names make the cluster ID the reliable link between the two views.
+
+## Exploring adjacent clusters · 29 December 2026
+
+[MapLibre's cluster example](https://maplibre.org/maplibre-gl-js/docs/examples/create-and-style-clusters/) moves the camera to a cluster's expansion zoom while the rest of the map remains available. [D3 zoom](https://d3js.org/d3-zoom#zoom_translateTo) likewise specifies a camera transform independently of the data. In Paper Atlas, a branch can determine the camera position while paper filters still apply across the catalog.

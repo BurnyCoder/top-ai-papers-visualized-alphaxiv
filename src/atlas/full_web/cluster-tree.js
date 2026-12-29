@@ -70,7 +70,7 @@ export class ClusterTree {
     }
     const current=tree.branch?.id??null;
     const changed=current!==this.current;
-    this.current=current;this.retained=retained;
+    this.current=current;this.retained=retained;this.showOthers=el("showOthers").checked;
     if(restore){
       this.search.close();
       this.root=restore.root;this.expanded=restore.expanded;
@@ -157,7 +157,8 @@ export class ClusterTree {
     const label=tree.label(id),count=this.counts[id];
     li.dataset.node=id;li.append(row);
     const slot=tree.slots[id];
-    if(tree.ids[slot]===id&&tree.counts[slot]&&(!tree.match||tree.match[slot])){
+    // The full-tree count also covers nearby points outside the current branch.
+    if(tree.ids[slot]===id&&(this.showOthers?count:tree.counts[slot])&&(!tree.match||tree.match[slot])){
       row.classList.add("on-map");row.style.setProperty("--color","rgb("+tree.color(id)+")");
     }
     if(leaf)row.append(item("span","tree-leaf"));

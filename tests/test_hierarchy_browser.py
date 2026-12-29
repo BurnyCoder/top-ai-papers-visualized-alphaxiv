@@ -100,9 +100,11 @@ def viewer(request):
             browser.close()
 
 
-def _show(page, url):
+def _show(page, url, *, isolated=False):
     page.goto(url)
     page.wait_for_function("document.documentElement.dataset.ready === 'true'")
+    if isolated:
+        page.get_by_role("checkbox", name="Show other clusters").uncheck()
 
 
 def _expect_returned_row(page, node):
@@ -227,6 +229,154 @@ def _rim(page):
     return point, move
 
 
+@pytest.mark.parametrize("viewer,spatial", [(False, False), (True, False), (False, True)],
+                         indirect=["viewer"], ids=["webgl", "canvas-touch", "3d"])
+def test_zoom_with_other_clusters_lets_readers_pan_and_open_neighbors(hierarchy_url, viewer, spatial):
+    """A real background marker must receive clicks while lists stay scoped to the branch."""
+    page = viewer
+    _show(page, hierarchy_url)
+    touch = page.viewport_size["width"] < 400
+    canvas, labels = page.locator("#canvas"), page.locator("#mapLabels")
+    toggle = page.get_by_role("checkbox", name="Show other clusters")
+    expect(toggle).to_be_checked()
+    if spatial:
+        page.locator("#mode3").click()
+        expect(canvas).to_have_attribute("data-view", "3d")
+
+    def activate(button):
+        button.tap() if touch else button.click()
+
+    def label(node):
+        return labels.locator(f'button[data-node="{node}"]')
+
+    activate(label(93))
+    expect(page.locator("#count")).to_have_text("32 in cluster · 48 visible")
+    expect(page.locator("#activeCut")).to_have_text("3 clusters")
+    page.wait_for_function("Number(document.querySelector('#canvas').dataset.zoom) > 1")
+    zoom = canvas.get_attribute("data-zoom")
+    expect(page.locator("#treeList .on-map")).to_have_count(3)
+    # The checkbox changes the map layer without changing the camera or history.
+    toggle.press("Space")
+    expect(page.locator("#count")).to_have_text("32 visible")
+    expect(label(92)).to_have_count(0)
+    expect(canvas).to_have_attribute("data-zoom", zoom)
+    activate(toggle)
+    expect(canvas).to_have_attribute("data-zoom", zoom)
+    canvas.press("Home")
+    expect(canvas).to_have_attribute("data-zoom", "1")
+    for node in (90, 91, 92):
+        expect(label(node)).to_be_visible()
+    activate(page.locator("#topicTab"))
+    expect(page.locator("#side .topic-row")).to_have_count(2)
+    activate(label(92))
+    expect(page.locator("#count")).to_have_text("16 in cluster · 48 visible")
+    activate(page.locator("#paperTab"))
+    expect(page.locator("#side .paper-row")).to_have_count(16)
+    rows = page.locator("#side .paper-row").evaluate_all("els=>els.map(e=>Number(e.dataset.row))")
+    assert sorted(rows) == list(range(32, 48))
+    activate(page.locator("#branchBack"))
+    expect(page.locator("#count")).to_have_text("32 in cluster · 48 visible")
+    expect(canvas).to_have_attribute("data-zoom", "1")
+    page.locator("#showNames").uncheck()
+    # Paper 34 belongs to the other component. Pan 45 CSS pixels and pick it there.
+    # Pan away from the bottom-left zoom buttons on a narrow phone.
+    canvas.press("Shift+ArrowLeft" if spatial else "ArrowLeft")
+    page.mouse.move(1, 1)
+    point, _ = _rim(page)
+    x, y = point(34)
+    target = {"x": x + 45, "y": y}
+    assert canvas.evaluate("""(el,p)=>{
+        const r=el.getBoundingClientRect();
+        return document.elementFromPoint(r.left+p.x,r.top+p.y)===el;
+    }""", target)
+
+    def contrast():
+        image = Image.open(BytesIO(page.locator("#plot").screenshot())).convert("RGB")
+        return np.linalg.norm(np.array(image.getpixel((target["x"], target["y"]))) - image.getpixel((4, 4)))
+
+    visible = contrast()
+    assert visible > 40
+    canvas.hover(position=target)
+    expect(page.locator("#tip .tip-title")).to_have_text("Quantum inference record 34")
+    expect(page.locator("#tip .tip-topic")).to_have_text("Group 92")
+    assert contrast() > visible
+    page.mouse.move(1, 1)
+    toggle.uncheck()
+    assert contrast() < 5
+    toggle.check()
+    canvas.tap(position=target) if touch else canvas.click(position=target)
+    expect(page.locator("#side h2")).to_have_attribute("data-row", "34")
+    expect(page.locator("#clearBranch")).to_contain_text("Group 93")
+    toggle.uncheck()
+    expect(page.locator("#side h2")).to_have_count(0)
+    expect(page.locator("#count")).to_have_text("32 visible")
+    toggle.check()
+    activate(page.locator("#clearBranch"))
+    _expect_returned_row(page, 93)
+    expect(page.locator("#mapLabels button")).to_have_count(0)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_topic_zoom_preserves_examples_and_returns_to_the_previous_cut(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#preset").select_option("6")
+    page.locator("#topicTab").click()
+    page.locator('.topic-row[data-node="85"]').click()
+    expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
+    expect(page.locator("#side h2")).to_have_attribute("data-node", "85")
+    expect(page.locator("#side .paper-row")).to_have_count(2)
+    page.wait_for_function("Number(document.querySelector('#canvas').dataset.zoom)>1.5")
+    zoom = page.locator("#canvas").get_attribute("data-zoom")
+    page.get_by_role("button", name="Explore children").click()
+    expect(page.locator("#activeCut")).to_have_text("11 clusters")
+    expect(page.locator("#side .topic-row")).to_have_count(2)
+    page.locator("#branchBack").click()
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    expect(page.locator("#canvas")).to_have_attribute("data-zoom", zoom)
+    expect(page.locator("#side h2")).to_have_attribute("data-node", "85")
+    page.locator("#branchBack").click()
+    _expect_returned_row(page, 85)
+    expect(page.locator("#canvas")).to_have_attribute("data-zoom", "1")
+
+
+def test_zoom_with_other_clusters_frames_members_and_respects_filters(hierarchy_url, viewer):
+    """The other 40 papers must not influence the camera or the branch's lists."""
+    page = viewer
+    _show(page, hierarchy_url)
+    canvas = page.locator("#canvas")
+    toggle = page.get_by_role("checkbox", name="Show other clusters")
+    page.locator("#preset").select_option("6")
+    page.locator("#treeSearch").fill("Shared")
+    entry = page.locator('#treeList li[data-node="85"] > .tree-row .tree-link')
+    entry.click()
+    expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
+    page.wait_for_function("Number(document.querySelector('#canvas').dataset.zoom)>1.5")
+    zoom = canvas.get_attribute("data-zoom")
+    page.locator("#branchBack").click()
+    expect(canvas).to_have_attribute("data-zoom", "1")
+    toggle.uncheck()
+    entry.click()
+    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(canvas).to_have_attribute("data-zoom", zoom)
+    toggle.check()
+    page.locator("#subject").select_option("cs.AI")
+    page.locator("#likes").fill("1600")
+    expect(page.locator("#count")).to_have_text("1 in cluster · 3 visible")
+    page.locator("#paperTab").click()
+    expect(page.locator("#side .paper-row")).to_have_attribute("data-row", "9")
+    page.locator("#likes").fill("9000")
+    expect(page.locator("#count")).to_have_text("0 in cluster · 0 visible")
+    page.locator("#subject").select_option("")
+    expect(page.locator("#count")).to_have_text("0 in cluster · 1 visible")
+    expect(page.locator("#side .paper-row")).to_have_count(0)
+    page.locator("#clearBranch").click()
+    expect(page.locator("#count")).to_have_text("1 visible")
+    expect(page.locator("#clearHighlight")).to_be_hidden()
+    # With no selected paper to frame, return to the saved overview camera.
+    expect(canvas).to_have_attribute("data-zoom", "1")
+
+
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas"])
 def test_hover_lights_the_current_cluster_without_navigating(hierarchy_url, viewer):
     """Compare actual pixels of a second member and an outsider before and after a hover."""
@@ -288,7 +438,7 @@ def test_hover_uses_ids_and_keeps_paper_and_cluster_clicks(hierarchy_url, viewer
     expect(page.locator("#side h2")).to_have_text("Optical fields record 11")
     expect(tip).to_be_hidden()
     names.locator('[data-node="85"]').click()
-    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
     expect(tip).to_be_hidden()
     page.locator("#branchBack").click()
     expect(page.locator("#side h2")).to_have_text("Optical fields record 11")
@@ -378,7 +528,7 @@ def test_cluster_tree_browsing_and_map_share_the_same_nodes(hierarchy_url, viewe
     page = viewer
     requested = []
     page.on("request", lambda r: requested.append(r.url.split("/")[-1]))
-    _show(page, hierarchy_url)
+    _show(page, hierarchy_url, isolated=True)
     tree = page.locator("#treePanel")
     expect(page.locator("#treeTab")).to_have_attribute("aria-pressed", "true")
     expect(tree).to_be_visible()
@@ -600,7 +750,7 @@ def test_tree_search_finds_collapsed_names_and_preserves_navigation(hierarchy_ur
     expect(row(85).locator(".tree-link")).to_have_attribute("aria-current", "true")
     expect(search).to_be_empty()
     expect(page.locator("#activeCut")).to_have_text("11 clusters")
-    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
     expect(row(74).locator(".tree-name")).to_have_text("Words 74")
     select(page.locator("#branchBack"))
     expect(search).to_have_value("Shared")
@@ -626,7 +776,7 @@ def test_tree_search_keyboard_filters_and_fine_labels(hierarchy_url, viewer):
     expect(search).to_be_focused()
     search.fill("group 91")
     search.press("Enter")
-    expect(page.locator("#count")).to_have_text("16 visible")
+    expect(page.locator("#count")).to_have_text("16 in cluster · 48 visible")
     expect(page.locator("#activeCut")).to_have_text("5 clusters")
     page.locator("#branchBack").click()
     search.fill("Words")
@@ -652,7 +802,7 @@ def test_tree_search_keyboard_filters_and_fine_labels(hierarchy_url, viewer):
     last.scroll_into_view_if_needed()
     previous = outline.evaluate("el=>el.scrollTop")
     last.click()
-    expect(page.locator("#count")).to_have_text("2 visible")
+    expect(page.locator("#count")).to_have_text("2 in cluster · 48 visible")
     page.locator("#branchBack").click()
     expect(search).to_have_value("Words")
     expect(page.locator("#treeKeywords")).to_be_checked()
@@ -701,7 +851,11 @@ def test_tree_search_ignores_late_download_and_can_retry(hierarchy_url, viewer):
     _show(page, hierarchy_url)
     page.route("**/tree/lower.gz", lambda route: route.fulfill(status=503))
     search.fill("Words 81")
-    page.locator("#treeKeywords").check()
+    # A fast error can reset the box before Playwright's check() verifies it.
+    # Observe the failed request and the recovery state instead.
+    with page.expect_response("**/tree/lower.gz") as failure:
+        page.locator("#treeKeywords").click()
+    assert failure.value.status == 503
     expect(page.locator("#treeStatus")).to_contain_text("retry")
     expect(page.locator("#treeKeywords")).not_to_be_checked()
     page.unroute("**/tree/lower.gz")
@@ -709,7 +863,7 @@ def test_tree_search_ignores_late_download_and_can_retry(hierarchy_url, viewer):
     expect(page.locator("#treeList .tree-name")).to_have_text("Words 81")
     search.press("Enter")
     expect(page.locator("#activeCut")).to_have_text("15 clusters")
-    expect(page.locator("#count")).to_have_text("4 visible")
+    expect(page.locator("#count")).to_have_text("4 in cluster · 48 visible")
 
 
 def test_tree_disclosures_download_retry_filters_and_leaf(hierarchy_url, viewer):
@@ -838,7 +992,7 @@ def test_return_to_all_reveals_highlighted_tree_row(hierarchy_url, viewer):
     tree = page.locator("#treeList")
     page.locator("#treeSearch").fill("Shared")
     tree.locator('li[data-node="85"] .tree-link').click()
-    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
     page.locator("#treeHome").click()
     expect(tree.locator('li[data-node="85"]')).to_have_count(0)
     page.locator("#paperTab").click()
@@ -872,7 +1026,7 @@ def test_back_reveals_cluster_outside_previous_tree_search(hierarchy_url, viewer
     page.locator("#preset").select_option("6")
     page.locator("#treeSearch").fill("Group 92")
     page.locator('#mapLabels button[data-node="85"]').click()
-    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
     page.locator("#branchBack").click()
     _expect_returned_row(page, 85)
     expect(page.locator("#treeSearch")).to_be_empty()
@@ -883,7 +1037,7 @@ def test_back_reveals_cluster_outside_previous_tree_search(hierarchy_url, viewer
 def test_click_cluster_name_opens_exact_children_and_back_restores_view(hierarchy_url, viewer):
     """Drill by node, even when two labels have the same text, and return level by level."""
     page = viewer
-    _show(page, hierarchy_url)
+    _show(page, hierarchy_url, isolated=True)
     page.locator("#paperTab").click()
     labels = page.locator("#mapLabels")
     back = page.locator("#branchBack")
@@ -970,7 +1124,7 @@ def test_clear_branch_centers_the_innermost_filtered_cluster(hierarchy_url, view
     # Nodes 84 and 85 have identical names. Only row 9 matches both filters in 85.
     page.locator("#subject").select_option("cs.AI")
     page.locator("#likes").fill("1600")
-    expect(page.locator("#count")).to_have_text("1 visible")
+    expect(page.locator("#count")).to_have_text("1 in cluster · 3 visible")
     before = float(canvas.get_attribute("data-zoom"))
     canvas.press("+")
     page.wait_for_function("old => Number(document.querySelector('#canvas').dataset.zoom) > old", arg=before)
@@ -998,7 +1152,7 @@ def test_clear_branch_centers_the_innermost_filtered_cluster(hierarchy_url, view
 def test_clear_branch_centers_projected_members_at_the_current_scale(hierarchy_url, viewer, projection):
     """Pick two distinct points from the known circle, independent of any camera state hooks."""
     page = viewer
-    _show(page, hierarchy_url)
+    _show(page, hierarchy_url, isolated=True)
     canvas = page.locator("#canvas")
     page.locator("#showNames").uncheck()
     page.locator("#preset").select_option("6")
@@ -1049,7 +1203,7 @@ def test_clear_branch_centers_projected_members_at_the_current_scale(hierarchy_u
 
 def test_clear_branch_with_no_matching_papers_and_reset(hierarchy_url, viewer):
     page = viewer
-    _show(page, hierarchy_url)
+    _show(page, hierarchy_url, isolated=True)
     canvas = page.locator("#canvas")
     for control in ("clearBranch", "reset"):
         page.locator('#mapLabels button[data-node="93"]').click()
@@ -1089,7 +1243,7 @@ def test_label_gestures_filters_keyboard_3d_and_original(hierarchy_url, viewer):
     page.locator("#subject").select_option("cs.AI")
     expect(page.locator("#count")).to_have_text("16 visible")
     label.press("Enter")
-    expect(page.locator("#count")).to_have_text("11 visible")
+    expect(page.locator("#count")).to_have_text("11 in cluster · 16 visible")
     expect(page.locator("#activeCut")).to_have_text("3 clusters")
     expect(page.locator("#side .topic-row")).to_have_count(2)
     expect(page.locator("#subject")).to_have_value("cs.AI")
@@ -1099,6 +1253,7 @@ def test_label_gestures_filters_keyboard_3d_and_original(hierarchy_url, viewer):
     page.locator("#reset").click()
     page.locator("#mode2").click()
     page.locator("#topicMode").select_option("original")
+    expect(page.locator("#showOthers")).to_be_hidden()
     expect(page.locator("#labelHint")).to_have_text("Select a name to zoom in.")
     names.get_by_role("button", name="Optical fields", exact=True).click()
     expect(page.locator("#count")).to_have_text("20 visible")
@@ -1109,7 +1264,7 @@ def test_label_gestures_filters_keyboard_3d_and_original(hierarchy_url, viewer):
 
 def test_open_label_waits_for_lower_tree_and_handles_paper_children(hierarchy_url, viewer):
     page = viewer
-    _show(page, hierarchy_url)
+    _show(page, hierarchy_url, isolated=True)
     page.locator("#paperTab").click()
     names = page.locator("#mapLabels")
     page.locator("#preset").select_option("6")
@@ -1193,7 +1348,7 @@ def test_retained_cluster_survives_hover_and_a_coarser_cut(hierarchy_url, viewer
     # must reopen 85. Its sibling has the same text.
     activate(retained)
     expect(page.locator("#activeCut")).to_have_text("11 clusters")
-    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
     expect(clear).to_be_hidden()
     activate(page.locator("#branchBack"))
     expect(retained).to_have_attribute("data-node", "85")
@@ -1221,14 +1376,22 @@ def test_retained_name_prefers_dense_members_and_picks_the_foreground(hierarchy_
     page.locator("#preset").select_option("6")
     page.locator("#topicTab").click()
     page.locator('.topic-row[data-node="85"]').click()
+    expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
+    canvas = page.locator("#canvas")
+    canvas.press("Home")
+    expect(canvas).to_have_attribute("data-zoom", "1")
+    size = canvas.bounding_box()
+    x = size["width"]/2 + .6*(min(size["width"], size["height"])-45)/2
+    # Foreground paper 14 must win over the more popular outsider, even before clearing.
+    page.locator("#showNames").uncheck()
+    canvas.click(position={"x": x, "y": size["height"]/2})
+    expect(page.locator("#side h2")).to_have_attribute("data-row", "14")
+    page.locator("#showNames").check()
     page.locator("#clearBranch").click()
     label = page.locator("#mapLabels button.retained")
     expect(label).to_have_attribute("data-node", "85")
     assert 10 <= int(label.get_attribute("data-row")) < 16
-    canvas = page.locator("#canvas")
     canvas.evaluate("el=>el.scrollIntoView({block:'center'})")
-    size = canvas.bounding_box()
-    x = size["width"]/2 + .6*(min(size["width"], size["height"])-45)/2
     assert canvas.evaluate("""(el,x) => {
         const r=el.getBoundingClientRect();
         return [-6,0,6].every(dy=>document.elementFromPoint(r.left+x,r.top+r.height/2+dy)===el);
@@ -1273,6 +1436,8 @@ def test_retained_name_tracks_filters_and_clears_on_reset_or_mode_change(hierarc
     page.locator("#reset").click()
     expect(page.locator("#clearHighlight")).to_be_hidden()
     expect(label).to_have_count(0)
+    # The Topics click zoomed to 85. Fit the full map to reach its sibling.
+    page.locator("#fit").click()
     page.locator('#mapLabels button[data-node="84"]').click()
     page.locator("#clearBranch").click()
     expect(label).to_have_attribute("data-node", "84")
@@ -1299,7 +1464,7 @@ def test_filter_cancels_pending_label_without_losing_the_download(hierarchy_url,
     expect(page.locator("#branchBack")).to_be_hidden()
     page.locator('#mapLabels button[data-node="85"]').click()
     expect(page.locator("#activeCut")).to_have_text("11 clusters")
-    expect(page.locator("#count")).to_have_text("3 visible")
+    expect(page.locator("#count")).to_have_text("3 in cluster · 16 visible")
     assert not pending
 
 
@@ -1326,6 +1491,13 @@ def test_map_names_follow_visible_groups_and_receive_clicks(hierarchy_url, viewe
     expect(labels).to_have_count(2)
     page.locator("#topicTab").click()
     page.locator(".topic-row", has_text="Group 93").click()
+    # Topics opens the selected group at the current cut. Its neighbor keeps
+    # a clickable label until the reader explicitly isolates the selection.
+    expect(page.locator("#count")).to_have_text("32 in cluster · 48 visible")
+    expect(page.locator("#mapLabels button.outside")).to_have_text("Group 92")
+    expect(page.locator("#mapLabels button:not(.outside)")).to_have_text("Group 93")
+    assert len(check_labels(page)) == 2
+    page.get_by_role("checkbox", name="Show other clusters").uncheck()
     expect(labels).to_have_text(["Group 93"])
     page.get_by_role("button", name="Explore children").click()
     expect(labels).to_have_count(2)
@@ -1493,7 +1665,7 @@ def test_auto_manual_and_singletons(hierarchy_url, viewer):
 
 def test_branch_selection_preserves_filters_and_support(hierarchy_url, viewer):
     page = viewer
-    _show(page, hierarchy_url)
+    _show(page, hierarchy_url, isolated=True)
     expect(page.locator("#activeCut")).to_have_text("2 clusters")
     expect(page.locator("#note")).to_contain_text("sampled papers")
     page.locator("#topicTab").click()
