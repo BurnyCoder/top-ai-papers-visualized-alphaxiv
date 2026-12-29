@@ -2,25 +2,17 @@
 // affects only label placement. Point rendering and the topic counts use every row.
 const sampleSize=32768;
 
-function* anchors(plot,tree){
+function* anchors(plot,tree,retainedRows){
   // A mean of distant islands can land in empty space or inside a different topic.
   // Use a real member in a dense cell. Tie the grid to the projection so it pans with the map.
   const cells=new Map(),size=24,columns=1+Math.ceil(plot.w/size);
   const [ax,ay]=plot.project(0),dx=(size-ax%size)%size,dy=(size-ay%size)%size;
   const n=plot.info.count,local=plot.localRows(sampleSize);
   const length=local?local.length:2**Math.ceil(Math.log2(n));
-  let remaining=sampleSize,start=performance.now();
-  for(let i=0;i<length&&remaining;i++){
-    // An odd multiplier visits every row once modulo a power of two. Stop as soon
-    // as the sample is full. For sparse searches, give the browser time to paint.
-    if((i&65535)===0&&performance.now()-start>8){yield;start=performance.now();}
-    const row=local?local[i]:(Math.imul(i,0x9e3779b1)&(length-1));
-    if(row>=n||!plot.visible[row])continue;
-    const id=tree?tree.group(row):plot.groups[row];
-    if(id<(tree?n:0))continue;
+  const retained=plot.retained?.id;
+  function record(row,id){
     const [x,y]=plot.project(row);
-    if(x<0||x>plot.w||y<0||y>plot.h)continue;
-    remaining--;
+    if(x<0||x>plot.w||y<0||y>plot.h)return false;
     const cx=Math.floor((x+dx)/size),cy=Math.floor((y+dy)/size);
     const key=(cy*columns+cx)*(2*n)+id;
     const d=(x+dx-(cx+.5)*size)**2+(y+dy-(cy+.5)*size)**2;
@@ -28,6 +20,23 @@ function* anchors(plot,tree){
     if(!cell){cell={id,row,d,count:0};cells.set(key,cell);}
     cell.count++;
     if(d<cell.d){cell.d=d;cell.row=row;}
+    return true;
+  }
+  // Use the very same density rule for the saved branch. It gets a separate
+  // sample so a small group isn't lost among millions of surrounding papers.
+  if(retainedRows)for(const row of local??retainedRows){
+    if(plot.visible[row]===2)record(row,retained);
+  }
+  let remaining=tree?.k===n?0:sampleSize,start=performance.now();
+  for(let i=0;i<length&&remaining;i++){
+    // An odd multiplier visits every row once modulo a power of two. Stop as soon
+    // as the sample is full. For sparse searches, give the browser time to paint.
+    if((i&65535)===0&&performance.now()-start>8){yield;start=performance.now();}
+    const row=local?local[i]:(Math.imul(i,0x9e3779b1)&(length-1));
+    if(row>=n||!plot.visible[row])continue;
+    const id=tree?tree.group(row):plot.groups[row];
+    if(id<(tree?n:0)||id===retained)continue;
+    if(record(row,id))remaining--;
   }
   const groups=new Map();
   for(const cell of cells.values()){
@@ -37,9 +46,15 @@ function* anchors(plot,tree){
     if(cell.count>group.best.count||
         (cell.count===group.best.count&&plot.likes[cell.row]>plot.likes[group.best.row]))group.best=cell;
   }
-  // A single visible point is not a neighborhood. Bound keyword decoding at fine cuts.
-  return [...groups.values()].filter(g=>g.hits>1).map(g=>g.best)
+  // Reserve a label before resolving other collisions, even for one remaining
+  // match. Ordinary topics require a neighborhood and bounded keyword decoding.
+  // https://maplibre.org/maplibre-style-spec/layers/#symbol-sort-key
+  const priority=groups.get(retained);
+  groups.delete(retained);
+  const result=[...groups.values()].filter(g=>g.hits>1).map(g=>g.best)
     .sort((a,b)=>b.count-a.count||plot.likes[b.row]-plot.likes[a.row]||a.id-b.id).slice(0,256);
+  if(priority)result.unshift({...priority.best,retained:true});
+  return result;
 }
 
 export class MapLabels {
@@ -83,8 +98,7 @@ export class MapLabels {
     this.timer=setTimeout(()=>this.refresh(),130);
   }
   refresh(){
-    if(this.tree?.k===this.plot.info.count){this.measure([]);return;}
-    const scan=anchors(this.plot,this.tree);
+    const scan=anchors(this.plot,this.tree,this.retainedRows);
     const next=()=>{
       const {value,done}=scan.next();
       if(done)this.measure(value);
@@ -93,24 +107,7 @@ export class MapLabels {
     next();
   }
   measure(rows){
-    const {plot,retainedRows}=this,style=getComputedStyle(this.layer),pen=plot.pen;
-    // Reserve a label before resolving other collisions. A small branch may
-    // have just one match or no representatives in the ordinary map sample.
-    // https://maplibre.org/maplibre-style-spec/layers/#symbol-sort-key
-    if(retainedRows){
-      const {id}=plot.retained;
-      let row,distance=Infinity;
-      for(const i of retainedRows){
-        const [x,y]=plot.project(i);
-        if(x<0||x>plot.w||y<0||y>plot.h)continue;
-        const d=(x-plot.w/2)**2+(y-plot.h/2)**2;
-        if(d<distance){row=i;distance=d;}
-      }
-      if(row!==undefined){
-        rows=rows.filter(candidate=>candidate.id!==id);
-        rows.unshift({id,row,retained:true});
-      }
-    }
+    const {plot}=this,style=getComputedStyle(this.layer),pen=plot.pen;
     this.height=parseFloat(style.lineHeight);
     pen.font=style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
     // Match the threshold maps' measured single-line boxes in CSS pixels.
@@ -136,7 +133,8 @@ export class MapLabels {
       const left=Math.round(Math.max(6,Math.min(x-width/2,plot.w-width-6))),right=left+width;
       // Try both sides of the anchor before dropping a colliding label.
       // https://maplibre.org/maplibre-style-spec/layers/#text-variable-anchor
-      const positions=[Math.round(y)-height-2,Math.round(y)+2];
+      const offset=retained?16:2;
+      const positions=[Math.round(y)-height-offset,Math.round(y)+offset];
       if(retained)positions.push(zoom.offsetTop-gap-height);
       if(focused&&placed){
         // Nearby siblings can share almost the same anchor, especially after a 3D rotation.
@@ -146,7 +144,7 @@ export class MapLabels {
       }
       for(const top of positions){
         const bottom=top+height;
-        if(Math.abs(top+height/2-y)>2*height||top<6||bottom>plot.h-6||occupied.some(b=>
+        if(!retained&&Math.abs(top+height/2-y)>2*height||top<6||bottom>plot.h-6||occupied.some(b=>
           left<b.right+gap&&right>b.left-gap&&top<b.bottom+gap&&bottom>b.top-gap))continue;
         occupied.push({left,right,top,bottom});
         const label=old.get(id)||document.createElement("button");
