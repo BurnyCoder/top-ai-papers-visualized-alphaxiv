@@ -21,3 +21,7 @@ The complete feed requires a larger retrieval and distribution pipeline. Exhaust
 ## Parallel hierarchical clustering · 29 December 2026
 
 [Dhulipala et al.](https://proceedings.neurips.cc/paper_files/paper/2022/file/909de96145d97514b143dfde03e6cd2b-Paper-Conference.pdf) describe ParHAC, a parallel approximation to graph average linkage. Their point-set experiments use a sparse neighbor graph. The [implementation used here](https://github.com/google/graph-mining/blob/dca52ed1c35ca530d11ea7f76b0bf74634cdeb5c/in_memory/clustering/hac/parhac.h#L54-L71) states a merge approximation factor of (1 + ε)². This describes a merge on the supplied graph. It gives no guarantee that a cut recovers a dense-cosine partition or a human taxonomy. The [Atlas contribution](posthoc/2026-12-27-hierarchy-methods.md) is a reusable hierarchy and an evaluation of its resolution and names on a frozen catalog.
+
+## From the map to a static tree · 29 December 2026
+
+The interactive [map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) lets a reader change the cut through the tree. A [radial tree](https://d3js.org/d3-shape/link) can show the same parent links without relying on motion or zoom. The [NIH poster guide](https://www.training.nih.gov/creating-a-scientific-poster/) recommends simple titles, direct labeling and small tables. The poster pairs the tree with an observed split and the comparison populations. The share image leaves the detailed evidence to the linked paper.
