@@ -16,8 +16,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/images/multiscale-social.png">
   <meta name="twitter:image:alt" content="One tree for 3,502,876 alphaXiv papers. The 10 broad clusters clockwise from the right are Large Language Models, optimal control, Wireless communication networks, cell differentiation, quantum field theory, galaxy clusters, spin dynamics in graphene, discontinuous Galerkin methods, Graphs of bounded degree, Jacob&#x27;s ladders. The tree shows 1,000 topics. Zoom to 25,000 topics or use the slider for individual papers.">
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=b9b2134fcbae">
-  <script type="module" src="explore.js?v=e4ff62a2e69d"></script>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=06a129ff6f5a">
+  <script type="module" src="explore.js?v=725fc8bb70ba"></script>
 </head><body>
   <header class="mast"><div class="wrap top"><a class="brand" href="../" aria-label="Paper Atlas home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
     <nav aria-label="Research resources">
@@ -67,7 +67,9 @@
       <span id="cutMessage" role="status"></span>
       <button type="button" class="smallbtn" id="retryCut" hidden>Retry hierarchy</button>
       <button type="button" class="smallbtn" id="clearBranch" hidden
-              title="Show all clusters and center the map on this branch"></button>
+              title="Show all clusters and keep this branch centered and highlighted"></button>
+      <button type="button" class="smallbtn" id="clearHighlight" hidden
+              title="Clear the cluster highlight without moving the map"></button>
     </section>
     <div class="work">
       <section class="mapcard" aria-label="Interactive paper map">
@@ -83,7 +85,7 @@
           <canvas id="overlay" aria-hidden="true"></canvas>
           <div id="tip" class="tip" hidden></div>
           <div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit the map">⛶</button></div></div>
-        <div class="plotfoot"><span id="sizeKey" role="group" aria-label="Likes per paper"><span>Likes per paper</span></span><span>Color shows topic</span>
+        <div class="plotfoot"><span id="sizeKey" role="group" aria-label="Likes per paper"><span>Likes per paper</span></span><span id="colorKey">Color shows topic</span>
           <span id="labelHint" hidden></span></div>
         <div id="layoutScore" aria-live="polite"></div>
         <div id="viewHelp" role="status" hidden></div>
