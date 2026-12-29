@@ -65,3 +65,7 @@ The alphaXiv OpenAPI specification is served from the development host ([api.jso
 ## Interactive paper maps
 
 DataMapPlot's [gallery](https://datamapplot.readthedocs.io/en/latest/auto_examples/index.html) includes ArXiv ML and Interactive ArXiv ML maps. Its [selection and filtering page](https://datamapplot.readthedocs.io/en/latest/selection_and_filtering.html) uses CORD-19 COVID-19 papers.
+
+## Interpreting a multiscale paper map · 29 December 2026
+
+The [hierarchy protocol](posthoc/2026-12-27-hierarchy.md) specifies how to distinguish three quantities. Coverage counts papers. Shared-subject agreement pools pairs of tagged papers within groups, so larger groups receive more weight. The [lexical check](../src/atlas/hierarchy_eval.py) uses [word TF–IDF](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfVectorizer.html) and resamples complete pairs of groups. It holds text out of naming after membership has been fixed. The [comparison code](../src/atlas/hierarchy_subjects.py) matches represented group counts on the assigned intersection. It leaves the distributions of group sizes free to differ. The new paper keeps these denominators separate from map recall and from the [original projection hypothesis](all/preregistration.md).
