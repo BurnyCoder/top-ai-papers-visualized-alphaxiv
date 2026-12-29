@@ -122,9 +122,9 @@ the original order.
 Likes and paper counts reflect paper search, subject, date and like filters
 across all branches. Each paper contributes its likes once to its cluster
 and once to each ancestor. Adding a parent and its children would double count them.
-The topic selection and **Within** narrow the map. The tree keeps other branches
-available so you can jump directly to a sibling. **Topics** ranks the groups
-in the current selection by total likes. **Papers** lists matching records.
+**Topics** ranks the groups in the current selection by total likes. **Papers**
+lists matching records in that branch. The tree keeps other branches available
+so you can jump directly to a sibling, even if its points are outside the view.
 
 <a href="images/multiscale-branch.png"><img src="images/multiscale-branch.png" width="72%" alt="The selected Large Language Models parent and its two children ordered by likes. Their dots match the colors on the map."></a>
 <a href="images/multiscale-branch-mobile.png"><img src="images/multiscale-branch-mobile.png" width="17%" alt="Children of the selected cluster ranked by total likes on a phone."></a>
@@ -142,8 +142,31 @@ topic than the whole group. Use the paper examples to judge whether a label fits
 
 **Click or tap a name on the map** to zoom into that group. The map shows its
 immediate children in blue and orange. Match the dots on their labels to the
-**Topics** list to see their sizes and total likes. Select another map label
-to go deeper. With a keyboard, Tab to a name and press Enter or Space.
+**Topics** list to see their sizes and total likes. Select a child to go
+deeper. With a keyboard, Tab to a name and press Enter or Space.
+
+### Explore nearby clusters
+
+**Show other clusters** is on by default. The camera zooms to the cluster you
+chose. The lighter dots around it are papers in other clusters. Drag to pan,
+then select a dot to read the paper or a nearby name to explore that cluster.
+In 3D, hold Shift while dragging or use two fingers to pan. **Back** takes
+you to the previous branch and camera position.
+
+The map header shows how many papers match in the selected cluster and how
+many are available across the whole map, including points beyond the screen.
+Search, subject, date and like filters apply to both counts. The lighter
+points do not contribute to the selected branch's likes or paper list.
+
+<a href="images/hierarchy-surroundings.png"><img src="images/hierarchy-surroundings.png" width="72%" alt="Blue and orange labels identify the two children of mechanistic interpretability. Nearby groups such as Continual Learning are still visible and clickable."></a>
+<a href="images/hierarchy-surroundings-mobile.png"><img src="images/hierarchy-surroundings-mobile.png" width="17%" alt="Phone view with Show other clusters checked, a lighter point cloud behind the two subclusters and the selected branch in the tree."></a>
+
+Clear **Show other clusters** to isolate the branch. Switch it back on to
+see the surroundings at exactly the same position and zoom. This setting
+applies to the full catalog's **Hierarchy** view.
+[How the two views were checked](../reports/reviews/2026-12-29-cluster-surroundings.md)
+
+### Viewing a branch on its own
 
 <a href="images/hierarchy-branch.png"><img src="images/hierarchy-branch.png" width="72%" alt="Large Language Models opened on desktop, with matching blue and orange labels and entries in Topics"></a>
 <a href="images/hierarchy-branch-mobile.png"><img src="images/hierarchy-branch-mobile.png" width="17%" alt="The same branch on a phone, with Back above the plot and both subclusters listed below"></a>
@@ -153,7 +176,9 @@ opens *Large Language Models*. The child labels are *speech recognition* and
 *learning in deep neural networks*. These are the saved names from sampled
 papers. They can overlap in meaning even when the groups have no papers in common.
 
-Select **Within … ×** to show all clusters again. The point cloud centers on
+### Return to all clusters
+
+Select **Within … ×** to leave the branch. The point cloud centers on
 the branch you just left, even after several splits or a pan. The zoom level
 and 3D viewing angle stay the same. **All topics** in the Topic menu also
 clears the branch. Paper search, subject, date and like filters still apply.
@@ -218,10 +243,11 @@ visual learning* in this desktop view.
    The last slider position gives each paper its own group. Use **Search papers**
    to search titles, authors or IDs at that level.
 3. Open **Topics** to see groups ranked by total likes among matching papers.
-   Select a list row to inspect examples. **Explore children** opens the same
+   Select a list row to inspect examples. With **Show other clusters** on, the
+   map also zooms to the selected group. **Explore children** opens the same
    split as the map label. The resolution box shows the global count at the
-   moment just before those children merged. Only papers in the selected branch
-   appear. If you choose a different resolution, clearing **Within** keeps it.
+   moment just before those children merged. If you choose a different
+   resolution, clearing **Within** keeps it.
 4. Open a paper to see its group at each named level and at the current cut.
    Select a group in that path to browse it. A branch with a Qwen3.5 name includes
    the cited papers used for that name. These examples come from the full
@@ -302,8 +328,9 @@ projected positions, including points behind others. A label describes its own
 group and does not imply that every nearby point belongs to it.
 
 The viewer limits the sample used for placement. Small groups can be missed.
-The previous branch gets its own sample of matching papers and first choice
-of label space, even with a single matching paper. If filters hide all its
+When other clusters are visible, the selected branch gets its own sample
+and first choice of label space. After you leave a branch, its highlighted
+name keeps this priority, even with a single matching paper. If filters hide all its
 papers, the toolbar reports no matches and the map shows ordinary colors.
 The full name stays in the toolbar if the label moves off screen or you
 turn off **Cluster names**.
@@ -337,8 +364,9 @@ split can require a download. The current view stays in place until the files
 pass validation. A changed filter cancels the pending navigation.
 
 The camera uses a sample of matching papers to frame the bulk of the group
-in the current projection. Distant members can lie outside the viewport.
-Use **Fit the map** to include all matching papers. The **Topics** list
+in the current projection. Papers from surrounding clusters do not affect
+this frame. Distant members can lie outside the viewport. **Fit the map**
+includes all matching papers in the layers currently shown. The **Topics** list
 includes matching children even when the map cannot place both labels.
 
 ## Verify the controls
