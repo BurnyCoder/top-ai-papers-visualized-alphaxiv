@@ -7,6 +7,7 @@ from struct import iter_unpack
 from textwrap import fill
 
 from matplotlib.collections import LineCollection
+from matplotlib.colors import to_rgb
 from matplotlib.patches import Wedge
 import numpy as np
 
@@ -20,6 +21,7 @@ class TreeView:
     fields: dict[int, dict]
     tips: set[int]
     focus: int
+    maps: dict[int, np.ndarray]
 
     @property
     def clockwise(self):
@@ -65,7 +67,14 @@ def read_tree(folder, study):
     focus = study.view["drill"]["parent"]["node"]
     if focus not in fields or set(children[focus]) != {r["node"] for r in study.view["drill"]["children"]}:
         raise ValueError("The illustrated branch differs from the map")
-    return TreeView(root, children, fields, frontier, focus)
+    with np.load(folder / "field-maps.npz", allow_pickle=False) as archive:
+        maps = {int(key): archive[key] for key in archive.files}
+    if maps.keys() != fields.keys() or any(
+        grid.shape != (192, 192) or grid.dtype != np.dtype("<u4") or grid.sum() != fields[node]["papers"]
+        for node, grid in maps.items()
+    ):
+        raise ValueError("The field maps do not cover the published clusters")
+    return TreeView(root, children, fields, frontier, focus, maps)
 
 
 def _layout(tree):
@@ -117,7 +126,30 @@ _LABELS = (
 )
 
 
-def _label(ax, row, arc, slot, scale, unit, font_size, ink, background):
+# Fixed page positions only. Each inset shows the same UMAP coordinate frame.
+_CENTERS = ((-181, 47), (-178, -61), (-121, -146), (-26, -188), (84, -165),
+            (166, -95), (190, 0), (135, 135), (47, 188), (-116, 150))
+
+
+def _projection(ax, grid, context, position, scale, color, node):
+    """Draw occupied bins in color over the entire catalog in muted ink."""
+    from scipy.ndimage import maximum_filter
+
+    x, y = position
+    half = 39 * scale
+    # Give a rare isolated point a visible marker without inventing papers.
+    strength = np.log1p(grid)
+    alpha = np.where(grid, .45 + .55 * strength / strength.max(), 0)
+    if grid.sum() < grid.size:
+        alpha = maximum_filter(alpha, size=7)
+    image = context + (np.array(to_rgb(color)) - context) * alpha[..., None]
+    # The page y-axis points down. Preserve the stored top-to-bottom row order.
+    # https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.imshow.html
+    ax.imshow(image, extent=(x-half, x+half, y+half, y-half), origin="upper", aspect="auto",
+              interpolation="hanning", zorder=3, gid=f"map-{node}")
+
+
+def _label(ax, row, arc, slot, scale, unit, font_size, ink, background, position):
     """Join the middle of a field band to its label, including single-tip fields.
 
     Offset text and clade bars follow https://yulab-smu.top/treedata-book/chapter5.html
@@ -135,7 +167,7 @@ def _label(ax, row, arc, slot, scale, unit, font_size, ink, background):
     else:
         end = x - np.sign(dx)*10*scale, y
     size = scale*unit
-    ax.plot(*zip(start, end), lw=2.3*size, color=color, solid_capstyle="round", gid=f"leader-{node}")
+    ax.plot(*zip(start, position, end), lw=2.3*size, color=color, solid_capstyle="round", gid=f"leader-{node}")
     ax.scatter(*start, s=(10*size)**2, color=color, edgecolors=background, linewidths=1.6*size, zorder=4)
     label = fill(row["name"], width=wrap, break_long_words=False, break_on_hyphens=False)
     ax.text(x, y, label, fontsize=font_size*size, color=ink, family="DejaVu Sans", weight="bold",
@@ -149,6 +181,11 @@ def draw_tree(ax, tree, cx, cy, radius, unit, colors, trunk, background, *, labe
     angular interval, including very wide splits. https://d3js.org/d3-shape/link
     """
     coords, spans, field, groups = _layout(tree)
+    scale = radius/200
+    radius = scale*128
+    base = np.array(to_rgb(background))
+    density = np.log1p(sum(tree.maps.values()))
+    context = base + (np.array(to_rgb(trunk))-base) * (.11*(density>0) + .25*density/density.max())[..., None]
     palette = dict(zip(groups, colors, strict=True))
     palette[None] = trunk
     lines, widths, shades = [], [], []
@@ -180,11 +217,13 @@ def draw_tree(ax, tree, cx, cy, radius, unit, colors, trunk, background, *, labe
     # Each outer band groups adjacent displayed tips of the same field.
     # Its span depends on the number of tips, never on a paper or like count.
     half = .95*180 / len(tree.tips)
-    for group, slot in zip(groups, _LABELS, strict=True):
+    for group, slot, (dx, dy) in zip(groups, _LABELS, _CENTERS, strict=True):
         angles = np.degrees([coords[t][0] for t in tree.tips if field[t] == group])
         arc = Wedge((cx, cy), radius*1.061, angles.min()-half, angles.max()+half,
                     width=radius*.032, color=palette[group], lw=0, gid=f"arc-{group}")
         ax.add_patch(arc)
-        _label(ax, tree.fields[group], arc, slot, radius/200, unit, label_size,
-               palette[group] if group == tree.focus else trunk, background)
+        position = cx + dx*scale, cy + dy*scale
+        _projection(ax, tree.maps[group], context, position, scale, palette[group], group)
+        _label(ax, tree.fields[group], arc, slot, scale, unit, label_size,
+               palette[group] if group == tree.focus else trunk, background, position)
     return palette[tree.focus]

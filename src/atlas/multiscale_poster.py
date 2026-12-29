@@ -155,7 +155,7 @@ def poster(page, study, tree):
     color = draw_tree(page.ax, tree, CX, CY, RADIUS, page.unit, COLORS, INK, page.background)
     page.text(CX, 858, f"{len(tree.fields):,} named groups   ·   {len(tree.tips):,} topic clusters at the tips",
               21, INK, bold=True, align="center", limit=750)
-    page.text(CX, 889, "Follow the tree outward. Branch length does not measure similarity.", 19, MUTED,
+    page.text(CX, 889, "Maps highlight each field in UMAP. Branch length does not measure similarity.", 19, MUTED,
               align="center", limit=754)
     _example(page, study, color)
     _selection(page, study)

@@ -74,7 +74,8 @@ def social(s, tree):
     page.line(69, 759, 692, 759, "#3A6066", 2)
     page.text(69, 829, f"{AUTHOR}   /   {AFFILIATION}", 27, "#C2D8D6", limit=665)
     draw_tree(page.ax, tree, 1253, 423, 274, page.unit, BRIGHT, "#DCF9F3", NIGHT, label_size=21)
-    page.text(1253, 860, f"{len(tree.tips):,} topic clusters shown", 26, "#C2D8D6", align="center")
+    page.text(1253, 860, f"{len(tree.tips):,} topics  ·  Each map highlights one field in UMAP", 24,
+              "#C2D8D6", align="center")
     return page
 
 
@@ -93,7 +94,8 @@ def build(folder, repo):
     date = datetime.combine(REVISION, datetime.min.time(), tzinfo=timezone.utc)
     fields = ", ".join(r["name"] for r in tree.clockwise)
     description = (f"One tree for {study.n:,} alphaXiv papers. The {len(tree.fields)} broad clusters clockwise "
-                   f"from the right are {fields}. The tree shows {len(tree.tips):,} topics. "
+                   f"from the right are {fields}. Each inset highlights its field on the same UMAP. "
+                   f"The tree shows {len(tree.tips):,} topics. "
                    f"Zoom to {study.k:,} topics or use the slider for individual papers.")
     info = {"Title": title(study), "Author": AUTHOR}
     # Keep vector labels selectable in PDF. Both backends use Matplotlib's bundled typefaces.
