@@ -39,9 +39,10 @@ def test_catalog_paper_replays_receipts_and_preserves_every_edition(paper_repo):
     assert original[0] == (repo / "docs/paper.pdf").read_bytes()
     pdf = PdfReader(report)
     assert "Multiscale clustering" in pdf.metadata.title and "Burian" in pdf.metadata.author
+    assert pdf.metadata.creation_date.date().isoformat() == "2026-12-29"
     pages = [page.extract_text() for page in pdf.pages]
     text = " ".join(" ".join(pages).split())
-    assert len(pages) >= 6 and "Multiscale clustering" in pages[0] and "Abstract" in pages[0]
+    assert len(pdf.outline) == len(pages) >= 6 and "Multiscale clustering" in pages[0] and "Abstract" in pages[0]
     assert "post hoc" in pages[0].lower() and "3,502,876" in pages[0]
     assert "OpenAI Codex" in pages[-1] and text.count("OpenAI Codex") == 1
     for term in ("100,000", "25,000", "49,999", "77.00%", "78.38%", "49.38%", "75.63%", "78.01%"):
@@ -54,6 +55,10 @@ def test_catalog_paper_replays_receipts_and_preserves_every_edition(paper_repo):
     assert any(url.endswith("/seed-42/paper.pdf") for url in links)
     assert any(url.endswith("/posthoc-hierarchy-audit.json") for url in links)
     assert all(url.startswith("https://") for url in links)
+    for page in pdf.pages:
+        for a in page["/Annots"]:
+            x, y, x2, y2 = a.get_object()["/Rect"]
+            assert 0 <= x < x2 <= page.mediabox.width and 0 <= y < y2 <= page.mediabox.height
     build(folder, repo)
     assert (report.read_bytes(), summary.read_bytes()) == original
     assert all(path.read_bytes() == b"frozen" for path in old)

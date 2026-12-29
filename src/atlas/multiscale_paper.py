@@ -37,7 +37,7 @@ Local Qwen3.5 generated {s.names['count']:,} validated names across the automati
 
 Extracted terms scored slightly higher than Qwen. This diagnostic rewards word overlap. We did not measure reader preference or evaluate every production label. The extra retries that recovered {s.names['recovered']:,} production names stayed outside all comparisons.
 
-## What coverage costs
+## Coverage and subject agreement
 
 The original HDBSCAN partition left {m['unassigned']:,} papers unassigned. On its {base['papers']:,} assigned papers, both methods represented {base['groups']:,} groups. The hierarchy reached **{h['tag_agreement']['fraction']:.2%}** shared-subject agreement against **{base['tag_agreement']['fraction']:.2%}** for HDBSCAN. These are pair-weighted comparisons with different cluster sizes and different pairs.
 
@@ -53,6 +53,10 @@ def render(study, image):
     stream = BytesIO()
     p = Manuscript(stream, pagesize=A4, invariant=1, pageCompression=1)
     p.map_image = str(image)
+    # Use the manuscript revision date in metadata as well as running heads. Invariant
+    # ReportLab documents otherwise use a synthetic date at the start of the year 2000.
+    p.setDateFormatter(lambda *_: pages.REVISION.strftime("D:%Y%m%d"))
+    p.setCreator("Paper Atlas")
     p.setAuthor(AUTHOR)
     p.setTitle(pages.title(study))
     p.setSubject("Nested paper clusters, resolution selection and held-out topic names")
