@@ -346,3 +346,9 @@ def test_query_parity_fixture_preserves_order_and_restricts_server(monkeypatch, 
         assert local.get(base + "/fixture.js").text == "export const ready = true;"
         assert local.get(base + "/example.js").status_code == 404
         assert local.get(base + "/v1/embeddings").status_code == 404
+    valid = {url for url, _, _ in check.runtime.files("english")}
+    url = next(iter(valid))
+    assert check.allowed("GET", url, valid)
+    assert not check.allowed("POST", url, valid)
+    assert not check.allowed("GET", url + "?query=test", valid)
+    assert not check.allowed("GET", "https://api.openai.com/v1/embeddings", valid)
