@@ -67,6 +67,7 @@ export class MapLabels {
   constructor(plot,originalName,open){
     this.plot=plot;this.originalName=originalName;
     this.layer=document.getElementById("mapLabels");
+    this.previewName=document.getElementById("treePreview");
     // Native buttons support Enter and Space. IDs distinguish identical topic names.
     // https://www.w3.org/WAI/ARIA/apg/patterns/button/
     this.layer.onclick=event=>{
@@ -77,6 +78,21 @@ export class MapLabels {
     this.hint=document.getElementById("labelHint");
     this.toggle.onchange=()=>this.update(this.tree,this.layout);
     this.zoom=plot.canvas.parentElement.querySelector(".zoom");
+  }
+  previewBranch(id,name=""){
+    this.previewId=id;
+    this.layer.classList.toggle("tree-previewing",id!==null);
+    this.previewName.textContent=name;
+    this.markPreview();
+  }
+  markPreview(){
+    // A row can span several visible labels or be finer than any of them.
+    // Only emphasize a label for this exact node, even when names repeat.
+    const id=this.previewId;
+    const label=id==null?null:this.layer.querySelector('button[data-node="'+id+'"]');
+    this.marked?.classList.remove("point-hover");
+    this.marked=label;label?.classList.add("point-hover");
+    this.previewName.hidden=id==null||!!label||!this.toggle.checked||this.toggle.disabled;
   }
   update(tree,layout){
     this.tree=tree;this.layout=layout;
@@ -92,6 +108,7 @@ export class MapLabels {
       individual&&!retained?.count?"Each paper is its own group.":"Show cluster names on the map";
     // Drop old names immediately when the cut or filter changes, including empty results.
     this.candidates=null;this.layer.replaceChildren();
+    if(this.previewId!=null)this.markPreview();
     clearTimeout(this.timer);cancelAnimationFrame(this.pending);
     if(!this.toggle.disabled&&this.toggle.checked)this.pending=requestAnimationFrame(()=>this.draw());
   }
@@ -175,5 +192,6 @@ export class MapLabels {
       if(placed===limit)break;
     }
     for(const button of old.values())button.remove();
+    if(this.previewId!=null)this.markPreview();
   }
 }

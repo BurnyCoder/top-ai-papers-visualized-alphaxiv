@@ -154,7 +154,10 @@ export class ClusterSearch {
       rows.push(outline.branch(id,0,this.pattern));
     }
     if(append)outline.list.append(...rows);
-    else outline.list.replaceChildren(...rows);
+    else{
+      outline.preview.clear();
+      outline.list.replaceChildren(...rows);
+    }
     outline.list.scrollTop=scroll;
   }
 }

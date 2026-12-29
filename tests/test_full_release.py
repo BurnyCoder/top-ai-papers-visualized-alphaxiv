@@ -58,6 +58,7 @@ def test_installed_page_requests_the_current_script_and_styles(tmp_path):
     for module,dependency in (("explore.js","plot.js"),("explore.js","data.js"),("explore.js","date-range.js"),
                               ("explore.js","map-labels.js"),("explore.js","cluster-tree.js"),
                               ("cluster-tree.js","cluster-search.js"),
+                              ("cluster-tree.js","tree-preview.js"),
                               ("cluster-search.js","ranking.js"),("hierarchy-data.js","ranking.js"),
                               ("explore.js","paper-hover.js"),("plot.js","orbit.js")):
         assert f'./{dependency}?v={file_hash(tmp_path/dependency)[:12]}' in (tmp_path/module).read_text(encoding="utf-8")

@@ -16,8 +16,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/images/multiscale-social.png">
   <meta name="twitter:image:alt" content="One tree for 3,502,876 alphaXiv papers. The 10 broad clusters clockwise from the right are Large Language Models, optimal control, Wireless communication networks, cell differentiation, quantum field theory, galaxy clusters, spin dynamics in graphene, discontinuous Galerkin methods, Graphs of bounded degree, Jacob&#x27;s ladders. The tree shows 1,000 topics. Zoom to 25,000 topics or use the slider for individual papers.">
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=451f37ec435c">
-  <script type="module" src="explore.js?v=4fd2a305da70"></script>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=690732ee563e">
+  <script type="module" src="explore.js?v=8469ed964e8a"></script>
 </head><body>
   <header class="mast"><div class="wrap top"><a class="brand" href="../" aria-label="Paper Atlas home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
     <nav aria-label="Research resources">
@@ -86,6 +86,7 @@
         <div class="plot" id="plot"><canvas id="canvas" data-view="2d" tabindex="0" aria-label="Paper map. Use arrow keys to pan, plus and minus to zoom, or select papers in the results list."></canvas>
           <div id="mapLabels" role="group" aria-label="Map topics" aria-describedby="labelHint"></div>
           <canvas id="overlay" aria-hidden="true"></canvas>
+          <span id="treePreview" aria-hidden="true" hidden></span>
           <div id="tip" class="tip" hidden></div>
           <div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit the map">⛶</button></div></div>
         <div class="plotfoot"><span id="sizeKey" role="group" aria-label="Likes per paper"><span>Likes per paper</span></span><span id="colorKey">Color shows topic</span>
@@ -115,7 +116,7 @@
                 aria-controls="treeList" autocomplete="off" spellcheck="false">
               <button id="treeClear" type="button" aria-label="Clear cluster search" hidden>×</button>
             </div>
-            <p id="treeHelp">Arrows expand branches. Names zoom the map.</p>
+            <p id="treeHelp">Hover to highlight papers. Click a name to zoom. Arrows expand branches.</p>
             <div id="treeOptions" hidden>
               <p>Names zoom the map. ↳ shows the branch.</p>
               <label><input id="treeKeywords" type="checkbox"> Include finer keyword labels</label>

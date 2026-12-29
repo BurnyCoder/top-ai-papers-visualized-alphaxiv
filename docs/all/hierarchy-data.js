@@ -178,6 +178,35 @@ class Hierarchy {
     while(this.parents[id]&&this.parents[id]<2*this.n-k)id=this.parents[id];
     return id;
   }
+  // In depth-first order, all the leaves of a subtree form one interval.
+  // https://usaco.guide/gold/tree-euler
+  // Until finer topics are requested the boundary nodes act as leaves. Their
+  // papers share an ordinal, so previewing a named row needs no extra download.
+  leafOrder(){
+    const {n,first,upper,lowerPairs,base}=this;
+    const order=new Uint32Array(lowerPairs?n:this.parents.length);
+    const stack=this.roots.slice();
+    let next=0;
+    while(stack.length){
+      const id=stack.pop();
+      if(id<n||(!lowerPairs&&id<first)){order[id]=next++;continue;}
+      // Avoid a recursive call and a fresh typed-array view for each merge.
+      const pairs=id>=first?upper:lowerPairs,offset=2*(id-(id>=first?first:n));
+      stack.push(pairs[offset+1],pairs[offset]);
+    }
+    if(!lowerPairs)for(let i=0;i<n;i++)order[i]=order[base[i]];
+    return {lowerPairs,order,rows:order.subarray(0,n)};
+  }
+  interval(id){
+    if(!this.leaves||this.leaves.lowerPairs!==this.lowerPairs)this.leaves=this.leafOrder();
+    const {order,rows}=this.leaves;
+    const edge=side=>{
+      let node=id,pair;
+      while((pair=this.children(node)))node=pair[side];
+      return order[node];
+    };
+    return {rows,start:edge(0),end:edge(1)+1};
+  }
   // Pin by node even after its split. Descending merge IDs visit each parent before
   // its children, so Back can rebuild a branch from one ID instead of saving masks.
   pin(id){

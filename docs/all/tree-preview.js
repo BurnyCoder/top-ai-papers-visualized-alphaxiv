@@ -1,0 +1,49 @@
+// Link a transient tree row to the point cloud independently of click navigation.
+// https://vega.github.io/vega-lite/examples/interactive_bar_select_highlight.html
+export class TreePreview {
+  constructor(outline,plot,labels){
+    this.outline=outline;this.plot=plot;this.labels=labels;
+    const list=outline.list;
+    // Delegate across expanded rows and search results. A stationary pointer
+    // over a newly redrawn row after a click must not start another preview.
+    list.onpointermove=event=>{
+      if(event.pointerType!=="touch"&&!event.buttons)this.request(event.target);
+    };
+    list.onpointerleave=list.onpointercancel=list.onpointerdown=()=>this.clear();
+    list.onfocusin=event=>{
+      if(event.target.matches(":focus-visible"))this.request(event.target);
+    };
+    list.onfocusout=()=>this.clear();
+  }
+  request(target){
+    const row=target.closest(".tree-row");
+    if(!row||row.querySelector(".tree-link").disabled){this.clear();return;}
+    if(row===this.requested)return;
+    this.requested=row;
+    // A fast sweep through several rows only paints the last one per frame.
+    // https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame
+    cancelAnimationFrame(this.frame);
+    this.frame=requestAnimationFrame(()=>{
+      if(!row.isConnected){this.clear();return;}
+      const {tree,showOthers}=this.outline,id=Number(row.parentElement.dataset.node);
+      const range=tree.interval(id);
+      if(!showOthers&&tree.branch){
+        const selected=tree.interval(tree.branch.id);
+        if(range.end<=selected.start||range.start>=selected.end){this.clear();return;}
+      }
+      this.plot.clearHover();
+      this.active?.classList.remove("point-hover");
+      this.active=row;row.classList.add("point-hover");
+      this.plot.previewBranch(range);
+      this.labels.previewBranch(id,row.querySelector(".tree-name").textContent);
+    });
+  }
+  clear(){
+    cancelAnimationFrame(this.frame);
+    this.requested=null;
+    if(!this.active)return;
+    this.active.classList.remove("point-hover");this.active=null;
+    this.labels.previewBranch(null);
+    this.plot.previewBranch(null);
+  }
+}
