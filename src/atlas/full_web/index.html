@@ -17,6 +17,7 @@
   <meta name="twitter:image" content="https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/images/multiscale-social.png">
   <meta name="twitter:image:alt" content="{{research_image_alt}}">
   <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="full.css">
+  <link rel="stylesheet" href="semantic.css">
   <script type="module" src="explore.js"></script>
 </head><body>
   <header class="mast"><div class="wrap top"><a class="brand" href="../" aria-label="Paper Atlas home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
@@ -34,7 +35,12 @@
       <p id="subtitle">Loading the paper collection…</p>
     </div><span class="snapshot" id="stamp"></span></div>
     <section class="toolbar" aria-label="Search and filters">
-      <label class="search"><span>Search papers</span><input type="search" id="query" autocomplete="off" placeholder="Title, author or paper ID"></label>
+      <div class="search">
+        <div class="lookup-heading"><label for="query">Search papers</label>
+          <button type="button" id="semanticToggle" aria-expanded="false" aria-controls="semanticSearch" hidden>Semantic search</button>
+        </div>
+        <input type="search" id="query" autocomplete="off" placeholder="Title, author or paper ID">
+      </div>
       <div id="topicPicker" class="topic-picker">
         <label for="topic">Topic</label>
         <div class="topic-field">
@@ -52,6 +58,65 @@
         <label>To<input type="date" id="dateTo" aria-describedby="dateFeedback"></label>
         <span id="dateFeedback" role="status"></span><button type="button" class="smallbtn" id="retryDates" hidden>Retry dates</button>
       </fieldset>
+    </section>
+    <section id="semanticSearch" aria-label="Semantic search" hidden>
+      <form id="semanticForm" role="search" aria-label="Search by meaning">
+        <label class="semantic-question">Research question or idea
+          <input type="search" id="semanticQuery" autocomplete="off" required placeholder="How do language models remember facts?">
+        </label>
+        <label>Search model<select id="semanticModel">
+          <option value="english">Free English</option><option value="multilingual">Free multilingual</option>
+          <option value="openai">OpenAI · you pay</option>
+        </select></label>
+        <label>Index precision<select id="semanticPrecision">
+          <option value="compressed">Compressed</option><option value="full">Full precision</option>
+        </select></label>
+        <label>Search scope<select id="semanticScope">
+          <option value="branch">Branch + filters</option><option value="filtered">All branches + filters</option>
+          <option value="catalog">Entire catalog</option>
+        </select></label>
+        <button id="semanticSubmit" disabled>Search</button>
+      </form>
+      <div id="semanticConnection" hidden></div>
+      <div class="semantic-info">
+        <span id="semanticDestination"></span>
+        <span id="semanticSize"></span>
+        <button class="textbutton" id="semanticDownload" disabled>Download index</button>
+        <button class="textbutton" id="semanticRemove" hidden>Remove index</button>
+        <label id="semanticLocal" hidden>Open local files <input id="semanticFiles" type="file" multiple></label>
+      </div>
+      <details id="semanticSettings">
+        <summary>Ranking &amp; map settings</summary>
+        <div class="semantic-grid">
+          <label>Cluster ranking<select id="semanticMode">
+            <option value="combined">Combined</option><option value="overall">Overall meaning</option><option value="closest">Closest papers</option>
+          </select></label>
+          <label>Hierarchy<select id="semanticView">
+            <option value="grouped">All levels, grouped</option><option value="all">All levels, separate</option>
+            <option value="current">Current map level</option>
+          </select></label>
+          <label>Cluster meaning<select id="semanticCentroid">
+            <option value="full">Full cluster</option><option value="filtered">Only eligible papers</option>
+          </select></label>
+          <label>Map display<select id="semanticDisplay">
+            <option value="highlight">Highlight</option><option value="preview">Preview</option><option value="only">Matches only</option>
+          </select></label>
+          <label>Map matches<select id="semanticMatches">
+            <option value="both">Both</option><option value="papers">Papers only</option><option value="clusters">Clusters only</option>
+          </select></label>
+          <div class="semantic-limits">
+            <label>Papers<input id="semanticPapers" type="number" value="100" min="1" max="1000" required></label>
+            <label>Clusters<input id="semanticClusters" type="number" value="5" min="1" max="100" required></label>
+          </div>
+        </div>
+        <p id="semanticExplanation"></p>
+      </details>
+      <div class="semantic-progress">
+        <span id="semanticStatus" role="status"></span>
+        <button class="smallbtn" id="semanticCancel" hidden>Cancel</button>
+        <button class="smallbtn" id="semanticCompact" hidden>Use compressed index</button>
+        <button class="smallbtn" id="semanticRetry" hidden>Retry</button>
+      </div>
     </section>
     <section id="hierarchy" aria-label="Topic hierarchy" hidden>
       <select id="topicMode" aria-label="Clustering method" hidden>
@@ -103,7 +168,9 @@
           </button>
           <button id="paperTab" aria-pressed="true" disabled>Papers</button>
           <button id="topicTab" aria-pressed="false" disabled>Topics</button>
+          <button id="semanticTab" aria-pressed="false" aria-controls="semanticPanel" hidden>Results</button>
         </div>
+        <section id="semanticPanel" aria-label="Semantic results" hidden></section>
         <section id="treePanel" aria-labelledby="treeTitle" hidden>
           <div class="tree-head">
             <div class="tree-title"><h2 id="treeTitle">Cluster tree</h2>

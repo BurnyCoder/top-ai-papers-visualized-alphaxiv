@@ -169,12 +169,13 @@ async function main(){
   for(const y of info.years.slice().reverse())option(el("year"),y<0?"Unknown":String(y),String(y));
   let plot,rank,layout="umap",baseXY=null,sel=-1,tab="papers",limit=20,displayed=0;
   let matches=null,topicSet=null,tagSet=null,year=null,min=-Infinity,max=Infinity;
-  let publicationDays;
+  let publicationDays,validDates=["",""],restoringDates=false,semantic;
   let querySeq=0,renderSeq=0,changeLayout=0,timer;
   let queryStatus="";
-  const included=i=>(!matches||matches[i])&&
-    (!tagSet||tagSet[plot.tags[i]])&&(year===null||plot.years[i]===year)&&plot.likes[i]>=min&&plot.likes[i]<=max&&
+  // Literal lookup and on-screen visibility never narrow the independent semantic ranking.
+  const metadataMatch=i=>(!tagSet||tagSet[plot.tags[i]])&&(year===null||plot.years[i]===year)&&plot.likes[i]>=min&&plot.likes[i]<=max&&
     (!dates.bounded||dates.includes(publicationDays[i]));
+  const included=i=>(!matches||matches[i])&&metadataMatch(i);
   const active=i=>included(i)&&(!topicSet||topicSet.has(plot.groups[i]));
   let ranking=null,hierarchy,tree=null;
   let firstTree=true,treeView;
@@ -199,18 +200,25 @@ async function main(){
     return ranking;
   }
   const tabVisual=()=>{
-    for(const [id,key] of [["treeTab","tree"],["paperTab","papers"],["topicTab","topics"]])
+    for(const [id,key] of [["treeTab","tree"],["paperTab","papers"],["topicTab","topics"],["semanticTab","semantic"]])
       el(id).setAttribute("aria-pressed",String(tab===key));
     el("treeTab").hidden=!tree;
-    el("treePanel").hidden=tab!=="tree";el("side").hidden=tab==="tree";
+    el("treePanel").hidden=tab!=="tree";el("semanticPanel").hidden=tab!=="semantic";
+    el("side").hidden=tab==="tree"||tab==="semantic";
     if(tab!=="tree")outline.cancel();
   };
   const countText=()=>{
+    if(plot.semantic){
+      const {count,visible}=plot.semantic;
+      el("count").textContent=fmt(count)+(count===1?" match":" matches")+" · "+fmt(visible)+" visible";
+      return;
+    }
     const branch=plot.context?fmt(branchCount())+" in cluster · ":"";
     el("count").textContent=queryStatus || branch+fmt(displayed)+" visible"+(plot.loaded<n?" · "+fmt(plot.loaded)+" of "+fmt(n)+" loaded":"");
   };
   function filter(topicOnly=false){
     hierarchy?.cancelVisit();
+    semantic?.clearPreview();
     const q=el("topic").value.trim().toLowerCase(),s=el("subject").value,y=dates.year;
     tagSet=s?info.subject_sets.map(t=>t.includes(s)):null;year=y===""?null:Number(y);
     min=el("likes").value===""?-Infinity:Number(el("likes").value);
@@ -228,6 +236,9 @@ async function main(){
       for(let i=0;i<n;i++){const yes=plot.live[i]&&active(i);plot.visible[i]=yes?1:0;if(yes)displayed++;}
     }
     back.hidden=!trail.length;
+    const saved=trail.some(entry=>entry.search);
+    el("semanticToggle").textContent=saved?"Search results":"Semantic search";
+    el("semanticToggle").classList.toggle("returning",saved);
     el("clearBranch").hidden=!tree?.branch;
     if(tree?.branch)el("clearBranch").textContent="Within "+tree.branch.name+" ×";
     clearHighlight.hidden=!plot.retained;
@@ -235,6 +246,8 @@ async function main(){
       (plot.retained.count?"":" · no matches")+" ×";
     el("colorKey").textContent=plot.context?"Lighter points belong to other clusters":
       plot.retained?.count?"Teal marks the highlighted cluster":"Color shows topic";
+    semantic?.sync(tab==="semantic");
+    if(plot.semantic)displayed=plot.semantic.visible;
     plot.upload("visible",plot.visible);labels.update(tree,layout);plot.draw();countText();limit=20;renderList();
     if(!topicOnly)topicMenu.refresh();
   }
@@ -245,6 +258,7 @@ async function main(){
   }
   function reset(){
     clearTimeout(timer);querySeq++;queryStatus="";matches=null;dismiss();
+    semantic?.reset();if(tab==="semantic")tab="tree";validDates=["",""];
     for(const id of ["query","topic","subject","year","likes","maxLikes"])el(id).value="";
     dates.reset();outline.clearSearch();outline.invalidate();returnTo(0,"reset");
   }
@@ -283,6 +297,41 @@ async function main(){
     else el("topic").value=titleFor(g);
     topicMenu.close();tab="topics";tabVisual();filter(true);
   }
+  // A result may lie outside the current branch, dates or literal lookup. Save the original
+  // selection and the last *applied* interval separately from any invalid draft in the inputs.
+  const filterFields=["subject","year","likes","maxLikes","query","dateFrom","dateTo"];
+  function snapshot(details=false){
+    return {k:tree?.k,branch:tree?.branch?.id??null,topic:el("topic").value,details,
+      outline:tab==="tree"?outline.snapshot():null,
+      follow:el("followZoom").checked,camera:plot.camera(),layout,tab,sel};
+  }
+  function leaveSearch(previous){
+    if(previous.tab!=="semantic")return;
+    previous.search={...semantic.capture(),validDates,matches,retained:plot.retained,
+      showOthers:showOthers.checked,showNames:el("showNames").checked,
+      fields:Object.fromEntries(filterFields.map(id=>[id,el(id).value]))};
+    matches=null;el("query").value=el("topic").value="";plot.retained=null;
+    if(previous.search.scope==="catalog"){
+      for(const id of ["subject","year","likes","maxLikes"])el(id).value="";
+      dates.reset();validDates=["",""];
+    }
+    if(previous.search.scope!=="branch")tree.pin(null);
+    ranking=null;outline.invalidate();
+  }
+  function restoreSearch(saved){
+    clearTimeout(timer);querySeq++;queryStatus="";
+    matches=saved.matches;plot.retained=saved.retained;validDates=saved.validDates;
+    showOthers.checked=saved.showOthers;el("showNames").checked=saved.showNames;
+    for(const id of filterFields)el(id).value=saved.fields[id];
+    restoringDates=true;
+    [el("dateFrom").value,el("dateTo").value]=validDates;
+    el("year").dispatchEvent(new Event("change"));
+    if(el("year").value==="custom"&&(validDates[0]!==saved.fields.dateFrom||validDates[1]!==saved.fields.dateTo)){
+      el("dateFrom").value=saved.fields.dateFrom;el("dateTo").value=saved.fields.dateTo;
+      el("dateFrom").dispatchEvent(new Event("input"));
+    }
+    restoringDates=false;
+  }
   // Split immediately before this node's merge, just as in the saved linkage.
   // https://maplibre.org/maplibre-gl-js/docs/examples/create-and-style-clusters/
   function openCluster(id,row,{paper,details=false}={}){
@@ -293,17 +342,16 @@ async function main(){
     if(fromTree&&tree.split===id&&paper===undefined){
       outline.render(tree,{locate:id});plot.frameCluster(displayed,"fit");return;
     }
-    const previous={k:tree?.k,branch:tree?.branch?.id??null,topic:el("topic").value,details,
-      outline:tab==="tree"?outline.snapshot():null,
-      follow:el("followZoom").checked,camera:plot.camera(),layout,tab,sel};
+    const previous=snapshot(details);
     function enter(){
+      leaveSearch(previous);
       trail.push(previous);dismiss();topicMenu.close();
       if(tree){tree.pin(id);el("topic").value="";}
       else el("topic").value=titleFor(id);
       if(previous.tab==="tree"&&!details){tab="tree";treeView={locate:id};}
       else tab=tree?.k===n?"papers":"topics";
       tabVisual();el("side").scrollTop=0;filter(true);
-      plot.frameCluster(displayed,fromTree||details?"fit":"in",row);
+      plot.frameCluster(displayed,fromTree||details||previous.search?"fit":"in",row);
       if(paper!==undefined){selectPaper(paper,true);return;}
       if(fromTree){
         el("treeList").querySelector("[aria-current]")?.focus({preventScroll:true});
@@ -333,16 +381,19 @@ async function main(){
       // Reveal the exact node once, even when the branch was opened from Topics.
       // Later renders keep the highlight without fighting the reader's scroll.
       treeView={restore:!clear&&previous.outline,locate:plot.retained?.id};
-      if(plot.retained)tab="tree";
-      else if(previous)tab=previous.tab;
+      if(previous?.search&&!clear){restoreSearch(previous.search);tab="semantic";}
+      else if(plot.retained)tab="tree";
+      else if(previous)tab=previous.search?"tree":previous.tab;
       tabVisual();filter();
       if(previous&&!center){
         if(previous.layout===layout&&previous.camera.spatial===Boolean(plot.spatial))
           plot.restoreCamera(previous.camera);
+        else if(previous.search&&!clear)restoreProjection(previous);
         else plot.fitVisible(displayed);
       }
       if(!clear&&previous.sel>=0&&plot.visible[previous.sel])selectPaper(previous.sel);
-      if(previous||center)plot.canvas.focus({preventScroll:true});
+      if(!clear&&previous.search)semantic.restore(previous.search);
+      else if(previous||center)plot.canvas.focus({preventScroll:true});
     }
     // Resume automatic resolution at the retained zoom. A manual cut chosen
     // inside the branch already cleared tree.split and should stay in place.
@@ -398,7 +449,7 @@ async function main(){
     if(more)body.append(button("More topics","more",()=>{limit+=40;renderList();}));
   }
   async function renderList(){
-    if(sel>=0 || queryStatus)return;
+    if(sel>=0 || queryStatus || tab==="semantic")return;
     const ticket=++renderSeq,side=el("side"),body=document.createDocumentFragment();
     try{
       if(tab==="tree"&&tree){
@@ -463,6 +514,12 @@ async function main(){
   async function selectPaper(i,focus=false){
     if(queryStatus)return;
     hierarchy?.cancelVisit();
+    if(tab==="semantic"){
+      const previous=snapshot();
+      previous.paperVisit=true;
+      leaveSearch(previous);trail.push(previous);
+      tab="papers";tabVisual();filter();
+    }
     const ticket=++renderSeq;sel=i;plot.selected=i;tab="papers";tabVisual();
     if(focus&&plot.live[i]&&plot.visible[i]){
       plot.focusPaper(i);
@@ -472,7 +529,10 @@ async function main(){
       const paper=await api.paper(i,"details");if(ticket!==renderSeq)return;
       const body=document.createDocumentFragment();
       const heading=node("h2",paper.title);heading.dataset.row=i;
-      body.append(button("← Back to results","textbutton",()=>{dismiss();renderList();}),heading,
+      body.append(button("← Back to results","textbutton",()=>{
+        if(trail.at(-1)?.paperVisit){back.click();return;}
+        dismiss();renderList();
+      }),heading,
         node("p",paper.authors.join(", "),"paper-meta"),node("p",[paper.date,likeCount(paper.likes),paper.paper_id].join(" · "),"paper-meta"),
         link("Open on alphaXiv ↗",alphaLink(paper.paper_id)),node("p",paper.subjects.join(" · "),"paper-meta"),
         tree?paperPath(i,paper):button(titleFor(paper.cluster),"textbutton",()=>pickTopic(paper.cluster)));
@@ -481,6 +541,7 @@ async function main(){
                   node("h3","Closest papers in the original embeddings"));
       const companion=node("div");body.append(companion);
       side.replaceChildren(body);side.scrollTop=0;
+      if(trail.at(-1)?.paperVisit)side.firstChild.focus({preventScroll:true});
       const neighbors=await Promise.all(paper.neighbors.map(paperButton));
       if(ticket===renderSeq)companion.replaceChildren(...neighbors);
     }catch(error){if(ticket===renderSeq)side.replaceChildren(node("p",error.message));}
@@ -509,7 +570,11 @@ async function main(){
     else if(plot.visible[id])selectPaper(id,true);
     else openCluster(tree.parents[id],undefined,{paper:id});
   });
-  const dates=installDateRange(()=>{dismiss();filter();},async()=>{
+  const dates=installDateRange(()=>{
+    if(restoringDates)return;
+    validDates=[el("dateFrom").value,el("dateTo").value];
+    dismiss();filter();
+  },async()=>{
     publicationDays=await readPublicationDays(edition,api);
   });
   const customYear=el("year").querySelector('[value="custom"]');
@@ -523,12 +588,36 @@ async function main(){
     dismiss();filter(true);
   },api);
   el("clearBranch").onclick=clearBranch;
+  // Keep the search modules and provider controls out of the initial map load.
+  const semanticToggle=el("semanticToggle");
+  semanticToggle.addEventListener("click",async event=>{
+    const saved=trail.findIndex(entry=>entry.search);
+    if(saved>=0){event.stopImmediatePropagation();returnTo(saved);return;}
+    if(semantic||!tree)return;
+    semanticToggle.disabled=true;
+    try{
+      const {installSemantic}=await import("./semantic-ui.js");
+      if(!tree)return;
+      semantic=installSemantic({tree,edition,catalog:api,plot,labels,
+        eligible:{includes:metadataMatch,signature:()=>[el("subject").value,year,min,max,...validDates]},
+        activate:show=>showTab(show?"semantic":"tree"),refresh:()=>filter(true),
+        open:(id,target)=>{
+          target.focus({preventScroll:true});
+          if(id<tree.n)selectPaper(id,true);else openCluster(id);
+        },
+        level:k=>hierarchy.manual(k)});
+      semanticToggle.onclick();
+    }catch(error){el("cutMessage").textContent="Could not open semantic search. "+error.message;}
+    finally{semanticToggle.disabled=false;}
+  });
   function changeCut(next,pick){
     const single=next?.k===n;
     topicMenu.close();
     if(tree!==next)trail.length=0;
     if(tree!==next||single)el("topic").value="";
     tree=next;
+    semanticToggle.hidden=!tree||!edition.semantic;
+    if(!tree){semantic?.reset();if(tab==="semantic")tab="topics";}
     el("modeLabel").textContent=tree?"Multiscale clustering":"Original HDBSCAN topics";
     el("subtitle").textContent=tree?
       fmt(n)+" papers across all subjects. Zoom in for finer topics or select a cluster to explore its branches.":catalogSummary;
@@ -551,9 +640,13 @@ async function main(){
   el("reset").onclick=reset;
   function showTab(next){
     firstTree=false;
+    const switching=tab==="semantic"||next==="semantic";
+    if(next==="semantic"&&queryStatus){clearTimeout(timer);querySeq++;queryStatus="";}
     if(next==="tree"&&sel>=0)treeView={locate:tree.lowerPairs?sel:tree.base[sel]};
-    dismiss();tab=next;tabVisual();renderList();
+    dismiss();tab=next;tabVisual();
+    if(switching)filter(true);else renderList();
   }
+  el("semanticTab").onclick=()=>showTab("semantic");
   el("treeTab").onclick=()=>showTab("tree");
   el("paperTab").onclick=()=>showTab("papers");
   el("topicTab").onclick=()=>showTab("topics");
@@ -604,6 +697,18 @@ async function main(){
     plot.dimension(three,xyz);
     if(first&&displayed>0&&displayed<n)plot.fitVisible(displayed);
     score();viewControls();
+  }
+  // A result can be explored in another projection. Restore the original camera only
+  // after its coordinates are active, never on a projection the user chose in the meantime.
+  async function restoreProjection(previous){
+    if(layout!==previous.layout){
+      el("projection").value=previous.layout;
+      await el("projection").onchange();
+    }
+    if(tab!=="semantic"||layout!==previous.layout)return;
+    if(Boolean(plot.spatial)!==previous.camera.spatial)await setDimension(previous.camera.spatial);
+    if(tab==="semantic"&&layout===previous.layout&&Boolean(plot.spatial)===previous.camera.spatial)
+      plot.restoreCamera(previous.camera);
   }
   el("mode2").onclick=()=>setDimension(false);el("mode3").onclick=()=>setDimension(true);
   el("projection").onchange=async()=>{
