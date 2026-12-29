@@ -4,6 +4,7 @@ from shutil import copyfile
 
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.patches import Wedge
+import numpy as np
 from PIL import Image
 from pypdf import PdfReader
 import pytest
@@ -18,7 +19,7 @@ def evidence(tmp_path):
     """Simulate a clean checkout containing only the published paper inputs and browser tree."""
     folder = tmp_path / "results" / SNAPSHOT
     folder.mkdir(parents=True)
-    for name in (*INPUTS, "upper.bin.gz"):
+    for name in (*INPUTS, "upper.bin.gz", "field-maps.npz"):
         copyfile(RESULTS / SNAPSHOT / name, folder / name)
     return folder
 
@@ -44,6 +45,19 @@ def test_radial_tree_uses_the_opening_groups_and_real_children(evidence):
 
     assert visit(tree.root) == len(tree.tips)
     assert reached == set(tree.children) | tree.tips
+
+
+def test_field_maps_count_every_paper_once_in_a_common_frame(evidence):
+    from atlas.multiscale_tree import read_tree
+    tree = read_tree(evidence, read_study(evidence))
+    assert tree.maps.keys() == tree.fields.keys()
+    for node, grid in tree.maps.items():
+        assert grid.sum() == tree.fields[node]["papers"]
+    assert len({grid.shape for grid in tree.maps.values()}) == 1
+    path = evidence / "field-maps.npz"
+    np.savez_compressed(path, **{str(node): grid * 0 for node, grid in tree.maps.items()})
+    with pytest.raises(ValueError, match="field"):
+        read_tree(evidence, read_study(evidence))
 
 
 def test_invalid_tree_cannot_overwrite_a_publication(evidence, tmp_path):
@@ -85,6 +99,13 @@ def test_each_field_is_named_outside_its_own_arc_in_both_layouts(evidence):
         arcs = [p for p in ax.patches if isinstance(p, Wedge)]
         labels = {t.get_gid(): t for t in ax.texts if t.get_gid()}
         leaders = {line.get_gid(): line for line in ax.lines if line.get_gid()}
+        images = {im.get_gid(): im for im in ax.images}
+        assert set(images) == {f"map-{node}" for node in expected}
+        for im in images.values():
+            frame = im.get_window_extent(renderer)
+            assert not any(frame.overlaps(t.get_window_extent(renderer)) for t in ax.texts)
+            assert not any(frame.overlaps(other.get_window_extent(renderer))
+                           for other in images.values() if other is not im)
         assert len(arcs) == len(labels) == len(leaders) == len(expected)
         for node, name in expected.items():
             label, line = labels[f"field-{node}"], leaders[f"leader-{node}"]
