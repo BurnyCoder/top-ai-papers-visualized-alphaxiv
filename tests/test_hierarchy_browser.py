@@ -883,14 +883,16 @@ def test_clear_branch_centers_the_innermost_filtered_cluster(hierarchy_url, view
     page.locator("#subject").select_option("cs.AI")
     page.locator("#likes").fill("1600")
     expect(page.locator("#count")).to_have_text("1 visible")
+    before = float(canvas.get_attribute("data-zoom"))
     canvas.press("+")
+    page.wait_for_function("old => Number(document.querySelector('#canvas').dataset.zoom) > old", arg=before)
     canvas.press("ArrowRight")
     canvas.press("ArrowUp")
-    page.wait_for_function("Number(document.querySelector('#canvas').dataset.zoom) > 2")
     zoom = canvas.get_attribute("data-zoom")
     clear = page.locator("#clearBranch")
     clear.tap() if touch else clear.click()
-    expect(page.locator("#count")).to_have_text("2 visible")
+    # Rows 9, 24 and 39 match across the whole catalog.
+    expect(page.locator("#count")).to_have_text("3 visible")
     expect(clear).to_be_hidden()
     expect(page.locator("#branchBack")).to_be_hidden()
     expect(page.locator("#followZoom")).to_be_checked()
@@ -927,7 +929,8 @@ def test_clear_branch_centers_projected_members_at_the_current_scale(hierarchy_u
     # Fit all eight explicitly, then pan away. The scale must survive clearing.
     canvas.press("Home")
     canvas.press("Shift+ArrowLeft")
-    page.wait_for_function("Number(document.querySelector('#canvas').dataset.zoom) > 1")
+    # In 3D the first fit can already exceed 1 before the rotated Home fit is painted.
+    page.evaluate("() => new Promise(requestAnimationFrame)")
     zoom = canvas.get_attribute("data-zoom")
     if projection == "3d":
         page.locator("#clearBranch").press("Enter")
