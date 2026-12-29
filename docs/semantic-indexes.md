@@ -83,10 +83,13 @@ uses the local archive. `--location root` and `--location all` test the two
 published entry points. `--full` selects original float32 coordinates and
 `--phone` emulates a small touch screen. This check is restricted to free models.
 Each fresh browser can download the entire selected index, so check the size first.
+The check pauses a download after a verified block when possible, resumes, then
+compares both ranked lists on repeat queries. Public repeats run offline in the
+same tab. Use the optional psutil dependency to sample browser memory.
 
 ```powershell
-uv run --no-sync python scripts/check_semantic_viewer.py --model english
-uv run --no-sync python scripts/check_semantic_viewer.py --model multilingual
+uv run --with psutil --no-sync python scripts/check_semantic_viewer.py --model english
+uv run --with psutil --no-sync python scripts/check_semantic_viewer.py --model multilingual
 uv run --no-sync python scripts/semantic_report.py
 ```
 

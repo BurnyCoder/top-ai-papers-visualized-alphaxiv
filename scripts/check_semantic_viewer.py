@@ -3,7 +3,7 @@ from contextlib import contextmanager
 import argparse
 import os
 import re
-from threading import Thread
+from threading import Event, Thread
 from time import perf_counter
 from urllib.parse import urlsplit
 
@@ -12,6 +12,7 @@ from playwright.sync_api import sync_playwright, expect
 from atlas.hierarchy import SNAPSHOT
 from atlas.io import LOG, PAGES, RESULTS, ROOT, now, save_json, start_log
 from atlas.semantic_local import prepare, serve
+from check_semantic_worker import describe_host, memory_sample
 
 # Qualitative examples fixed before opening the catalog. No reader-supplied text,
 # authorization values, request logs, real paid connections or external uploads.
@@ -54,6 +55,49 @@ def top_rows(page):
       })))""")
 
 
+def prepare_index(page, result):
+    """Measure the download separately. Stop after a complete block, then resume."""
+    download = page.locator("#semanticDownload")
+    start = perf_counter()
+    download.click()
+    page.wait_for_function("""() => /files · [1-9]/.test(document.querySelector('#semanticStatus').textContent)
+        || document.querySelector('#semanticPanel').ariaBusy === 'false'""", timeout=600_000)
+    tick = perf_counter()
+    # A cached transfer can finish between two Playwright actions.
+    if page.evaluate("""() => {
+        const pause=document.querySelector('#semanticCancel');
+        if (pause.hidden) return false;
+        pause.click();
+        return true;
+    }"""):
+        expect(download).to_have_text("Resume download", timeout=60_000)
+        result.update(pause_seconds=perf_counter()-tick, partial=page.locator("#semanticSize").inner_text())
+        LOG.info("Resuming after %s", result["partial"])
+        download.click()
+    page.wait_for_function("""() => document.querySelector('#semanticPanel').ariaBusy === 'false'""",
+                           timeout=3_600_000)
+    expect(page.locator("#semanticStatus")).to_have_text("Index ready.")
+    expect(page.locator("#semanticSize")).to_contain_text("installed")
+    result["download_seconds"] = perf_counter()-start
+    LOG.info("Index ready after %.1f seconds", result["download_seconds"])
+
+
+def repeat(page, result, public):
+    """Alternate warm queries. Check already displayed results again without external access."""
+    if public:
+        page.context.set_offline(True)
+    result.update(warm_seconds=[], repeated_offline=public)
+    for query in result["queries"]:
+        page.locator("#semanticQuery").fill(query["text"])
+        start = perf_counter()
+        page.locator("#semanticSubmit").click()
+        wait(page)
+        result["warm_seconds"].append(perf_counter()-start)
+        for observed, kind in zip(top_rows(page), ("papers", "clusters"), strict=True):
+            if [r["id"] for r in observed] != [r["id"] for r in query[kind]]:
+                raise ValueError(f"Different {kind} on repeat search")
+
+
 def inspect(page, args, folder, name):
     toggle = page.locator("#semanticToggle")
     expect(toggle).to_be_visible(timeout=180_000)
@@ -72,6 +116,8 @@ def inspect(page, args, folder, name):
         page.locator("#semanticFiles").set_input_files(path, timeout=120_000)
         expect(page.locator("#semanticStatus")).to_contain_text("verified", timeout=1_800_000)
         result["file_check_seconds"] = perf_counter()-started
+    else:
+        prepare_index(page, result)
     for i, query in enumerate(QUERIES[args.model]):
         LOG.info("Submitting %s on device", query)
         page.locator("#semanticQuery").fill(query)
@@ -110,6 +156,7 @@ def inspect(page, args, folder, name):
         result["filtered"] = top_rows(page)
         page.locator("#likes").fill("")
         wait(page)
+    repeat(page, result, args.location != "local")
     return result
 
 
@@ -126,10 +173,12 @@ def main():
         name += "-phone"
     start_log(name)
     result = dict(snapshot=SNAPSHOT, model=args.model, full=args.full, location=args.location,
-                  phone_emulation=args.phone, started=now(), passed=False)
+                  phone_emulation=args.phone, started=now(), passed=False, host=describe_host())
     errors, blocked = [], []
     with viewer(folder, args.location) as url, sync_playwright() as pw:
         browser = pw.chromium.launch(channel=os.getenv("ATLAS_BROWSER_CHANNEL", "msedge" if os.name == "nt" else "chromium"))
+        done, readings = Event(), []
+        sampler = None
         try:
             page = browser.new_page(viewport=dict(width=390, height=844) if args.phone else dict(width=1536, height=960),
                                     has_touch=args.phone, is_mobile=args.phone)
@@ -145,12 +194,20 @@ def main():
             page.on("pageerror", lambda e: errors.append(str(e)[:250]))
             result.update(browser=browser.version, viewport=page.viewport_size, url=url)
             page.goto(url, wait_until="domcontentloaded")
+            cdp = browser.new_browser_cdp_session()
+            pids = [p["id"] for p in cdp.send("SystemInfo.getProcessInfo")["processInfo"]]
+            sampler = Thread(target=memory_sample, args=(pids, done, readings), daemon=True)
+            sampler.start()
             result.update(inspect(page, args, folder, name))
             result.update(storage=page.evaluate("async()=>navigator.storage.estimate()"))
             if errors or blocked:
                 raise RuntimeError("Unexpected browser error or blocked network request")
             result["passed"] = True
         finally:
+            done.set()
+            if sampler:
+                sampler.join()
+            result.update(sampled_browser_rss_bytes=max(readings, default=None))
             result.update(finished=now(), page_errors=errors, blocked_hosts=blocked)
             save_json(folder/(name+".json"), result)
             browser.close()
