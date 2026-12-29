@@ -144,6 +144,7 @@ def test_multiscale_home_and_original_edition(tmp_path, viewer):
             assert "tree" in alt and "clusters" in alt
             expect(page.locator('meta[name="twitter:image:alt"]')).to_have_attribute("content", alt)
             with Image.open(ROOT / "docs/images/multiscale-social.png") as card:
+                assert alt == card.info["Description"]
                 for dim, pixels in zip(("width", "height"), card.size, strict=True):
                     expect(page.locator(f'meta[property="og:image:{dim}"]')).to_have_attribute("content", str(pixels))
             assert preview.startswith(PAGES) and (ROOT / "docs" / preview.removeprefix(PAGES)).is_file()
