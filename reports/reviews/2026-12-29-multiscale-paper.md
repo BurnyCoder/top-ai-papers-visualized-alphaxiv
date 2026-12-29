@@ -1,0 +1,25 @@
+# Scientific and publication review of the multiscale paper
+
+29 December 2026 · [Hierarchy protocol](../posthoc/2026-12-27-hierarchy.md) · [Run order](../planned-runs.md) · [Original full-catalog study](../all/preregistration.md)
+
+This revision changes how the results are presented. All results were public before the revision. The original projection hypothesis, the later exploratory hierarchy protocol, the failed labeling attempts and the deferred sensitivity runs retain their status. No new analysis, fit, inference or tuning is planned.
+
+## Checks specified before drafting
+
+- Trace the number of papers, connected components, binary merges, assignment counts and released file checksums to the same snapshot. Require a complete tree and verify that both displayed child counts sum to their parent.
+- Reapply the published cut selection rule to the saved pilot rows. Keep every attempted cut in the paper. Report disjoint audit scores separately from selection scores. Distinguish the lexical test from judgments by readers and from production retries.
+- Check every share against its numerator and denominator where supplied. Use the same papers and represented group count for the HDBSCAN comparison. Report tag coverage, pair weights and the direction of the unfavorable comparison. Keep the display projection and neighbor support separate.
+- Keep a byte-identical copy of the previous main PDF at the original edition's new address. Preserve its summary, figures, protocol, other editions, the full-catalog seed report and the technical supplement. Confirm that rebuilding a threshold edition cannot overwrite the new paper.
+- Regenerate the main paper twice from small public records. Inspect rendered figures and tables, PDF links and metadata. Follow the main and historical links through the deployed website. Verify the downloadable copy against the build.
+
+## Findings
+
+**Tree and example.** The [release hashes](../../results/2026-11-30-all/posthoc-hierarchy-release.json) matched the local download. I checked the child IDs, merge order and additive sizes, then followed parent pointers up to each cut independently of the export reader. The reconstructed memberships matched every row in the first partition and every preset column in the paths table. The automatic cut and its ancestors accounted for the complete name index. Both illustrated splits matched the merge table and [recorded browser view](../../results/2026-11-30-all/public-multiscale-home-verification.json). The repeated name on a parent and child illustrates why only the node ID is a reliable key.
+
+**Selection and naming.** Replaying the [decision rule](../../src/atlas/hierarchy_eval.py) on the [pilot](../../results/2026-11-30-all/posthoc-hierarchy-pilot.json) selected the published limit. Timing excluded finer cuts despite stronger lexical scores. The [audit](../../results/2026-11-30-all/posthoc-hierarchy-audit.json) excluded selection branches. Its text exclusions apply to naming evidence. The graph already incorporated those texts. A missing own label scores zero, while a missing alternative has zero cosine similarity and can make its partner easier to match. The [production retries](../../results/2026-11-30-all/posthoc-hierarchy-names.json) do not replace failed audit predictions. The separate intervals cannot establish a difference between naming methods.
+
+**Interpretation.** I recomputed the reported agreement fractions and mean neighbor support from the saved counts. On the [earlier assigned population](../../results/2026-11-30-all/display-seed.json) the hierarchy had lower shared-subject agreement. Matching the population and represented group count leaves different pairs and group sizes. The paper reports both denominators. Complete nesting follows from the tree structure. Neither this property nor support from the fitted graph establishes subject accuracy or usefulness to readers. The [original seed schedule](../../results/2026-11-30-all/seed-schedule.json) remains deferred.
+
+**Reproduction and preservation.** An isolated [offline build](../../docs/reproduce.md#rebuild-the-multiscale-paper) from the tracked records and map image reproduced the [paper](../paper.pdf), [website PDF](../../docs/paper.pdf) and [summary](../summary.md) byte for byte. I inspected each rendered page, checked link rectangles and resolved repository links. The [previous paper](../over-100/paper.pdf) matches the former primary PDF byte for byte. Rebuilding that edition in a temporary directory reproduced its text and left both new PDFs, the main summary and both map entry pages unchanged. The earlier epoch comparison depends on the [cross-edition control](../../results/2026-11-26-over-20/posthoc-subsample.json). Omitting it in a trial build removed the comparison, so the guide now calls out this input.
+
+[Publication regression tests](../../tests/test_multiscale_paper.py) · [Browser routes](../../tests/test_hierarchy_browser.py) · [Evidence checks](../../src/atlas/multiscale_evidence.py)

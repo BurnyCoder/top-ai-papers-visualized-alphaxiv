@@ -119,6 +119,8 @@ def test_progress_selection_production_and_disjoint_audit(snapshot):
     readme = (repo / "README.md").read_text(encoding="utf-8")
     assert readme.count(FIRST) == readme.count(TREE) == 1
     assert f"[Open the multiscale map]({PAGES})" in readme
+    assert "[Read the paper](reports/paper.pdf)" in readme.split("Explore **")[0]
+    assert "[Research paper](../../../../reports/paper.pdf)" in summary
     assert "2,000,000 papers" in readme and "50,000 clusters" in readme
     assert "100,000" in readme and "individual papers" in readme
     assert readme.index("Open the multiscale map") < readme.index("76.00%")

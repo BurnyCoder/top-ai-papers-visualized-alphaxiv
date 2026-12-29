@@ -2,7 +2,7 @@
 from pathlib import Path
 import pyarrow.parquet as pq
 
-from .io import HUB, PACKAGE, file_hash, read_json, save_json
+from .io import HUB, PACKAGE, PAGES, file_hash, read_json, save_json
 from .publication_dates import write_date_index
 from .web_assets import install_assets
 
@@ -18,7 +18,8 @@ def install_viewer(target: Path):
                             full/"full.css", full/"data.js", full/"ranking.js",
                             full/"hierarchy-data.js", full/"hierarchy.js", full/"orbit.js", full/"plot.js",
                             full/"map-labels.js", full/"cluster-search.js", full/"cluster-tree.js",
-                            full/"explore.js", full/"index.html"], entries=entries)
+                            full/"explore.js", full/"index.html"], entries=entries,
+                   paper_href="../paper.pdf" if entries else PAGES+"paper.pdf")
     progress=(PACKAGE/"web"/"progress.html").read_text(encoding="utf-8")
     progress=progress.replace("'progress.json'",repr(HUB+"/resolve/main/studies/all/progress.json")).replace("3500)","60000)")
     (target/"progress.html").write_text(progress,encoding="utf-8",newline="\n")

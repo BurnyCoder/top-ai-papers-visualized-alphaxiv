@@ -144,6 +144,15 @@ def test_multiscale_home_and_original_edition(tmp_path, viewer):
             expect(page.locator("#treePanel")).to_be_visible()
             expect(page.locator("#count")).to_have_text("48 visible")
             expect(page.locator(".heading")).to_contain_text("Multiscale clustering")
+            paper = page.get_by_role("link", name="Research paper")
+            expect(paper).to_be_visible()
+            assert paper.evaluate("a=>a.href") == url + "paper.pdf"
+            if page.viewport_size["width"] <= 520:
+                # The selector sits above the links on phones. Include padding in both tap targets.
+                selector = page.locator("#edition").bounding_box()
+                for link in page.locator("header nav a").all():
+                    assert selector["y"] + selector["height"] <= link.bounding_box()["y"]
+            assert page.locator("#report").evaluate("a=>a.href") == url + "all/paper.pdf"
             assert page.locator(".brand").evaluate("a=>a.href") == url
             assert page.locator('a[href="progress.html"]').evaluate("a=>a.href") == url + "all/progress.html"
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -156,6 +165,7 @@ def test_multiscale_home_and_original_edition(tmp_path, viewer):
             expect(page.locator("#edition")).to_have_value("100")
             expect(page.locator("#likes")).to_have_value("101")
             assert page.locator("#csvDownload").evaluate("a=>a.href") == url + "papers.csv"
+            assert page.get_by_role("link", name="Research paper").evaluate("a=>a.href") == url + "over-100/paper.pdf"
             assert page.locator(".brand").evaluate("a=>a.href") == url
             page.locator("#paperTab").click()
             page.locator("#sideBody .row").first.click()

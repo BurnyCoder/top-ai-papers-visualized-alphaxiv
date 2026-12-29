@@ -13,9 +13,10 @@ LEAD = "**Nested topics for all papers · exploratory extension.**"
 BLOCK = "nested-topics"
 
 
-def _map_intro(data, pilot, download, guide):
+def _map_intro(data, pilot, download, guide, paper):
     """Keep the live map, scale limits and download consistent on GitHub and the Hub."""
-    return (f"**[Open the multiscale map]({PAGES})** · [Download the full tree and paper paths]({download}) · "
+    return (f"**[Open the multiscale map]({PAGES})** · **[Read the paper]({paper})** · "
+            f"[Download the full tree and paper paths]({download}) · "
             f"[Map guide]({guide})\n\n"
             f"Explore **{data['inputs']['count']:,} papers** from the alphaXiv snapshot in one searchable tree. "
             "Zoom in to split broad fields into finer topics. Every paper belongs to one cluster at each level.\n\n"
@@ -36,7 +37,8 @@ def card(path, data, pilot, receipt):
         text = text.replace(anchor, start+end+"\n\n"+anchor, 1)
     # Only migrate the original map link. Earlier release and data links remain intact.
     text = text.replace(f"[Original 100-like atlas]({PAGES})", f"[Original 100-like atlas]({PAGES}over-100/)")
-    intro = _map_intro(data, pilot, receipt["download"], f"{GITHUB}/blob/main/docs/hierarchy-map.md")
+    intro = _map_intro(data, pilot, receipt["download"], f"{GITHUB}/blob/main/docs/hierarchy-map.md",
+                       f"{HUB}/resolve/main/reports/paper.pdf")
     content = ("## Multiscale clustering of alphaXiv papers\n\n"
                f"{intro}\n\n"
                f"[![The paper map and searchable cluster tree after one zoom step]({PAGES}images/multiscale.png)]({PAGES})\n\n"
@@ -304,7 +306,8 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
             f"partition. {status}")
     links = f"[First partition]({first_url})"
     if download_url:
-        links = f"[Explore the map]({PAGES}) · {links} · [Full tree and paths]({download_url})"
+        links = (f"[Research paper]({ROOT}reports/paper.pdf) · [Explore the map]({PAGES}) · "
+                 f"{links} · [Full tree and paths]({download_url})")
     receipts = [f"[{label} · {r['completed']}]({RESULTS}posthoc-hierarchy{suffix}.json)"
                 for label, suffix, r in (("Fit", "", data), ("Pilot", "-pilot", pilot), ("Names", "-names", names),
                                          ("Audit", "-audit", audit)) if r]
@@ -355,7 +358,7 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
                         f"[Controls and screenshots]({ROOT}docs/hierarchy-map.md) · "
                         f"[Download checksums]({RESULTS}posthoc-hierarchy-release.json)")
     if download_url:
-        intro = _map_intro(data, pilot, download_url, "docs/hierarchy-map.md")
+        intro = _map_intro(data, pilot, download_url, "docs/hierarchy-map.md", "reports/paper.pdf")
         # Publish measured comparisons only when their disjoint audit has been released.
         score = audit["audit"]
         comparison = _table("Label source | Matching score (95% interval)",

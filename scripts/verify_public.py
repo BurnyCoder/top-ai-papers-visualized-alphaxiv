@@ -58,7 +58,7 @@ def main():
         count=public.get("paper_count") or len(public["papers"])
         assets.extend(f"abstracts/{i//size}.json" for i in range(0,count,size))
     def pages_asset(name):
-        route=threshold_route(manifest["threshold_exclusive"]) if name=="index.html" else edition
+        route=threshold_route(manifest["threshold_exclusive"]) if name in ("index.html","paper.pdf") else edition
         path=route/name
         with (ROOT/"docs"/path).open("rb") as stream:
             local=hashlib.file_digest(stream,"sha256").hexdigest()

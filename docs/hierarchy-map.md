@@ -1,5 +1,9 @@
 # Explore alphaXiv with multiscale clustering
 
+The [research paper](../reports/paper.pdf) follows a real branch through two
+splits and explains how the automatic zoom limit was selected. The
+[summary](../reports/summary.md) gives the main results and limitations.
+
 The [Paper Atlas homepage](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
 opens the full catalog in **Hierarchy** mode. Zoom in to split broad fields
 into finer topics, or choose a name to open its two subclusters. The **Atlas

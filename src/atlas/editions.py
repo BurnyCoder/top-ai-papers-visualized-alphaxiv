@@ -7,12 +7,12 @@ CAPPED = {10,20}
 
 
 def edition_path(threshold):
-    """Keep the original edition's reports and downloadable files at their historical paths."""
+    """Keep original data, figures and protocols at their historical paths."""
     return Path() if threshold == 100 else threshold_route(threshold)
 
 
 def threshold_route(threshold):
-    """All four filtered maps have their own entry pages, including the original edition."""
+    """Filtered maps, paper PDFs and summaries each have their own edition directory."""
     return Path(f"over-{threshold}")
 
 

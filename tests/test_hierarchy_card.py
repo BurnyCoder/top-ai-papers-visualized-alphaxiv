@@ -2,7 +2,7 @@
 import pytest
 
 from atlas.hierarchy_report import card
-from atlas.io import PAGES
+from atlas.io import HUB, PAGES
 
 
 def test_card_preserves_header_and_previous_editions(tmp_path):
@@ -20,6 +20,7 @@ def test_card_preserves_header_and_previous_editions(tmp_path):
     assert content.endswith("<!-- full-feed:open -->\nPreviously published.")
     assert content.count("## Multiscale clustering")==1 and "25,000" in content and "100,000" in content
     assert f"[Open the multiscale map]({PAGES})" in content
+    assert f"[Read the paper]({HUB}/resolve/main/reports/paper.pdf)" in content
     assert receipt["download"] in content
 
 

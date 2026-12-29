@@ -32,7 +32,9 @@ def install_web_assets(destination,names=None):
     paths=assets.iterdir() if names is None else (assets/name for name in names)
     # The original edition keeps its public data URLs, but a rebuild must leave the home map alone.
     entries = (destination / threshold_route(100),) if destination.name == "docs" else ()
-    install_assets(destination, sorted(paths, key=lambda p: (p.name=="index.html", p.name=="atlas.js")), entries=entries)
+    paper = (threshold_route(100)/"paper.pdf").as_posix() if entries else "paper.pdf"
+    install_assets(destination, sorted(paths, key=lambda p: (p.name=="index.html", p.name=="atlas.js")),
+                   entries=entries, paper_href=paper)
 
 
 def color_for(group):
@@ -139,7 +141,8 @@ def reports(folder,manifest,evaluation,clusters,embedding,new_above=None):
     n=manifest["count"];first,last=manifest["passes"][-2:]
     threshold=manifest["threshold_exclusive"]
     edition=edition_path(threshold)
-    report=ROOT/"reports"; publication=report/edition
+    report=ROOT/"reports"; publication=report/threshold_route(threshold)
+    protocol=report/edition/"preregistration.md"
     # Published links point at the tracked repository copy (results/<snapshot>), wherever the local
     # working copy lives (ATLAS_RESULTS may be on another drive, where a relative path cannot exist).
     data_url=(ROOT/"results"/folder.name).relative_to(publication,walk_up=True).as_posix()
@@ -231,12 +234,12 @@ The table describes seed {r['seed']}. The PCA and shuffled projections retain th
 
 The collection window was {manifest['started_at']} to {manifest['ended_at']}. The independent page sizes were {first['page_size']} and {last['page_size']}, taking {len(first['pages'])} and {len(last['pages'])} pages. The embedding matrix has {embedding['rows']:,} rows and {embedding['dimensions']:,} columns. The inputs contained {embedding['input_tokens']:,} tokens. {manifest['title_only']} papers used title-only input.{cache_note}
 
-{"".join(note+"\n\n" for note in (coverage_note,method_note) if note)}[Coverage audit]({data_url}/manifest.json) · [Per-seed results]({data_url}/evaluation.json) · [Research protocol](preregistration.md) · [Published dataset]({HUB})
+{"".join(note+"\n\n" for note in (coverage_note,method_note) if note)}[Coverage audit]({data_url}/manifest.json) · [Per-seed results]({data_url}/evaluation.json) · [Research protocol]({protocol.relative_to(publication,walk_up=True).as_posix()}) · [Published dataset]({HUB})
 """
     exp=report/"experiments"/folder.name;exp.mkdir(parents=True,exist_ok=True)
     save_bytes(publication/"summary.md",full.encode())
     save_bytes(exp/"experiment.md",(f"# Experiment · {folder.name}\n\n"+desc+"\n\n"+scoretable()+
-        f"\n\n[Methods and parameter choices]({(publication/'preregistration.md').relative_to(exp,walk_up=True).as_posix()}) · [Per-seed records](../../../results/"+folder.name+"/evaluation.json)\n").encode())
+        f"\n\n[Methods and parameter choices]({protocol.relative_to(exp,walk_up=True).as_posix()}) · [Per-seed records](../../../results/"+folder.name+"/evaluation.json)\n").encode())
     learning=(f"# Learnings · {folder.name}\n\nThe strict cutoff by rank included {first['excluded_blogs']} externally marked posts. "
              "Checking each record’s type reconciled the feed rank and the paper count.\n\n"
              f"UMAP’s {change} gain measures local neighborhood fidelity. The lost-neighbor fraction motivates the separate recommendation list. "
@@ -260,7 +263,8 @@ The collection window was {manifest['started_at']} to {manifest['ended_at']}. Th
     # The cross-edition experiment index is generated with the README tables (readme.experiment_index).
     marker="results" if threshold==100 else f"results-over-{threshold}"
     block=desc+"\n\n![Map and largest topics](reports/figures/atlas.png)\n\n"+scoretable()+"\n\n[All seed results and cluster examples](reports/summary.md) · [Comparison figures](reports/figures/comparisons.png) · [Seed sensitivity](reports/figures/metrics.png)"
-    replace_block(ROOT/"README.md",marker,block.replace("](reports/","]("+publication.relative_to(ROOT).as_posix()+"/"))
+    block=block.replace("reports/summary.md",publication.relative_to(ROOT).as_posix()+"/summary.md")
+    replace_block(ROOT/"README.md",marker,block.replace("reports/figures/",(report/edition/"figures").relative_to(ROOT).as_posix()+"/"))
     return desc
 
 
@@ -270,7 +274,9 @@ def build(folder,progress):
     threshold=manifest["threshold_exclusive"]
     edition=edition_path(threshold)
     docs=ROOT/"docs"/edition;docs.mkdir(parents=True,exist_ok=True)
-    report=ROOT/"reports"/edition;figdir=report/"figures"
+    # Reserve both root paper paths for the full-catalog study, including on an old-edition rebuild.
+    report=ROOT/"reports"/threshold_route(threshold)
+    figdir=ROOT/"reports"/edition/"figures"
     if manifest["coverage"]!="verified" or census_digest(folder)!=manifest["content_sha256"]:
         raise ValueError("Snapshot membership or checksum failed verification")
     A=load_arrays(folder/"geometry.npz");labels=read_json(folder/"labels.json")
@@ -310,7 +316,7 @@ def build(folder,progress):
     comparison=folder/"comparison.json"
     make_paper(report/"paper.pdf",manifest,evaluation,clusters,figdir,read_json(comparison) if comparison.exists() else None,
                read_json(folder/"budget.json") if (folder/"budget.json").exists() else None,load_posthoc(folder))
-    shutil.copyfile(report/"paper.pdf",docs/"paper.pdf")
+    shutil.copyfile(report/"paper.pdf",ROOT/"docs"/threshold_route(threshold)/"paper.pdf")
     # Publish each fitted layout so readers can recompute seed statistics without rerunning UMAP.
     archive=folder/"seed-layouts.npz"
     seed_files={s:folder/"work"/f"seed-{s}.npz" for s in SEEDS}

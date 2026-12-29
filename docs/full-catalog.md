@@ -1,5 +1,9 @@
 # Reproducing the full-catalog census
 
+See the [multiscale research paper](../reports/paper.pdf) for the main study,
+or the [earlier projection report](../reports/experiments/2026-11-30-all/seed-42/paper.pdf)
+for the original display benchmark.
+
 The [multiscale map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
 opens with the searchable [cluster tree](hierarchy-map.md). The tree reuses
 the full catalog and its similarity graph. [Build the hierarchy](hierarchy.md),

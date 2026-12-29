@@ -3,8 +3,31 @@
 For the [multiscale homepage](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/),
 start with the [hierarchy pipeline](hierarchy.md). You can also
 [reconstruct any level](hierarchy-export.md) from the published tree without
-running the clustering or naming models. The instructions below cover the
-original like-filtered studies.
+running the clustering or naming models.
+
+## Rebuild the multiscale paper
+
+From a checkout with [uv](https://docs.astral.sh/uv/getting-started/installation/),
+install the locked dependencies and build the paper from the saved evidence.
+
+```powershell
+uv sync --frozen
+uv run --frozen atlas build --snapshot 2026-11-30-all --paper-only
+```
+
+The [builder](../src/atlas/multiscale_paper.py) writes the [research paper](../reports/paper.pdf),
+the [copy served on the website](paper.pdf) and the [short summary](../reports/summary.md).
+The command uses the [small JSON inputs](../src/atlas/multiscale_evidence.py) and the
+[captured map](images/hierarchy-zoom.png) in the repository. It checks the graph, release
+hashes, cut choice, branch counts and subject comparison before replacing the paper.
+After setup, it needs no network access, model, credentials or numerical archive.
+
+The [hierarchy supplement](../reports/experiments/2026-11-30-all/hierarchy/paper.pdf)
+and [seed-42 report](../reports/experiments/2026-11-30-all/seed-42/paper.pdf) remain separate.
+The [original paper](../reports/over-100/paper.pdf) and [summary](../reports/over-100/summary.md)
+are now under `reports/over-100/`. Its original data, figures and preregistration keep their paths.
+
+## Rebuild the earlier editions
 
 Commands read snapshot folders from `ATLAS_RESULTS` when it is set in the environment or in `.env`, and from `./results` otherwise. The download commands below write into `./results`. With `ATLAS_RESULTS` set to a folder named `results`, pass that folder's parent as `--local-dir` instead of `.`. A results folder on another drive is supported: published reports still link to the tracked `results/<snapshot>/` files on GitHub.
 
@@ -70,7 +93,9 @@ uv run atlas build --snapshot 2026-11-26
 uv run python -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
-Open [the original map](http://127.0.0.1:8000/over-100/). Its data and paper keep their original URLs. The [home page](http://127.0.0.1:8000/) opens the [multiscale map](hierarchy-map.md). The offline build validates the snapshot, generates the table, figures, PDF and static map, and checks their paper IDs. Exact cached vectors enable independent neighbor and projection analyses. UMAP's optimizer and library versions can affect numerical reproductions.
+Open [the original map](http://127.0.0.1:8000/over-100/) or its [paper](http://127.0.0.1:8000/over-100/paper.pdf). The original data URLs still work. The [home page](http://127.0.0.1:8000/) and [main paper](http://127.0.0.1:8000/paper.pdf) cover the [multiscale map](hierarchy-map.md).
+
+The offline build validates the snapshot, generates the table, figures, PDF and static map, and checks their paper IDs. To reproduce the exploratory epoch comparison, keep the [control from the over-20 study](../results/2026-11-26-over-20/posthoc-subsample.json) under the same results root. Exact cached vectors enable independent neighbor and projection analyses. UMAP's optimizer and library versions can affect numerical reproductions.
 
 The same files are available by direct HTTPS. Save them under `results/2026-11-26/` in a checkout of the tagged source and run the build command above. [Source tag](https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv/tree/atlas-2026-11-26) · [embeddings.npy](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/atlas-2026-11-26/results/2026-11-26/embeddings.npy?download=true) · [geometry.npz](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/atlas-2026-11-26/results/2026-11-26/geometry.npz?download=true) · [seed-layouts.npz](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/atlas-2026-11-26/results/2026-11-26/seed-layouts.npz?download=true)
 
