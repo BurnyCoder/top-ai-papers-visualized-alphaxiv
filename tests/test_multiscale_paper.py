@@ -40,8 +40,9 @@ def test_catalog_paper_replays_receipts_and_preserves_every_edition(paper_repo):
     pdf = PdfReader(report)
     assert "Multiscale clustering" in pdf.metadata.title and "Burian" in pdf.metadata.author
     assert pdf.metadata.creation_date.date().isoformat() == "2026-12-29"
-    pages = [page.extract_text() for page in pdf.pages]
-    text = " ".join(" ".join(pages).split())
+    # A two-word phrase can wrap within one page. Keep page boundaries for abstract and disclosure checks.
+    pages = [" ".join(page.extract_text().split()) for page in pdf.pages]
+    text = " ".join(pages)
     assert len(pdf.outline) == len(pages) >= 6 and "Multiscale clustering" in pages[0] and "Abstract" in pages[0]
     assert "post hoc" in pages[0].lower() and "3,502,876" in pages[0]
     assert "OpenAI Codex" in pages[-1] and text.count("OpenAI Codex") == 1
