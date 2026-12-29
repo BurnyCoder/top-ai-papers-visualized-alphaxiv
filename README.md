@@ -101,13 +101,36 @@ The next two tables report the original projection and flat clustering study. Th
 
 ### Multiscale clustering
 
-[![A radial tree of alphaXiv papers. Colors trace broad fields out to the topic clusters at the tips.](reports/social.png)](reports/social.png)
+[![Circular tree of alphaXiv papers with each broad cluster named beside its outer arc. The names appear in clockwise order in the table below.](reports/social.png)](reports/social.png)
 
 [Download the X/Twitter image](reports/social.png) · [Explore the same tree on the map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [How to read the tree](docs/reproduce.md#rebuild-the-multiscale-graphics)
 
-[![Multiscale conference poster with a real split in the Large Language Models branch, timing measurements for automatic zoom, the cluster naming audit and the comparison with HDBSCAN](reports/poster.png)](reports/poster.pdf)
+[![Conference poster with the broad cluster names around the tree. The Large Language Models branch leads to a worked split, followed by the timing, naming and subject comparisons.](reports/poster.png)](reports/poster.pdf)
 
 [Open the print poster (PDF)](reports/poster.pdf) or [download the preview (PNG)](reports/poster.png). The blue branch shows how a broad name can miss some of the subjects inside it. The [post hoc study](reports/summary.md) also explains why the hierarchy can cover every paper while scoring lower than HDBSCAN on shared subjects.
+
+### Broad clusters on the circular tree
+
+Start at **Large Language Models** on the right and read clockwise. Each line connects a name to its branch. The arc shows how many topic clusters belong to that branch. The [opening map](results/2026-11-30-all/public-multiscale-home-verification.json) supplies the names and totals below.
+
+<!-- broad-clusters:start -->
+
+| Cluster name | Total likes | Papers |
+|---|---|---|
+| Large Language Models | 3,064,987 | 575,717 |
+| optimal control | 948,839 | 365,986 |
+| Wireless communication networks | 58,995 | 59,572 |
+| cell differentiation | 375,236 | 605,443 |
+| quantum field theory | 284,202 | 432,213 |
+| galaxy clusters | 219,072 | 286,910 |
+| spin dynamics in graphene | 359,000 | 426,969 |
+| discontinuous Galerkin methods | 213,663 | 229,828 |
+| Graphs of bounded degree | 312,681 | 520,159 |
+| Jacob's ladders | 43 | 79 |
+
+<!-- broad-clusters:end -->
+
+Local Qwen3.5 used a sample of each cluster's papers to name it. A name can describe only part of a broad cluster. [Search for a name on the map](docs/hierarchy-map.md#search-cluster-names) to explore its papers.
 
 ### Follow the split on the map
 

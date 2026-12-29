@@ -2,6 +2,8 @@
 
 See the [multiscale research paper](../reports/paper.pdf), [conference poster](poster.pdf)
 and [X/Twitter image](images/multiscale-social.png) for the main study.
+The [clockwise field list](../README.md#broad-clusters-on-the-circular-tree)
+matches the names around both trees and gives total likes and paper counts.
 [Rebuild the graphics](reproduce.md#rebuild-the-multiscale-graphics) from the published merges.
 The [earlier projection report](../reports/experiments/2026-11-30-all/seed-42/paper.pdf)
 describes the original display benchmark.

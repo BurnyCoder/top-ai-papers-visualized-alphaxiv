@@ -73,3 +73,5 @@ The [hierarchy protocol](posthoc/2026-12-27-hierarchy.md) specifies how to disti
 ## Poster and share formats · 29 December 2026
 
 Use the [NeurIPS 2026 main conference landscape dimensions](https://neurips.cc/Conferences/2026/PosterInstructions) for the print file. This is a size reference, with no claim of acceptance. Preserve [clear space around the QR symbol](https://www.qrcode.com/en/howto/code.html). For the share image, follow the [X single-photo guidance](https://help.x.com/en/using-x/posting-gifs-and-pictures) and specify the image type, dimensions and descriptive alternative text following [Open Graph](https://ogp.me/).
+
+Use the [W3C guidance on complex images](https://www.w3.org/WAI/tutorials/images/complex/) to pair a short description with the names in reading order. Verify that every label matches its node in the saved opening view and that the [rendered text bounds](https://matplotlib.org/stable/api/_as_gen/matplotlib.artist.Artist.get_window_extent.html) clear adjacent names and branches at both output sizes.

@@ -1,12 +1,15 @@
 """The primary poster and X image must depict the released tree without changing the seed study."""
+from math import cos, radians, sin
 from shutil import copyfile
 
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.patches import Wedge
 from PIL import Image
 from pypdf import PdfReader
 import pytest
 
 from atlas.hierarchy import SNAPSHOT
-from atlas.io import PAGES, RESULTS, ROOT
+from atlas.io import PAGES, RESULTS, ROOT, block_text
 from atlas.multiscale_evidence import INPUTS, read_study
 
 
@@ -51,6 +54,60 @@ def test_invalid_tree_cannot_overwrite_a_publication(evidence, tmp_path):
     assert not (tmp_path / "reports").exists() and not (tmp_path / "docs").exists()
 
 
+def test_field_key_uses_node_identity_even_if_browser_order_changes(evidence):
+    from atlas.multiscale_tree import read_tree
+
+    study = read_study(evidence)
+    original = read_tree(evidence, study).clockwise
+    study.view["tree"]["rows"].reverse()
+    assert read_tree(evidence, study).clockwise == original
+    original[-1]["name"] = " "
+    with pytest.raises(ValueError, match="name every field"):
+        read_tree(evidence, study)
+
+
+def test_each_field_is_named_outside_its_own_arc_in_both_layouts(evidence):
+    """Check actual text and leaders, including the field represented by one tip."""
+    from atlas.multiscale_graphics import Sheet, social
+    from atlas.multiscale_poster import poster
+    from atlas.multiscale_tree import read_tree
+
+    study = read_study(evidence)
+    tree = read_tree(evidence, study)
+    expected = {r["node"]: r["name"] for r in study.view["tree"]["rows"] if r["on_map"]}
+    board = Sheet(1960, 1260, (140/2.54, 90/2.54), "white")
+    poster(board, study, tree)
+    for page, dpi in ((board, 50.8), (social(study, tree), 100)):
+        # Use the actual font metrics instead of estimating widths from character counts.
+        page.fig.set_dpi(dpi)
+        renderer = FigureCanvasAgg(page.fig).get_renderer()
+        ax = page.ax
+        arcs = [p for p in ax.patches if isinstance(p, Wedge)]
+        labels = {t.get_gid(): t for t in ax.texts if t.get_gid()}
+        leaders = {line.get_gid(): line for line in ax.lines if line.get_gid()}
+        assert len(arcs) == len(labels) == len(leaders) == len(expected)
+        for node, name in expected.items():
+            label, line = labels[f"field-{node}"], leaders[f"leader-{node}"]
+            assert " ".join(label.get_text().split()) == name
+            box = label.get_window_extent(renderer)
+            assert page.fig.bbox.contains(*box.p0) and page.fig.bbox.contains(*box.p1)
+            assert not any(box.overlaps(t.get_window_extent(renderer)) for t in ax.texts if t is not label)
+            arc, = (p for p in arcs if p.get_gid() == f"arc-{node}")
+            cx, cy = arc.center
+            angle = radians((arc.theta1 + arc.theta2) / 2)
+            start, end = line.get_xydata()[[0, -1]]
+            radius = arc.r - arc.width/2
+            assert start == pytest.approx((cx+radius*cos(angle), cy+radius*sin(angle)))
+            # The leader stops just outside the text. The text must clear the full circle.
+            # Pad in display coordinates. Inverting the diagram's y-axis reverses the box height.
+            bounds = box.transformed(ax.transData.inverted())
+            pixels = .1 * arc.r * page.unit * dpi / 72
+            assert box.padded(pixels).contains(*ax.transData.transform(end))
+            dx = max(0, bounds.xmin-cx, cx-bounds.xmax)
+            dy = max(0, bounds.ymin-cy, cy-bounds.ymax)
+            assert dx**2 + dy**2 > arc.r**2
+
+
 def test_publication_is_reproducible_and_preserves_old_graphics(evidence, tmp_path):
     from atlas.multiscale_graphics import build
     folder = tmp_path / "reports"
@@ -70,6 +127,9 @@ def test_publication_is_reproducible_and_preserves_old_graphics(evidence, tmp_pa
     assert float(page.mediabox.width) == pytest.approx(140*72/2.54, abs=.01)
     assert float(page.mediabox.height) == pytest.approx(90*72/2.54, abs=.01)
     text = " ".join(page.extract_text().split())
+    names = [r["name"] for r in read_study(evidence).view["tree"]["rows"] if r["on_map"]]
+    for name in names:
+        assert name in text
     for term in ("Multiscale clustering", "3,502,876", "1,000", "25,000", "100,000", "49,999",
                  "Qwen3.5", "ParHAC", "575,717", "299,332", "276,385", "HDBSCAN", "75.63%", "78.01%",
                  "77.00%", "78.38%", "49.38%", "post hoc"):
@@ -84,6 +144,7 @@ def test_publication_is_reproducible_and_preserves_old_graphics(evidence, tmp_pa
             assert image.size == size and image.format == "PNG"
             assert "Multiscale clustering" in image.info["Title"]
             assert "3,502,876" in image.info["Description"]
+            assert all(name in image.info["Description"] for name in names)
             image.verify()
     assert len(first["social.png"]) < 5_000_000
     build(evidence, tmp_path)
@@ -99,3 +160,24 @@ def test_readme_leads_with_the_hierarchy_and_preserves_dated_images():
         primary = f"](reports/{png})](reports/{target})"
         assert readme.index("docs/images/multiscale.png") < readme.index(primary) < readme.index(f"]({archive}{png})")
     assert f"]({archive}poster.png)]({archive}poster.pdf)" in readme
+
+
+def test_readme_key_follows_the_circle_from_the_right(evidence):
+    """The printed key is readable in order even without the image."""
+    from atlas.multiscale_graphics import field_table
+    from atlas.multiscale_tree import read_tree
+    study = read_study(evidence)
+    tree = read_tree(evidence, study)
+    key = block_text((ROOT / "README.md").read_text(encoding="utf-8"), "broad-clusters")
+    assert key == field_table(tree)
+    expected = {r["node"]: r for r in study.view["tree"]["rows"] if r["on_map"]}
+    # Traverse the public left/right child order independently of the drawing routine.
+    def walk(node):
+        if node in expected:
+            return [node]
+        left, right = tree.children[node]
+        return walk(left) + walk(right)
+    order = walk(tree.root)
+    at = order.index(tree.focus)
+    rows = [expected[node] for node in order[at:] + order[:at]]
+    assert key.splitlines()[2:] == [f"| {r['name']} | {r['likes']:,} | {r['papers']:,} |" for r in rows]

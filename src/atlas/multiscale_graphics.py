@@ -7,7 +7,8 @@ from matplotlib.figure import Figure
 from matplotlib.patches import Circle
 from matplotlib.textpath import TextToPath
 
-from .io import LOG, save_bytes
+from .hierarchy_report import _table
+from .io import LOG, replace_block, save_bytes
 from .multiscale_evidence import read_study
 from .multiscale_pages import REVISION, title
 from .multiscale_tree import draw_tree, read_tree
@@ -62,21 +63,25 @@ class Sheet:
 def social(s, tree):
     """Use a landscape composition with a short message that survives a timeline thumbnail."""
     page = Sheet(1800, 900, (18, 9), NIGHT)
-    page.brand(78, 111, 40, MINT, LIGHT)
-    page.line(423, 77, 423, 118, "#517078", 2)
-    page.text(458, 109, "alphaXiv   /   Post hoc study", 28, "#C2D8D6")
-    page.text(78, 235, "MULTISCALE CLUSTERING", 35, MINT, bold=True)
-    page.text(74, 378, f"{s.n:,} papers", 113, LIGHT, serif=True, bold=True, limit=830)
-    page.text(74, 505, "in one tree", 134, MINT, serif=True, italic=True, limit=825)
-    page.text(80, 612, f"Zoom from {len(tree.fields):,} broad fields to {s.k:,} topics.",
-              37, LIGHT, limit=864)
-    page.text(80, 671, "Use the slider to reach individual papers.", 37, LIGHT, limit=864)
-    page.line(80, 748, 864, 748, "#3A6066", 2)
-    page.text(80, 815, f"{AUTHOR}   /   {AFFILIATION}", 28, "#C2D8D6", limit=830)
-    draw_tree(page.ax, tree, 1337, 409, 330, page.unit, BRIGHT, "#DCF9F3", NIGHT)
-    page.text(1337, 815, f"{len(tree.fields):,} field colors   /   {len(tree.tips):,} clusters shown",
-              28, "#C2D8D6", align="center")
+    page.brand(67, 103, 37, MINT, LIGHT)
+    page.line(377, 71, 377, 110, "#517078", 2)
+    page.text(405, 102, "alphaXiv  /  Post hoc study", 23, "#C2D8D6")
+    page.text(67, 245, "MULTISCALE CLUSTERING", 35, MINT, bold=True)
+    page.text(62, 399, f"{s.n:,}", 145, LIGHT, serif=True, bold=True, limit=670)
+    page.text(65, 503, "papers in one tree", 88, MINT, serif=True, italic=True, limit=675)
+    page.text(69, 618, f"Zoom from {len(tree.fields):,} fields to {s.k:,} topics.", 34, LIGHT, limit=665)
+    page.text(69, 672, "Use the slider for individual papers.", 34, LIGHT, limit=665)
+    page.line(69, 759, 692, 759, "#3A6066", 2)
+    page.text(69, 829, f"{AUTHOR}   /   {AFFILIATION}", 27, "#C2D8D6", limit=665)
+    draw_tree(page.ax, tree, 1253, 423, 274, page.unit, BRIGHT, "#DCF9F3", NIGHT, label_size=21)
+    page.text(1253, 860, f"{len(tree.tips):,} topic clusters shown", 26, "#C2D8D6", align="center")
     return page
+
+
+def field_table(tree):
+    """Provide a searchable key in the same order as the two circular diagrams."""
+    return _table("Cluster name | Total likes | Papers",
+                  [(r["name"], f"{r['likes']:,}", f"{r['papers']:,}") for r in tree.clockwise])
 
 
 def build(folder, repo):
@@ -86,9 +91,10 @@ def build(folder, repo):
     study = read_study(folder)
     tree = read_tree(folder, study)
     date = datetime.combine(REVISION, datetime.min.time(), tzinfo=timezone.utc)
-    description = (f"One tree for {study.n:,} alphaXiv papers. The {len(tree.fields)} colors show the opening "
-                   f"groups and the {len(tree.tips):,} tips represent topic clusters. "
-                   f"Automatic zoom reaches {study.k:,} clusters. The slider reaches individual papers.")
+    fields = ", ".join(r["name"] for r in tree.clockwise)
+    description = (f"One tree for {study.n:,} alphaXiv papers. The {len(tree.fields)} broad clusters clockwise "
+                   f"from the right are {fields}. The tree shows {len(tree.tips):,} topics. "
+                   f"Zoom to {study.k:,} topics or use the slider for individual papers.")
     info = {"Title": title(study), "Author": AUTHOR}
     # Keep vector labels selectable in PDF. Both backends use Matplotlib's bundled typefaces.
     # https://matplotlib.org/stable/users/explain/text/fonts.html
@@ -103,4 +109,11 @@ def build(folder, repo):
         save_bytes(repo / "reports" / name, image)
     save_bytes(repo / "docs/poster.pdf", pdf)
     save_bytes(repo / "docs/images/multiscale-social.png", share)
+    # The static viewer can be installed from the package without a paper archive.
+    viewer = repo / "src/atlas/full_web"
+    if viewer.is_dir():
+        save_bytes(viewer / "multiscale-alt.txt", (description + "\n").encode())
+    readme = repo / "README.md"
+    if readme.is_file():
+        replace_block(readme, "broad-clusters", field_table(tree), required=True)
     LOG.info("Rendered the poster and X image with %d illustrated topics from %s", len(tree.tips), folder)

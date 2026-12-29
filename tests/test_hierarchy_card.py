@@ -2,7 +2,7 @@
 import pytest
 
 from atlas.hierarchy_report import card
-from atlas.io import HUB, PAGES
+from atlas.io import GITHUB, HUB, PAGES
 
 
 def test_card_preserves_header_and_previous_editions(tmp_path):
@@ -23,6 +23,8 @@ def test_card_preserves_header_and_previous_editions(tmp_path):
     assert f"[Read the paper]({HUB}/resolve/main/reports/paper.pdf)" in content
     assert f"[Conference poster]({HUB}/resolve/main/reports/poster.pdf)" in content
     assert f"[X/Twitter image]({HUB}/resolve/main/reports/social.png)" in content
+    assert f"]({HUB}/resolve/main/reports/social.png)]({HUB}/resolve/main/reports/poster.pdf)" in content
+    assert f"{GITHUB}/blob/main/README.md#broad-clusters-on-the-circular-tree" in content
     assert receipt["download"] in content
 
 

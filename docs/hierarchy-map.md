@@ -3,9 +3,13 @@
 The [research paper](../reports/paper.pdf) follows a real branch through two
 splits and explains how the automatic zoom limit was selected. The
 [summary](../reports/summary.md) gives the main results and limitations.
-The [conference poster](poster.pdf) connects the highlighted branch to its
-children. The [X/Twitter image](images/multiscale-social.png) shows the
-same tree at the Topics preset.
+The [conference poster](poster.pdf) and [X/Twitter image](images/multiscale-social.png)
+label every **Fields** cluster around the circle. Follow a short line from a name
+to its arc. Each tip inside that arc represents one cluster at the **Topics** preset.
+The [clockwise list of names, total likes and paper counts](../README.md#broad-clusters-on-the-circular-tree)
+starts at **Large Language Models** on the right. Paste a name into
+[tree search](#search-cluster-names) to explore its branch. Names can repeat, so
+check the parent and paper count when several results match.
 
 The [Paper Atlas homepage](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
 opens the full catalog in **Hierarchy** mode. Zoom in to split broad fields

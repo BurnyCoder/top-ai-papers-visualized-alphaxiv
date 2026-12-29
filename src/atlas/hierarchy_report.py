@@ -38,14 +38,17 @@ def card(path, data, pilot, receipt):
         text = text.replace(anchor, start+end+"\n\n"+anchor, 1)
     # Only migrate the original map link. Earlier release and data links remain intact.
     text = text.replace(f"[Original 100-like atlas]({PAGES})", f"[Original 100-like atlas]({PAGES}over-100/)")
-    intro = _map_intro(data, pilot, receipt["download"], f"{GITHUB}/blob/main/docs/hierarchy-map.md",
-                       f"{HUB}/resolve/main/reports")
+    reports = f"{HUB}/resolve/main/reports"
+    intro = _map_intro(data, pilot, receipt["download"], f"{GITHUB}/blob/main/docs/hierarchy-map.md", reports)
     content = ("## Multiscale clustering of alphaXiv papers\n\n"
                f"{intro}\n\n"
                f"[![The paper map and searchable cluster tree after one zoom step]({PAGES}images/multiscale.png)]({PAGES})\n\n"
                "Select a cluster name to open its subclusters, ranked by total likes. "
                "Local Qwen3.5 named the automatic levels. Deeper splits use extracted terms. "
                "Choose **Original HDBSCAN** to see the earlier flat topics.\n\n"
+               f"[![Circular tree with each broad cluster named beside its branch]({reports}/social.png)]({reports}/poster.pdf)\n\n"
+               f"[Read the cluster names, total likes and paper counts in clockwise order]"
+               f"({GITHUB}/blob/main/README.md#broad-clusters-on-the-circular-tree).\n\n"
                f"[Reconstruct a cut]({GITHUB}/blob/main/docs/hierarchy-export.md) · "
                f"[Exploratory results and limitations]({GITHUB}/blob/main/{REPORT})")
     save_bytes(path, splice_block(text, BLOCK, content).encode())

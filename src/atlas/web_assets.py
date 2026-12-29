@@ -1,5 +1,6 @@
 """Install static viewer assets with LF line endings and content-versioned local references."""
 import hashlib
+from html import escape
 
 from .io import save_bytes
 
@@ -18,6 +19,10 @@ def install_assets(target, sources, *, entries=(), paper_href="paper.pdf"):
             content = content.replace("{{research_paper}}", paper_href)
             # The multiscale poster lives next to the primary paper, including for exported viewers.
             content = content.replace("{{research_poster}}", paper_href.removesuffix("paper.pdf")+"poster.pdf")
+            if "{{research_image_alt}}" in content:
+                # The shared description includes model-generated names inside quoted HTML attributes.
+                alt = source.with_name("multiscale-alt.txt").read_text(encoding="utf-8").strip()
+                content = content.replace("{{research_image_alt}}", escape(alt))
         for name, version in versions.items():
             ref = f"./{name}" if source.suffix == ".js" else name
             content = content.replace(f'"{ref}"', f'"{ref}?v={version}"')
