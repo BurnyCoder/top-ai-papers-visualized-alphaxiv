@@ -1,11 +1,11 @@
 // Map annotations use the current membership and visibility mask. The sample below
 // affects only label placement. Point rendering and the topic counts use every row.
-const sampleSize=32768;
+const sampleSize=32768,cellSize=24;
 
 function* anchors(plot,tree,retainedRows){
   // A mean of distant islands can land in empty space or inside a different topic.
   // Use a real member in a dense cell. Tie the grid to the projection so it pans with the map.
-  const cells=new Map(),size=24,columns=1+Math.ceil(plot.w/size);
+  const cells=new Map(),size=cellSize,columns=1+Math.ceil(plot.w/size);
   const [ax,ay]=plot.project(0),dx=(size-ax%size)%size,dy=(size-ay%size)%size;
   const n=plot.info.count,local=plot.localRows(sampleSize);
   const length=local?local.length:2**Math.ceil(Math.log2(n));
@@ -144,9 +144,12 @@ export class MapLabels {
       }
       for(const top of positions){
         const bottom=top+height;
-        if(!retained&&Math.abs(top+height/2-y)>2*height||top<6||bottom>plot.h-6||occupied.some(b=>
+        if((!retained&&Math.abs(top+height/2-y)>2*height)||top<6||bottom>plot.h-6||occupied.some(b=>
           left<b.right+gap&&right>b.left-gap&&top<b.bottom+gap&&bottom>b.top-gap))continue;
         occupied.push({left,right,top,bottom});
+        // Keep the highlighted paper and the rest of its cell available for
+        // picking. A competing name could otherwise cover the whole group.
+        if(retained)occupied.push({left:x-cellSize,right:x+cellSize,top:y-cellSize,bottom:y+cellSize});
         const label=old.get(id)||document.createElement("button");
         if(!label.isConnected){
           label.type="button";label.textContent=text;label.dataset.node=id;

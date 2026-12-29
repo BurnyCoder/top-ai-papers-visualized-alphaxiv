@@ -229,6 +229,7 @@ async function main(){
     clearHighlight.hidden=!plot.retained;
     if(plot.retained)clearHighlight.textContent="Highlighted · "+plot.retained.name+
       (plot.retained.count?"":" · no matches")+" ×";
+    el("colorKey").textContent=plot.retained?.count?"Teal marks the highlighted cluster":"Color shows topic";
     plot.upload("visible",plot.visible);labels.update(tree,layout);plot.draw();countText();limit=20;renderList();
     if(!topicOnly)topicMenu.refresh();
   }
