@@ -1,0 +1,9 @@
+{
+  "plan": "reports/posthoc/2026-12-29-semantic-search.md",
+  "tree": "2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8",
+  "rows": 3502876,
+  "snapshot": "2026-11-30-all",
+  "synthetic": true,
+  "passed": true,
+  "completed": "2026-12-29T21:26:25+00:00"
+}
