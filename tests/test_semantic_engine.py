@@ -161,6 +161,50 @@ def test_paging_and_change_of_query(browser_engine):
     assert individual["papers"][0] == dict(id=3, score=1)
 
 
+def test_wide_byte_codes_use_whole_row_norms_across_tiles(browser_engine):
+    """Force an uneven 2+1 code split and prune one entirely excluded subtree."""
+    rng = np.random.default_rng(42)
+    vectors = rng.standard_normal((N, 6), dtype=np.float32)
+    query = rng.standard_normal(6, dtype=np.float32)
+    mask = np.array([1, 0, 0, 0, 1, 1, 0, 1], bool)
+    units = vectors.astype(float) / np.linalg.norm(vectors.astype(float), axis=1, keepdims=True)
+    direction = query.astype(float)/np.linalg.norm(query.astype(float))
+    norms, expected = [], []
+    for node in range(N, 2*N-1):
+        rows = list(MEMBERS[node])
+        norms.append(np.linalg.norm(units[rows].sum(axis=0)))
+        expected.append(np.linalg.norm(units[rows][mask[rows]].sum(axis=0)))
+    results = browser_engine.evaluate("""async ({vectors,pairs,norms,mask,query})=>{
+      const {PaperIndex}=await import("./semantic-scan.js");
+      const {prepareTree,eligibility}=await import("./semantic-rank.js");
+      const n=vectors.length,books=new Float32Array(3*256*2),codes=new Uint8Array(3*n);
+      vectors.forEach((v,i)=>{
+        for(let j=0;j<3;j++){
+          const code=i+10*j;
+          books.set(v.slice(j*2,j*2+2),(j*256+code)*2);
+          codes[3*i+j]=code;
+        }
+      });
+      const source={n,dim:6,m:3,books,norms:Float32Array.from(norms),
+                    parts:[{start:0,end:n,offset:0,file:new Blob([codes])}]};
+      const tree=prepareTree(n,Uint32Array.from(pairs.flat()));
+      const active=eligibility(tree,Uint8Array.from(mask),null);
+      const results=[];
+      for(const budget of [8,100]){
+        const index=new PaperIndex(source,tree,budget),messages=[];
+        const scores=await index.scores(query,()=>{});
+        const lengths=await index.filteredLengths(tree,active.mask,active.counts,null,msg=>messages.push(msg));
+        results.push({scores:[...scores],lengths:[...lengths],messages});
+      }
+      return results;
+    }""", dict(vectors=vectors.tolist(), query=query.tolist(), mask=mask.tolist(), pairs=PAIRS, norms=norms))
+    assert any("2/3" in text for text in results[0]["messages"])
+    assert not any("2/3" in text for text in results[1]["messages"])
+    for result in results:
+        np.testing.assert_allclose(result["scores"], units @ direction, atol=1e-12)
+        np.testing.assert_allclose(result["lengths"], expected, atol=1e-7)
+
+
 def test_abort_invalid_input_and_recovery(browser_engine):
     assert browser_engine.evaluate("""async ()=>{
       const error=task=>task.then(()=>"ok",e=>e.name);
