@@ -100,21 +100,31 @@ def report(folder: Path):
     if runs:
         text += [
             "## Browser searches on real data", "",
-            "Times include the visible viewer and first title. The first search can include downloading "
-            "the model and index. These are individual runs, with no speed or relevance guarantee.",
+            "The index time includes a pause and resume where possible, or verification of a local file. "
+            "The first query includes model loading and waits for the first title. Warm times summarize "
+            "the two repeated questions using their cached vectors. Public repeats use an offline browser "
+            "in the same open tab. Unseen titles can still require a connection. Local checks allow only "
+            "loopback requests. Sampled resident memory includes the map and may count shared pages more "
+            "than once or miss new processes. See each receipt for the machine, browser and result lists. "
+            "These are individual runs, with no speed or relevance guarantee.",
             "",
-            "| Viewer | Model | Precision | Screen | First query | Second query | Filter change |",
-            "|---|---|---|---|---:|---:|---:|",
+            "| Viewer | Model | Precision | Screen | Index | First query | Second query | Filter | Warm median (range) | Sampled peak |",
+            "|---|---|---|---|---:|---:|---:|---:|---:|---:|",
         ]
         for path in runs:
             r = read_json(path)
             screen = "Phone emulation" if r["phone_emulation"] else "Desktop"
             prefix = f"| {link(path,r['location'])} | {r['model']} | {'Full' if r['full'] else 'Compressed'} | {screen}"
             if not r["passed"]:
-                text.append(prefix+" | Incomplete | — | — |")
+                text.append(prefix+" | Incomplete | — | — | — | — | — |")
                 continue
             a, b = r["queries"]
-            text.append(prefix+f" | {a['seconds']:.2f} s | {b['seconds']:.2f} s | {r['filter_seconds']:.2f} s |")
+            warm = r["warm_seconds"]
+            duration = r.get("file_check_seconds", r.get("download_seconds"))
+            rss = r.get("sampled_browser_rss_bytes")
+            peak = f"{rss/1e9:.2f} GB" if rss else "—"
+            text.append(prefix+f" | {duration:.1f} s | {a['seconds']:.2f} s | {b['seconds']:.2f} s | "
+                        f"{r['filter_seconds']:.2f} s | {np.median(warm):.2f} ({min(warm):.2f}–{max(warm):.2f}) s | {peak} |")
     text += [
         "", "No independent relevance judgments are available. No live paid requests were made in these checks.",
         "",
