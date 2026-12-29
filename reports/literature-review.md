@@ -27,3 +27,7 @@ The production REST feed supports a global likes order, pagination, a time inter
 [Waltman and van Eck](https://arxiv.org/pdf/1203.0532) construct nested research areas from citations between publications. Their examples show why a short label can fit a narrow group better than a broad parent. The [Paper Atlas extension](posthoc/2026-12-27-hierarchy.md) builds the graph from title and abstract similarity. Its named nodes can be inspected at intermediate cuts.
 
 [Murray et al.](https://arxiv.org/pdf/2511.02601) compare descriptive names with characteristic terms for clusters of scientific documents. They discuss how recognizable words can help people match labels to example titles. [Bhatia, Lau and Baldwin](https://aclanthology.org/D18-1098/) evaluate topic assignments through intrusion. Our two-name lexical check uses related ideas, with a different task, a fixed tree and no human ratings.
+
+## Showing nested topics in print · 29 December 2026
+
+The [D3 cluster layout](https://d3js.org/d3-hierarchy/cluster) places leaves at a common depth. The [radial cluster example](https://observablehq.com/@d3/radial-cluster/2) shows how a tree can use a circular boundary for many tips. For the [multiscale study](paper.pdf), a tip represents a topic at the displayed resolution. The browser continues to finer groups. The poster must distinguish branch ancestry from similarity and from screen position.

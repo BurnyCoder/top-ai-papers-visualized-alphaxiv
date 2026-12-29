@@ -13,9 +13,10 @@ LEAD = "**Nested topics for all papers · exploratory extension.**"
 BLOCK = "nested-topics"
 
 
-def _map_intro(data, pilot, download, guide, paper):
+def _map_intro(data, pilot, download, guide, reports):
     """Keep the live map, scale limits and download consistent on GitHub and the Hub."""
-    return (f"**[Open the multiscale map]({PAGES})** · **[Read the paper]({paper})** · "
+    return (f"**[Open the multiscale map]({PAGES})** · **[Read the paper]({reports}/paper.pdf)** · "
+            f"[Conference poster]({reports}/poster.pdf) · [X/Twitter image]({reports}/social.png) · "
             f"[Download the full tree and paper paths]({download}) · "
             f"[Map guide]({guide})\n\n"
             f"Explore **{data['inputs']['count']:,} papers** from the alphaXiv snapshot in one searchable tree. "
@@ -38,7 +39,7 @@ def card(path, data, pilot, receipt):
     # Only migrate the original map link. Earlier release and data links remain intact.
     text = text.replace(f"[Original 100-like atlas]({PAGES})", f"[Original 100-like atlas]({PAGES}over-100/)")
     intro = _map_intro(data, pilot, receipt["download"], f"{GITHUB}/blob/main/docs/hierarchy-map.md",
-                       f"{HUB}/resolve/main/reports/paper.pdf")
+                       f"{HUB}/resolve/main/reports")
     content = ("## Multiscale clustering of alphaXiv papers\n\n"
                f"{intro}\n\n"
                f"[![The paper map and searchable cluster tree after one zoom step]({PAGES}images/multiscale.png)]({PAGES})\n\n"
@@ -358,7 +359,7 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
                         f"[Controls and screenshots]({ROOT}docs/hierarchy-map.md) · "
                         f"[Download checksums]({RESULTS}posthoc-hierarchy-release.json)")
     if download_url:
-        intro = _map_intro(data, pilot, download_url, "docs/hierarchy-map.md", "reports/paper.pdf")
+        intro = _map_intro(data, pilot, download_url, "docs/hierarchy-map.md", "reports")
         # Publish measured comparisons only when their disjoint audit has been released.
         score = audit["audit"]
         comparison = _table("Label source | Matching score (95% interval)",

@@ -21,6 +21,8 @@ def test_card_preserves_header_and_previous_editions(tmp_path):
     assert content.count("## Multiscale clustering")==1 and "25,000" in content and "100,000" in content
     assert f"[Open the multiscale map]({PAGES})" in content
     assert f"[Read the paper]({HUB}/resolve/main/reports/paper.pdf)" in content
+    assert f"[Conference poster]({HUB}/resolve/main/reports/poster.pdf)" in content
+    assert f"[X/Twitter image]({HUB}/resolve/main/reports/social.png)" in content
     assert receipt["download"] in content
 
 

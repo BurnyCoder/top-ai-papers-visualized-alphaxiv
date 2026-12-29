@@ -2,7 +2,7 @@
 
 <!-- nested-topics:start -->
 
-**[Open the multiscale map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)** · **[Read the paper](reports/paper.pdf)** · [Download the full tree and paper paths](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release) · [Map guide](docs/hierarchy-map.md)
+**[Open the multiscale map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)** · **[Read the paper](reports/paper.pdf)** · [Conference poster](reports/poster.pdf) · [X/Twitter image](reports/social.png) · [Download the full tree and paper paths](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release) · [Map guide](docs/hierarchy-map.md)
 
 Explore **3,502,876 papers** from the alphaXiv snapshot in one searchable tree. Zoom in to split broad fields into finer topics. Every paper belongs to one cluster at each level.
 
@@ -45,7 +45,7 @@ Every dot represents a paper in a dated [alphaXiv](https://www.alphaxiv.org/abou
 
 **Maps:** [All papers · multiscale](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [More than 10 likes](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [More than 20](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/) · [More than 50](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-50/) · [More than 100](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-100/)
 
-**Papers:** [Multiscale clustering](reports/paper.pdf) · [Short summary](reports/summary.md) · [All papers · projection study](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [More than 10](reports/over-10/paper.pdf) · [More than 20](reports/over-20/paper.pdf) · [More than 50](reports/over-50/paper.pdf) · [More than 100](reports/over-100/paper.pdf) · [Conference poster](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
+**Papers:** [Multiscale clustering](reports/paper.pdf) · [Short summary](reports/summary.md) · [All papers · projection study](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [More than 10](reports/over-10/paper.pdf) · [More than 20](reports/over-20/paper.pdf) · [More than 50](reports/over-50/paper.pdf) · [More than 100](reports/over-100/paper.pdf)
 
 **Data:** [Reconstruct any level](docs/hierarchy-export.md) · [Hugging Face dataset](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas) · [Hugging Face collection](https://huggingface.co/collections/BurnyCoder/alphaxiv-paper-atlas-6b0813ca579f3a0893eb123a) · [Embedding downloads](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/blob/main/EMBEDDINGS.md)
 
@@ -99,13 +99,23 @@ The next two tables report the original projection and flat clustering study. Th
 
 ## Visual summary
 
+### Multiscale clustering
+
+[![A radial tree of alphaXiv papers. Colors trace broad fields out to the topic clusters at the tips.](reports/social.png)](reports/social.png)
+
+[Download the X/Twitter image](reports/social.png) · [Explore the same tree on the map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [How to read the tree](docs/reproduce.md#rebuild-the-multiscale-graphics)
+
+[![Multiscale conference poster with a real split in the Large Language Models branch, timing measurements for automatic zoom, the cluster naming audit and the comparison with HDBSCAN](reports/poster.png)](reports/poster.pdf)
+
+[Open the print poster (PDF)](reports/poster.pdf) or [download the preview (PNG)](reports/poster.png). The blue branch shows how a broad name can miss some of the subjects inside it. The [post hoc study](reports/summary.md) also explains why the hierarchy can cover every paper while scoring lower than HDBSCAN on shared subjects.
+
+### Follow the split on the map
+
 [![The multiscale explorer with the Large Language Models branch open and two subclusters highlighted on the map](docs/images/multiscale-branch.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
 
 Select **Large Language Models** on the opening map to explore its two child clusters. Their dots in the tree match the map colors. [See the same branch on a phone](docs/images/multiscale-branch-mobile.png) · [How to open a branch](docs/hierarchy-map.md#open-a-branch)
 
-[![Conference poster summarizing the full-catalog study](reports/experiments/2026-11-30-all/seed-42/poster.png)](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
-
-Click the poster for a PDF in NeurIPS board format. The diagrams below show how the map is built, the full-catalog figure compares layouts, and the walkthrough videos show the explorer in use.
+### How the map is built
 
 ![Data flow from the likes feed to the displayed map, topics and related papers](reports/figures/architecture.png)
 
@@ -136,8 +146,6 @@ flowchart LR
   N --> O
   I --> O
 ```
-
-[![Full-catalog paper map and display-seed comparison of UMAP, PCA and shuffled positions](reports/experiments/2026-11-30-all/seed-42/social.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
 
 [Watch the map walkthrough](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/walkthrough.mp4) (more than 10 likes) · [Watch the map walkthrough](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/walkthrough.mp4) (more than 20 likes)
 
@@ -272,7 +280,13 @@ Explore all 3,502,876 papers in the dated full-catalog atlas. Point area shows p
 
 <!-- results-all:end -->
 
-[Full-catalog paper](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [Results and controls](reports/experiments/2026-11-30-all/seed-42/summary.md) · [Conference poster](reports/experiments/2026-11-30-all/seed-42/poster.pdf) · [Share image](reports/experiments/2026-11-30-all/seed-42/social.png) · [Live browser checks](results/2026-11-30-all/public-display-browser-verification.json)
+#### Earlier projection study
+
+[Projection paper](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [Results and controls](reports/experiments/2026-11-30-all/seed-42/summary.md) · [Projection poster](reports/experiments/2026-11-30-all/seed-42/poster.pdf) · [Projection image](reports/experiments/2026-11-30-all/seed-42/social.png) · [Live browser checks](results/2026-11-30-all/public-display-browser-verification.json)
+
+[![Earlier conference poster about the full-catalog projection study](reports/experiments/2026-11-30-all/seed-42/poster.png)](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
+
+[![Full-catalog paper map and display-seed comparison of UMAP, PCA and shuffled positions](reports/experiments/2026-11-30-all/seed-42/social.png)](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
 
 Download the verified embedding matrices and the paper IDs for their rows from one index. [Hugging Face embedding downloads](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/blob/main/EMBEDDINGS.md)
 
