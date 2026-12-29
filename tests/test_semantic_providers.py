@@ -139,7 +139,7 @@ export const env = {backends:{onnx:{wasm:{}}}};
 export async function pipeline(task,id,opts) {
     const remote = import.meta.url.startsWith('https://cdn.');
     if (task !== 'feature-extraction' || opts.dtype !== 'q8' || env.allowRemoteModels !== remote ||
-        env.allowLocalModels === remote || (!remote && !env.localModelPath.endsWith('/local/models/')) ||
+        env.allowLocalModels === remote || (!remote && env.localModelPath !== '/local/models/') ||
         !/^[a-f0-9]{40}$/.test(opts.revision)) throw Error('Wrong options');
     opts.progress_callback({status:"progress",progress:95,file:"model_quantized.onnx"});
     const english = id==='Xenova/bge-small-en-v1.5';
