@@ -8,11 +8,14 @@ from .io import save_bytes
 THRESHOLD_VIEWER = ("date-range.js", "paper-hover.js", "atlas.css", "atlas.js", "progress.html", "index.html")
 
 
-def install_assets(target, sources, *, entries=()):
+def install_assets(target, sources, *, entries=(), paper_href="paper.pdf"):
     """Install dependencies first so each importer references the bytes actually served."""
     versions = {}
     for source in sources:
         content = source.read_text(encoding="utf-8")
+        if source.name == "index.html":
+            # The edition's paper and the projection report can have different destinations.
+            content = content.replace("{{research_paper}}", paper_href)
         for name, version in versions.items():
             ref = f"./{name}" if source.suffix == ".js" else name
             content = content.replace(f'"{ref}"', f'"{ref}?v={version}"')

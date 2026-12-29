@@ -4,7 +4,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
-from atlas.editions import edition_path, threshold_route
+from atlas.editions import threshold_route
 
 
 def main():
@@ -31,9 +31,9 @@ def main():
         ev=json.loads((source/"evaluation.json").read_text(encoding="utf-8"))
         r=ev["seeds"][0]
         threshold=manifest["threshold_exclusive"]
-        route=edition_path(threshold)
+        route=threshold_route(threshold)
         base="https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/"
-        site=base+threshold_route(threshold).as_posix()+"/"
+        site=base+route.as_posix()+"/"
         paper=(Path("reports")/route/"paper.pdf").as_posix()
         # Both published tables remain selectable in the Hub dataset viewer.
         configs=[]
