@@ -54,6 +54,18 @@ def test_invalid_tree_cannot_overwrite_a_publication(evidence, tmp_path):
     assert not (tmp_path / "reports").exists() and not (tmp_path / "docs").exists()
 
 
+def test_field_key_uses_node_identity_even_if_browser_order_changes(evidence):
+    from atlas.multiscale_tree import read_tree
+
+    study = read_study(evidence)
+    original = read_tree(evidence, study).clockwise
+    study.view["tree"]["rows"].reverse()
+    assert read_tree(evidence, study).clockwise == original
+    original[-1]["name"] = " "
+    with pytest.raises(ValueError, match="name every field"):
+        read_tree(evidence, study)
+
+
 def test_each_field_is_named_outside_its_own_arc_in_both_layouts(evidence):
     """Check actual text and leaders, including the field represented by one tip."""
     from atlas.multiscale_graphics import Sheet, social
@@ -65,8 +77,9 @@ def test_each_field_is_named_outside_its_own_arc_in_both_layouts(evidence):
     expected = {r["node"]: r["name"] for r in study.view["tree"]["rows"] if r["on_map"]}
     board = Sheet(1960, 1260, (140/2.54, 90/2.54), "white")
     poster(board, study, tree)
-    for page in (board, social(study, tree)):
+    for page, dpi in ((board, 50.8), (social(study, tree), 100)):
         # Use the actual font metrics instead of estimating widths from character counts.
+        page.fig.set_dpi(dpi)
         renderer = FigureCanvasAgg(page.fig).get_renderer()
         ax = page.ax
         arcs = [p for p in ax.patches if isinstance(p, Wedge)]
@@ -86,8 +99,10 @@ def test_each_field_is_named_outside_its_own_arc_in_both_layouts(evidence):
             radius = arc.r - arc.width/2
             assert start == pytest.approx((cx+radius*cos(angle), cy+radius*sin(angle)))
             # The leader stops just outside the text. The text must clear the full circle.
+            # Pad in display coordinates. Inverting the diagram's y-axis reverses the box height.
             bounds = box.transformed(ax.transData.inverted())
-            assert bounds.padded(.1 * arc.r).contains(*end)
+            pixels = .1 * arc.r * page.unit * dpi / 72
+            assert box.padded(pixels).contains(*ax.transData.transform(end))
             dx = max(0, bounds.xmin-cx, cx-bounds.xmax)
             dy = max(0, bounds.ymin-cy, cy-bounds.ymax)
             assert dx**2 + dy**2 > arc.r**2
