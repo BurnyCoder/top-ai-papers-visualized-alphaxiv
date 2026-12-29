@@ -73,7 +73,7 @@ export function aggregate({n,pairs},scores,{mask,counts},lengths,filtered){
     closest[j]=sum/keep;
   }
   for(let j=0;j<size;j++){
-    // A zero sum has no direction. Roundoff from stored float32 lengths may
+    // A zero sum has no direction. Roundoff from stored vector lengths may
     // push a collinear score just outside the cosine interval.
     overall[j]=lengths[j]?Math.max(-1,Math.min(1,overall[j]/lengths[j])):NaN;
   }

@@ -5,6 +5,21 @@ instructions are for maintainers rebuilding data for the
 [exploratory protocol](../reports/posthoc/2026-12-29-semantic-search.md). No training
 or new paid corpus embeddings are required.
 
+## Run locally
+
+For the Pages version on localhost, run `uv run --no-sync python -m http.server 8000 --bind 127.0.0.1 --directory docs`
+and open [the map](http://127.0.0.1:8000/). This version loads released data from
+the same URLs as the website. Do not serve the project root.
+
+For a machine with the map archive and hierarchy workspace described below, run
+`uv run --no-sync python -m atlas.semantic_local --port 8000`. It builds a separate
+local viewer in the data workspace, serves the original map tiles, labels, links
+and completed search releases, and reuses local embedding shards if present.
+The map uses the installed model files when available. Run the runtime installer
+below for offline query embedding. A missing model or search index can still
+require public downloads. The optional [paid connections](semantic-connections.md)
+require a network and explicit authorization in either viewer.
+
 ## Inputs and preparation
 
 Use the all-papers numerical archive and the same full hierarchy workspace used

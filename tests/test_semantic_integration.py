@@ -43,12 +43,12 @@ def _search_data(release, info):
         (release / name).write_bytes(blob)
         return dict(url=name, bytes=len(blob), sha256=hashlib.sha256(blob).hexdigest())
 
-    norms = write("norms.bin", np.linalg.norm(sums[n:], axis=1).astype("<f4"))
+    norms = write("norms.bin", np.linalg.norm(sums[n:], axis=1).astype("<f8"))
 
     def index(width, name, data):
         digest = write(name, data)["sha256"]
         part = dict(url=name, start=0, end=n, offset=0, hashes=[digest])
-        return dict(m=width, step=n, norms=norms, parts=[part])
+        return dict(m=width, step=n, norms=norms, norm_dtype="float64", parts=[part])
 
     model = dict(dim=dim, repo="BAAI/bge-small-en-v1.5", revision="5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
                  full=index(0, "rows.f32", vectors), compressed=dict(

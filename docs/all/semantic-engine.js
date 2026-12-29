@@ -40,7 +40,7 @@ export class SemanticEngine {
     if(!lowerPairs||!upper||source.n!==n)throw Error("Semantic search needs the complete matching hierarchy.");
     const pairs=new Uint32Array(lowerPairs.length+upper.length);
     pairs.set(lowerPairs);pairs.set(upper,lowerPairs.length);
-    const worker=new Worker(new URL("./semantic-worker.js?v=3f5f236a9aca",import.meta.url),{type:"module"});
+    const worker=new Worker(new URL("./semantic-worker.js?v=08328cd04b0b",import.meta.url),{type:"module"});
     this.worker=worker;
     this.key=source.key;
     worker.onmessage=({data})=>{

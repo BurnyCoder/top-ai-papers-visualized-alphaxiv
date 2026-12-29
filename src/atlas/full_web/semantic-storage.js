@@ -33,7 +33,10 @@ export async function plan(release,base,model,precision,tree,info){
     check(item?.bytes===bytes&&hash(item.sha256)&&typeof item.url==="string");
     blocks.push({...item,name});
   }
-  append(index.norms,"norms",(n-(manifest.components??1))*4);
+  check(index.norm_dtype===undefined||index.norm_dtype==="float64");
+  const normWidth=index.norm_dtype==="float64"?8:4;
+  append(index.norms,"norms",(n-(manifest.components??1))*normWidth);
+  blocks[0].wide=normWidth===8;
   if(m)append(index.books,"books",dim*256*4);
   let row=0;
   for(const part of parts){
@@ -185,7 +188,7 @@ export async function install(plan,files,signal,onProgress){
         file=await write(dir,block,buffer);
       }
       if(block.name){
-        const values=new Float32Array(buffer.buffer||buffer);
+        const values=block.wide?new Float64Array(buffer.buffer||buffer):new Float32Array(buffer.buffer||buffer);
         check(values.every(v=>Number.isFinite(v)&&(block.name!=="norms"||v>=0)));
         source[block.name]=values;
       }else source.parts.push({file,start:block.start,end:block.end,offset:0});

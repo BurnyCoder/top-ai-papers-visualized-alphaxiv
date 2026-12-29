@@ -1,6 +1,6 @@
 // The static and local viewers use identical controls. Only the search form can authorize
 // a new query. Index preparation, pagination, filtering and map changes never opt in.
-import {SemanticClient} from "./semantic-client.js?v=bae7f9e1911e";
+import {SemanticClient} from "./semantic-client.js?v=c12dba39e686";
 import {semanticDisplay} from "./semantic-display.js?v=f0c84956fc0b";
 import {setupConnection} from "./semantic-providers.js?v=31bfeff5ba14";
 

@@ -102,7 +102,7 @@ export class PaperIndex {
     const {n,dim,m,books,norms,parts}=source;
     if(n!==tree.n||!Number.isInteger(dim)||dim<1||!Number.isInteger(m)||m<0||
        (m&&(dim%m||!(books instanceof Float32Array)||books.length!==256*dim))||
-       !(norms instanceof Float32Array)||norms.length!==tree.total.length)invalid();
+       !(norms instanceof Float32Array||norms instanceof Float64Array)||norms.length!==tree.total.length)invalid();
     for(const norm of norms)if(!Number.isFinite(norm)||norm<0)invalid();
     this.source=source;
     this.budget=budget;

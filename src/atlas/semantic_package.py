@@ -67,10 +67,10 @@ def original_parts(data, step, meta, expected):
 def describe(directory, name, parts, step, norms, books=None):
     def write(label, values):
         file = directory/f"{name}-{label}.bin"
-        save_bytes(file, values.astype("<f4", copy=False).tobytes())
+        save_bytes(file, values.astype("<f8" if label=="norms" else "<f4", copy=False).tobytes())
         return dict(url=file.name, sha256=file_hash(file), bytes=file.stat().st_size)
 
-    index = dict(m=0, step=step, parts=parts, norms=write("norms", norms))
+    index = dict(m=0, step=step, parts=parts, norms=write("norms", norms), norm_dtype="float64")
     if books is not None:
         index.update(m=len(books), books=write("books", books))
     return index
@@ -83,6 +83,8 @@ def release_folder(folder, model):
 def package(folder, model, children):
     """Freeze the index choice before exporting both precisions for the identical row order."""
     from .semantic_pq import build
+    from .hierarchy_export import _ordered_ids
+    import pyarrow.parquet as pq
 
     root = folder/"work"/"semantic"/model
     directory = release_folder(folder, model)
@@ -101,6 +103,8 @@ def package(folder, model, children):
     x = np.load(path, mmap_mode="r") if original else np.memmap(path, "<f4", mode="r", shape=(N, dim))
     if x.shape != (N, dim):
         raise ValueError("Wrong embedding dimensions")
+    papers = folder/"work"/"artifacts"/"release"/"tables"/"papers.parquet"
+    _ordered_ids(pq.read_table(papers, columns=["id"])["id"], dict(count=N, ordered_group_sha256=ORDER))
     # Include the matrix hash to prevent reuse of codes from a numerically different rebuild.
     benchmark = root/sha
     codes, books, norms, evidence = build(folder, model, x, children, benchmark)

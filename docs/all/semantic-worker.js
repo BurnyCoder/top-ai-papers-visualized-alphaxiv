@@ -1,8 +1,8 @@
 // One worker owns one tree and one versioned model/precision. Keep just the
 // current query, eligible membership, centroid lengths and ranking. Settings
 // and pagination can then reuse work without re-reading the embedding files.
-import {PaperIndex} from "./semantic-scan.js?v=3dc90eb1cd28";
-import {prepareTree,eligibility,aggregate,rankNodes,clusterPage,paperPage} from "./semantic-rank.js?v=55153446b09e";
+import {PaperIndex} from "./semantic-scan.js?v=3ff6d430a49a";
+import {prepareTree,eligibility,aggregate,rankNodes,clusterPage,paperPage} from "./semantic-rank.js?v=b3e254899a0a";
 
 function same(a,b){
   if(a?.length!==b.length)return false;
