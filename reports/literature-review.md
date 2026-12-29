@@ -31,3 +31,5 @@ The production REST feed supports a global likes order, pagination, a time inter
 ## Showing nested topics in print · 29 December 2026
 
 The [D3 cluster layout](https://d3js.org/d3-hierarchy/cluster) places leaves at a common depth. The [radial cluster example](https://observablehq.com/@d3/radial-cluster/2) shows how a tree can use a circular boundary for many tips. For the [multiscale study](paper.pdf), a tip represents a topic at the displayed resolution. The browser continues to finer groups. The poster must distinguish branch ancestry from similarity and from screen position.
+
+The [ggtree guide to annotating clades](https://yulab-smu.top/treedata-book/chapter5.html) shows how to associate a branch with a bar and an offset label. Here the bars follow the outer arcs of the Fields groups. A label identifies the whole group even when only one tip represents it at the Topics preset.
