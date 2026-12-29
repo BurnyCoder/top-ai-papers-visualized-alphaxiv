@@ -1,7 +1,7 @@
 // Indented hierarchy with independent disclosure and map controls. Keep the native
 // list/button semantics from https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/.
 import {ClusterSearch} from "./cluster-search.js?v=2e0ceccada5e";
-import {TreePreview} from "./tree-preview.js?v=b5382c2e8d28";
+import {TreePreview} from "./tree-preview.js?v=51a15259dc8c";
 
 const el=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat("en-US");

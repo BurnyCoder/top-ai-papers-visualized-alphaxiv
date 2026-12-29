@@ -10,10 +10,12 @@ export class TreePreview {
       if(event.pointerType!=="touch"&&!event.buttons)this.request(event.target);
     };
     list.onpointerleave=list.onpointercancel=list.onpointerdown=()=>this.clear();
-    list.onfocusin=event=>{
+    // Both events bubble from focusable descendants, including search results.
+    // https://developer.mozilla.org/en-US/docs/Web/API/Element/focusin_event
+    list.addEventListener("focusin",event=>{
       if(event.target.matches(":focus-visible"))this.request(event.target);
-    };
-    list.onfocusout=()=>this.clear();
+    });
+    list.addEventListener("focusout",()=>this.clear());
   }
   request(target){
     const row=target.closest(".tree-row");
