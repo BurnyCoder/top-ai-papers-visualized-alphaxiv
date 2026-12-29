@@ -869,6 +869,107 @@ def test_click_cluster_name_opens_exact_children_and_back_restores_view(hierarch
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
+def test_clear_branch_centers_the_innermost_filtered_cluster(hierarchy_url, viewer):
+    """The center should pick the last branch's member, even after panning away."""
+    page = viewer
+    _show(page, hierarchy_url)
+    canvas = page.locator("#canvas")
+    touch = page.viewport_size["width"] < 400
+    for node in (93, 90, 85):
+        label = page.locator(f'#mapLabels button[data-node="{node}"]')
+        label.tap() if touch else label.click()
+    # Nodes 84 and 85 have identical names. Only row 9 matches both filters in 85.
+    page.locator("#subject").select_option("cs.AI")
+    page.locator("#likes").fill("1600")
+    expect(page.locator("#count")).to_have_text("1 visible")
+    before = float(canvas.get_attribute("data-zoom"))
+    canvas.press("+")
+    page.wait_for_function("old => Number(document.querySelector('#canvas').dataset.zoom) > old", arg=before)
+    canvas.press("ArrowRight")
+    canvas.press("ArrowUp")
+    zoom = canvas.get_attribute("data-zoom")
+    clear = page.locator("#clearBranch")
+    clear.tap() if touch else clear.click()
+    # Rows 9, 24 and 39 match across the whole catalog.
+    expect(page.locator("#count")).to_have_text("3 visible")
+    expect(clear).to_be_hidden()
+    expect(page.locator("#branchBack")).to_be_hidden()
+    expect(page.locator("#followZoom")).to_be_checked()
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    expect(canvas).to_have_attribute("data-zoom", zoom)
+    canvas.tap() if touch else canvas.click()
+    expect(page.locator("#side h2")).to_have_attribute("data-row", "9", timeout=3500)
+
+
+@pytest.mark.parametrize("projection", ["pca", "3d"])
+def test_clear_branch_centers_projected_members_at_the_current_scale(hierarchy_url, viewer, projection):
+    """Pick two distinct points from the known circle, independent of any camera state hooks."""
+    page = viewer
+    _show(page, hierarchy_url)
+    canvas = page.locator("#canvas")
+    page.locator("#showNames").uncheck()
+    page.locator("#preset").select_option("6")
+    page.locator("#topicTab").click()
+    page.locator('.topic-row[data-node="85"]').click()
+    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(page.locator("#branchBack")).to_be_hidden()
+    angles = np.arange(8, 16)*2*np.pi/48
+    if projection == "3d":
+        page.locator("#mode3").click()
+        expect(canvas).to_have_attribute("data-view", "3d")
+        for _ in range(3):
+            canvas.press("ArrowRight")
+        # The fixture has z = 0. A 45-degree yaw foreshortens only the x axis.
+        xy = np.column_stack((np.cos(angles)*np.cos(np.pi/4), np.sin(angles)))
+    else:
+        page.locator("#projection").select_option("pca")
+        expect(page.locator("#layoutScore")).to_contain_text("10.00%")
+        xy = np.column_stack((np.sin(angles), np.cos(angles)))
+    # Fit all eight explicitly, then pan away. The scale must survive clearing.
+    canvas.press("Home")
+    canvas.press("Shift+ArrowLeft")
+    # In 3D the first fit can already exceed 1 before the rotated Home fit is painted.
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    zoom = canvas.get_attribute("data-zoom")
+    if projection == "3d":
+        page.locator("#clearBranch").press("Enter")
+    else:
+        page.locator("#topicToggle").click()
+        page.get_by_role("option", name="All topics").click()
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(page.locator("#clearBranch")).to_be_hidden()
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    expect(canvas).to_have_attribute("data-zoom", zoom)
+    size = canvas.bounding_box()
+    center = (xy.min(axis=0)+xy.max(axis=0))/2
+    radius = (min(size["width"], size["height"])-45)*float(zoom)/2
+    for row in (9, 14):
+        x, y = (xy[row-8]-center)*radius
+        canvas.click(position={"x": size["width"]/2+x, "y": size["height"]/2-y})
+        expect(page.locator("#side h2")).to_have_attribute("data-row", str(row), timeout=3500)
+
+
+def test_clear_branch_with_no_matching_papers_and_reset(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    canvas = page.locator("#canvas")
+    for control in ("clearBranch", "reset"):
+        page.locator('#mapLabels button[data-node="93"]').click()
+        expect(page.locator("#count")).to_have_text("32 visible")
+        if control == "clearBranch":
+            page.locator("#likes").fill("9000")
+            expect(page.locator("#count")).to_have_text("0 visible")
+        page.locator("#"+control).click()
+        expect(page.locator("#count")).to_have_text("1 visible" if control == "clearBranch" else "48 visible")
+        expect(canvas).to_have_attribute("data-zoom", "1")
+        expect(page.locator("#branchBack")).to_be_hidden()
+        if control == "clearBranch":
+            page.locator("#likes").fill("")
+    _rim(page)[1](34)
+    expect(page.locator("#tip .tip-title")).to_have_text("Quantum inference record 34")
+
+
 def test_label_gestures_filters_keyboard_3d_and_original(hierarchy_url, viewer):
     page = viewer
     _show(page, hierarchy_url)

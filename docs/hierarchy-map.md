@@ -150,11 +150,17 @@ opens *Large Language Models*. The child labels are *speech recognition* and
 *learning in deep neural networks*. These are the saved names from sampled
 papers. They can overlap in meaning even when the groups have no papers in common.
 
-**Back** returns one level at a time, restoring the previous zoom and resolution.
-**Within … ×** leaves the branch. Paper search, subject, date and like filters
-still apply, so a child may have no matching papers. Opening a group pauses
-**Follow zoom** to keep its children together as you move around. Going back
-restores the earlier setting. Turn it on at any time to resume automatic changes.
+Select **Within … ×** to show all clusters again. The point cloud centers on
+the branch you just left, even after several splits or a pan. The zoom level
+and 3D viewing angle stay the same. **All topics** in the Topic menu also
+clears the branch. Paper search, subject, date and like filters still apply.
+The map uses matching papers to find the center. If none remain, there is
+no branch to center on. Use **Fit the map** to see all matching points.
+
+**Back** retraces one step, including the previous camera and resolution.
+Opening a branch pauses **Follow zoom**. If it was on, clearing the branch
+resumes automatic resolution at your current zoom. If you choose a different
+manual resolution inside the branch, clearing it keeps that choice.
 
 **Cluster names** starts on. Names follow the points as you pan, zoom or rotate.
 Drag over a name to move the map, or clear the checkbox to reach a point underneath.

@@ -27,3 +27,7 @@ The complete feed requires a larger retrieval and distribution pipeline. Exhaust
 The interactive [map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) lets a reader change the cut through the tree. A [radial tree](https://d3js.org/d3-shape/link) can show the same parent links without relying on motion or zoom. The [NIH poster guide](https://www.training.nih.gov/creating-a-scientific-poster/) recommends simple titles, direct labeling and small tables. The poster pairs the tree with an observed split and the comparison populations. The share image leaves the detailed evidence to the linked paper.
 
 The [ggtree manual](https://bioconductor.org/packages/release/bioc/manuals/ggtree/man/ggtree.pdf) describes placing text beside groups in circular layouts. Paper Atlas uses horizontal names with short lines to the groups. This leaves space for long labels without changing the branch angles in the [original diagram](https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv/blob/13d85b65a9efb76562d8b3954e5a991cd20fa042/reports/social.png).
+
+## Keeping a cluster in view · 29 December 2026
+
+[OrbitControls](https://threejs.org/docs/pages/OrbitControls.html) separates panning, rotating and zooming. The existing [orthographic viewer](../src/atlas/full_web/orbit.js) already pans along the camera's right and up axes. It can center a branch at the reader's chosen angle using the same projected paper positions as the [map](../src/atlas/full_web/plot.js).
