@@ -7,20 +7,31 @@ export class TreePreview {
     // Delegate across expanded rows and search results. A stationary pointer
     // over a newly redrawn row after a click must not start another preview.
     list.onpointermove=event=>{
-      if(event.pointerType!=="touch"&&!event.buttons)this.request(event.target);
+      if(event.pointerType==="touch"||event.buttons)return;
+      this.pointer=[event.clientX,event.clientY];
+      this.request(event.target);
     };
     list.onpointerleave=list.onpointercancel=list.onpointerdown=()=>this.clear();
+    // Scrolling can put a different row under a stationary mouse.
+    // https://developer.mozilla.org/en-US/docs/Web/API/Document/elementFromPoint
+    list.onscroll=()=>{
+      if(!this.pointer)return;
+      const target=document.elementFromPoint(...this.pointer);
+      if(list.contains(target))this.request(target);else this.clear();
+    };
     // Both events bubble from focusable descendants, including search results.
     // https://developer.mozilla.org/en-US/docs/Web/API/Element/focusin_event
     list.addEventListener("focusin",event=>{
-      if(event.target.matches(":focus-visible"))this.request(event.target);
+      if(event.target.matches(":focus-visible")){
+        this.pointer=null;this.request(event.target);
+      }
     });
     list.addEventListener("focusout",()=>this.clear());
   }
   request(target){
     const row=target.closest(".tree-row");
-    if(!row||row.querySelector(".tree-link").disabled){this.clear();return;}
-    if(row===this.requested)return;
+    if(row&&row===this.requested)return;
+    if(!row||row.querySelector(".tree-link").disabled){this.hide();return;}
     this.requested=row;
     // A fast sweep through several rows only paints the last one per frame.
     // https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame
@@ -31,7 +42,7 @@ export class TreePreview {
       const range=tree.interval(id);
       if(!showOthers&&tree.branch){
         const selected=tree.interval(tree.branch.id);
-        if(range.end<=selected.start||range.start>=selected.end){this.clear();return;}
+        if(range.end<=selected.start||range.start>=selected.end){this.hide();return;}
       }
       this.plot.clearHover();
       this.active?.classList.remove("point-hover");
@@ -41,6 +52,9 @@ export class TreePreview {
     });
   }
   clear(){
+    this.pointer=null;this.hide();
+  }
+  hide(){
     cancelAnimationFrame(this.frame);
     this.requested=null;
     if(!this.active)return;

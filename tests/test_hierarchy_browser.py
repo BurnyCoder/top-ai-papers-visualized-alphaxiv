@@ -519,6 +519,33 @@ def test_tree_preview_honors_isolation_filters_and_dismissal(hierarchy_url, view
     expect(page.locator("#count")).to_have_text("0 in cluster · 1 visible")
 
 
+def test_tree_preview_tracks_the_row_scrolling_under_a_stationary_pointer(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    for node in (90, 91, 84):
+        _tree_row(page, node).locator(".tree-toggle").click()
+    tree = page.locator("#treeList")
+    tree.evaluate("el=>el.scrollTop=0")
+    tree.hover(position={"x": 120, "y": 77})
+
+    def underneath():
+        return tree.evaluate("""el=>{
+            const box=el.getBoundingClientRect();
+            return document.elementFromPoint(box.x+120,box.y+77).closest('li').dataset.node;
+        }""")
+
+    before = underneath()
+    expect(_tree_row(page, before)).to_have_class(re.compile("point-hover"))
+    tree.evaluate("el=>el.scrollTop=123")
+    after = underneath()
+    assert before != after
+    expect(_tree_row(page, after)).to_have_class(re.compile("point-hover"))
+    expect(page.locator("#treeList .point-hover")).to_have_count(1)
+    page.mouse.move(1, 1)
+    tree.evaluate("el=>el.scrollTop=0")
+    expect(page.locator("#treeList .point-hover")).to_have_count(0)
+
+
 def test_tree_preview_intervals_match_every_node_before_and_after_loading(hierarchy_url, viewer):
     """Derive members from merge pairs, independently of leaf order and displayed cut."""
     _show(viewer, hierarchy_url)
