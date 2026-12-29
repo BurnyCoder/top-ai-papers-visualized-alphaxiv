@@ -39,3 +39,7 @@ The [cluster list](../src/atlas/full_web/cluster-tree.js) already uses [disclosu
 ## Selecting nearby papers · 29 December 2026
 
 [deck.gl layers](https://deck.gl/docs/api-reference/core/layer) expose appearance and picking as separate options. A lighter point can still receive input. The [atlas renderer](../src/atlas/full_web/plot.js) can retain its existing point buffers and prioritize selected papers in drawing and picking using [WebGL depth testing](https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/depthFunc). The Canvas fallback must offer the same interaction.
+
+## Highlighting across resolutions · 29 December 2026
+
+In [depth-first order](https://usaco.guide/gold/tree-euler), every subtree spans a contiguous interval. While only the automatic hierarchy is loaded, all papers in one boundary node can share a position. The detailed tree supplies the individual leaves for finer previews. The renderer can keep these positions on the GPU and send just the two [interval endpoints](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/uniform) when the pointer changes rows. This preserves the existing projection and selection buffers.
