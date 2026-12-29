@@ -1132,6 +1132,8 @@ def test_retained_name_prefers_dense_members_and_picks_the_foreground(hierarchy_
     xy = np.frombuffer(data, dtype="<f4").reshape(-1, 6)[:, :2]
     xy[8], xy[9] = (0, 0), (-.6, 0)
     xy[10:16] = xy[47] = (.6, 0)
+    # A neighboring group's label would fall directly over the retained points.
+    xy[40:47] = (.6, 0)
     page.route("**/" + tile, lambda route: route.fulfill(body=gzip.compress(data)))
     _show(page, hierarchy_url)
     page.locator("#preset").select_option("6")
@@ -1141,13 +1143,20 @@ def test_retained_name_prefers_dense_members_and_picks_the_foreground(hierarchy_
     label = page.locator("#mapLabels button.retained")
     expect(label).to_have_attribute("data-node", "85")
     assert 10 <= int(label.get_attribute("data-row")) < 16
-    page.locator("#showNames").uncheck()
     canvas = page.locator("#canvas")
+    canvas.evaluate("el=>el.scrollIntoView({block:'center'})")
     size = canvas.bounding_box()
     x = size["width"]/2 + .6*(min(size["width"], size["height"])-45)/2
+    assert canvas.evaluate("""(el,x) => {
+        const r=el.getBoundingClientRect();
+        return [-6,0,6].every(dy=>document.elementFromPoint(r.left+x,r.top+r.height/2+dy)===el);
+    }""", x)
+    expect(page.locator("#colorKey")).to_contain_text("Teal")
     for row in (14, 47):
         if row == 47:
+            page.locator("#showNames").uncheck()
             page.locator("#clearHighlight").click()
+            expect(page.locator("#colorKey")).to_have_text("Color shows topic")
         canvas.click(position={"x": x, "y": size["height"]/2})
         expect(page.locator("#side h2")).to_have_attribute("data-row", str(row))
 
