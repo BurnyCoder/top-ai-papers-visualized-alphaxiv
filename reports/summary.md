@@ -1,33 +1,27 @@
-# Snapshot summary · 2026-11-26
+# Multiscale clustering of 3,502,876 alphaXiv papers
 
-The 2026-11-26 snapshot contains **3,703 unique papers** above 100 likes and **56 named clusters**. The two accepted passes found the same papers. Of 3,723 entries above the threshold, 20 were marked as external posts. The public map shows all 1,242 unassigned papers in gray.
+Libor “Burny” Burian · 29 December 2026 · [Research paper](paper.pdf) · [Interactive map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [Download the tree](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release)
 
-Across 10 seeds, UMAP retained **26.34%** of the original ten nearest neighbors, compared with **2.86%** under PCA. The gain was 23.49 percentage points (95% seed interval 23.36 to 23.61). Even with UMAP, 73.66% of those neighbors fell outside a paper’s ten closest screen points. Select a paper to recover its original-space recommendations.
+Can a reader zoom from a field to a paper without losing the path back? This **post hoc** extension of the [full-catalog projection study](experiments/2026-11-30-all/seed-42/paper.pdf) builds one hierarchy on the archived text-similarity graph. Every paper has a cluster at every resolution. The map uses the original coordinates and colors papers by the current cut.
 
-## Display seed and controls
+## Choosing the resolution
 
-| Display / assignments | Recall at 10 | Clusters | Unassigned | Shared subject within a cluster |
-|---|---:|---:|---:|---:|
-| UMAP / primary | 26.29% | 56 | 33.54% | 70.36% |
-| PCA / primary | 2.86% | 56 | 33.54% | 70.36% |
-| Shuffled positions / primary | 0.24% | 56 | 33.54% | 70.36% |
-| PCA / PCA-clustering ablation | 2.86% | 10 | 75.21% | 68.66% |
+The first partition has **100,000 clusters**. All candidate cuts passed the size and name-matching criteria. The two finest exceeded the pilot's time limit per accepted name, so automatic zoom stops at **25,000 clusters**. The manual slider continues to individual papers.
 
-The table describes seed 42. The PCA and shuffled projections retain the primary assignments in their corresponding rows. Across other seeds, adjusted Rand agreement including unassigned papers ranged from 0.498 to 0.642. 3,690 papers had recognized arXiv subject tags. Shuffled tag sets yielded 48.22% agreement at the display seed.
+Local Qwen3.5 generated 49,999 validated names across the automatic range. The table shows how often a withheld paper matched its own label more closely than a neighboring label in the fresh audit of 200 pairs. A tie earns half credit. The intervals resample complete pairs.
 
-## Example topics
+| Label source | Lexical matching score (95% interval) |
+|---|---:|
+| Qwen3.5 | 77.00% (73.50%–80.62%) |
+| Extracted terms | 78.38% (74.62%–81.88%) |
+| Permuted names | 49.38% (47.38%–51.50%) |
 
-- **Quantum many-body dynamics** (139 papers). [2403.00091](https://www.alphaxiv.org/abs/2403.00091), [2505.09707](https://www.alphaxiv.org/abs/2505.09707), [2503.23475](https://www.alphaxiv.org/abs/2503.23475), [2506.06994](https://www.alphaxiv.org/abs/2506.06994)
-- **Efficient attention for LLM inference** (132 papers). [2505.21487](https://www.alphaxiv.org/abs/2505.21487), [2504.06319](https://www.alphaxiv.org/abs/2504.06319), [2410.10819](https://www.alphaxiv.org/abs/2410.10819)
-- **Adversarial attacks on LLM safety** (87 papers). [2503.21598](https://www.alphaxiv.org/abs/2503.21598), [2504.00218](https://www.alphaxiv.org/abs/2504.00218), [2307.15043](https://www.alphaxiv.org/abs/2307.15043)
-- **Reinforcement learning for LLM reasoning** (85 papers). [2506.14245](https://www.alphaxiv.org/abs/2506.14245), [2503.16219](https://www.alphaxiv.org/abs/2503.16219), [2501.12948](https://www.alphaxiv.org/abs/2501.12948)
+Extracted terms scored slightly higher than Qwen. This diagnostic rewards word overlap. We did not measure reader preference or evaluate every production label. The extra retries that recovered 422 production names stayed outside all comparisons.
 
-## Post-hoc audit (exploratory)
+## Coverage and subject agreement
 
-An independent audit added analyses after these results were public: chance-rescaled R_NX(10) with independent recomputation, a t-SNE baseline, topic agreement at matched granularity and a 200-epoch UMAP control. They change no registered decision. [Results](../README.md#post-hoc-audit-analyses-exploratory) · [Paper, post-hoc section](paper.pdf)
+The original HDBSCAN partition left 2,103,792 papers unassigned. On its 1,399,084 assigned papers, both methods represented 16,711 groups. The hierarchy reached **75.63%** shared-subject agreement against **78.01%** for HDBSCAN. These are pair-weighted comparisons with different cluster sizes and different pairs.
 
-## Coverage and provenance
+At the automatic limit, an average of 60.92% of each paper's 10 nearest embedding neighbors shared its cluster. For 91,011 papers none did. This check reuses the fitted graph. The original multi-seed projection comparison remains deferred.
 
-The collection window was 2026-11-26T11:13:01+00:00 to 2026-11-26T11:14:03+00:00. The independent page sizes were 100 and 50, taking 39 and 76 pages. The embedding matrix has 3,703 rows and 3,072 columns. The inputs contained 1,018,152 tokens. 0 papers used title-only input.
-
-[Coverage audit](../results/2026-11-26/manifest.json) · [Per-seed results](../results/2026-11-26/evaluation.json) · [Research protocol](preregistration.md) · [Published dataset](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas)
+[All pilot and audit results](../reports/experiments/2026-11-30-all/hierarchy/summary.md) · [Study protocol](posthoc/2026-12-27-hierarchy.md) · [Rebuild the paper](../docs/reproduce.md#rebuild-the-multiscale-paper) · [Earlier over-100 summary](over-100/summary.md) · [Earlier over-100 paper](over-100/paper.pdf)
