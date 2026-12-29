@@ -38,11 +38,17 @@ uv run --frozen atlas build --snapshot 2026-11-30-all --graphics-only
 The [graphics builder](../src/atlas/multiscale_graphics.py) writes the [print poster](../reports/poster.pdf),
 [inline preview](../reports/poster.png) and [X/Twitter image](../reports/social.png).
 The [website poster](poster.pdf) and [link preview](images/multiscale-social.png) are identical copies.
+The same build regenerates the [README key](../README.md#broad-clusters-on-the-circular-tree)
+and the [description packaged with the viewer](../src/atlas/full_web/multiscale-alt.txt).
+To refresh the sharing metadata in both checked-in map pages, run
+`uv run --frozen python -c "from atlas.full_site import install_viewer; from pathlib import Path; install_viewer(Path('docs/all'))"`.
+
 The PDF follows the [NeurIPS main conference landscape dimensions](https://neurips.cc/Conferences/2026/PosterInstructions).
 The separate wide PNG follows the [X single-photo guidance](https://help.x.com/en/using-x/posting-gifs-and-pictures).
 
-Start at the center of the radial tree and follow branches outward. Color tracks the **Fields**
-preset. Each tip is a cluster at the **Topics** preset. The map can keep splitting those clusters
+Start at the center of the radial tree and follow branches outward. Each line at the rim
+points from a **Fields** name to the midpoint of its colored arc. Even the narrow arc for
+**Jacob's ladders** has a label. Each tip is a cluster at the **Topics** preset. The map can keep splitting those clusters
 down to individual papers. Groups with more displayed tips occupy a wider arc. The arc does
 not measure paper count, likes or similarity. The blue example follows the same branch as
 the [browser walkthrough](hierarchy-map.md#open-a-branch).
@@ -51,6 +57,9 @@ The [renderer](../src/atlas/multiscale_tree.py) reads the [upper merges](../resu
 from the [published release](../results/2026-11-30-all/posthoc-hierarchy-release.json). It checks the
 compressed file digest, reverses the ordered merges and checks the opening fields and highlighted
 split against the [browser record](../results/2026-11-30-all/public-multiscale-home-verification.json).
+It joins names to branches by node ID. The table follows the same clockwise order as the diagram,
+starting at the blue branch on the right. Its totals come from the unfiltered desktop view.
+The map ranks siblings by total likes and can reorder them as filters change.
 Radii space the splits logarithmically by order. The branch lengths have no distance units.
 With a custom `ATLAS_RESULTS`, include `upper.bin.gz` beside the paper's JSON inputs.
 
