@@ -3,6 +3,9 @@
 The [research paper](../reports/paper.pdf) follows a real branch through two
 splits and explains how the automatic zoom limit was selected. The
 [summary](../reports/summary.md) gives the main results and limitations.
+The [conference poster](poster.pdf) connects the highlighted branch to its
+children. The [X/Twitter image](images/multiscale-social.png) shows the
+same tree at the Topics preset.
 
 The [Paper Atlas homepage](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
 opens the full catalog in **Hierarchy** mode. Zoom in to split broad fields

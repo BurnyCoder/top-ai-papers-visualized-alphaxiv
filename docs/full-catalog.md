@@ -1,8 +1,10 @@
 # Reproducing the full-catalog census
 
-See the [multiscale research paper](../reports/paper.pdf) for the main study,
-or the [earlier projection report](../reports/experiments/2026-11-30-all/seed-42/paper.pdf)
-for the original display benchmark.
+See the [multiscale research paper](../reports/paper.pdf), [conference poster](poster.pdf)
+and [X/Twitter image](images/multiscale-social.png) for the main study.
+[Rebuild the graphics](reproduce.md#rebuild-the-multiscale-graphics) from the published merges.
+The [earlier projection report](../reports/experiments/2026-11-30-all/seed-42/paper.pdf)
+describes the original display benchmark.
 
 The [multiscale map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)
 opens with the searchable [cluster tree](hierarchy-map.md). The tree reuses
@@ -27,7 +29,7 @@ To publish a measured release, run `uv run python scripts/publish_umap3d.py 2026
 
 The [atlas](./all/) ranks topics by the sum of likes on their papers. Both the Topic menu and the Topics tab show each total and the number of papers behind it. Search, subject, publication date and like filters recalculate the rankings. Equal totals are ordered alphabetically.
 
-The offline display-seed build also writes the paper, results summary, printable poster and share image under `reports/experiments/<snapshot>/seed-42/`. To redraw the poster and image from an already built snapshot, run `uv run python -m atlas.full_poster 2026-11-30-all`. The figures read the frozen coordinates, cluster assignments and measured scores. The PDF uses the NeurIPS 2026 main-conference print dimensions. [Poster instructions](https://neurips.cc/Conferences/2026/PosterInstructions) · [Measured edition](../reports/experiments/2026-11-30-all/seed-42/summary.md)
+The offline display-seed build keeps the earlier projection paper, results summary, poster and share image under `reports/experiments/<snapshot>/seed-42/`. To redraw those projection graphics from an already built snapshot, run `uv run python -m atlas.full_poster 2026-11-30-all`. The figures read the frozen coordinates, cluster assignments and measured scores. The PDF uses the NeurIPS 2026 main-conference print dimensions. [Poster instructions](https://neurips.cc/Conferences/2026/PosterInstructions) · [Measured edition](../reports/experiments/2026-11-30-all/seed-42/summary.md)
 
 After building the snapshot locally, run `uv run python scripts/check_full_pages.py 2026-11-30-all --display-only` to check the pinned public deployment against the local records. The verifier exercises desktop and mobile browser sessions. [Release review](../reports/reviews/2026-12-06-public-explorer.md)
 

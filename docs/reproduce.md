@@ -27,6 +27,37 @@ and [seed-42 report](../reports/experiments/2026-11-30-all/seed-42/paper.pdf) re
 The [original paper](../reports/over-100/paper.pdf) and [summary](../reports/over-100/summary.md)
 are now under `reports/over-100/`. Its original data, figures and preregistration keep their paths.
 
+## Rebuild the multiscale graphics
+
+After the same `uv sync --frozen` setup, run the following command offline.
+
+```powershell
+uv run --frozen atlas build --snapshot 2026-11-30-all --graphics-only
+```
+
+The [graphics builder](../src/atlas/multiscale_graphics.py) writes the [print poster](../reports/poster.pdf),
+[inline preview](../reports/poster.png) and [X/Twitter image](../reports/social.png).
+The [website poster](poster.pdf) and [link preview](images/multiscale-social.png) are identical copies.
+The PDF follows the [NeurIPS main conference landscape dimensions](https://neurips.cc/Conferences/2026/PosterInstructions).
+The separate wide PNG follows the [X single-photo guidance](https://help.x.com/en/using-x/posting-gifs-and-pictures).
+
+Start at the center of the radial tree and follow branches outward. Color tracks the **Fields**
+preset. Each tip is a cluster at the **Topics** preset. The map can keep splitting those clusters
+down to individual papers. Groups with more displayed tips occupy a wider arc. The arc does
+not measure paper count, likes or similarity. The blue example follows the same branch as
+the [browser walkthrough](hierarchy-map.md#open-a-branch).
+
+The [renderer](../src/atlas/multiscale_tree.py) reads the [upper merges](../results/2026-11-30-all/upper.bin.gz)
+from the [published release](../results/2026-11-30-all/posthoc-hierarchy-release.json). It checks the
+compressed file digest, reverses the ordered merges and checks the opening fields and highlighted
+split against the [browser record](../results/2026-11-30-all/public-multiscale-home-verification.json).
+Radii space the splits logarithmically by order. The branch lengths have no distance units.
+With a custom `ATLAS_RESULTS`, include `upper.bin.gz` beside the paper's JSON inputs.
+
+See the [paper](../reports/paper.pdf) for measurement definitions and the
+[selection and audit records](../reports/experiments/2026-11-30-all/hierarchy/summary.md)
+for the post hoc timing, label and shared-subject comparisons.
+
 ## Rebuild the earlier editions
 
 Commands read snapshot folders from `ATLAS_RESULTS` when it is set in the environment or in `.env`, and from `./results` otherwise. The download commands below write into `./results`. With `ATLAS_RESULTS` set to a folder named `results`, pass that folder's parent as `--local-dir` instead of `.`. A results folder on another drive is supported: published reports still link to the tracked `results/<snapshot>/` files on GitHub.
