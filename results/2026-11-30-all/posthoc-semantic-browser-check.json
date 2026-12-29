@@ -1,0 +1,86 @@
+{
+  "kind": "synthetic desktop feasibility check",
+  "startedUtc": "2026-12-29T21:28:50.725871+00:00",
+  "host": {
+    "os": "Windows",
+    "release": "11",
+    "arch": "AMD64",
+    "cpu": "AMD Ryzen 7 260 w/ Radeon 780M Graphics",
+    "logicalCpus": 16,
+    "memoryBytes": 33617727488
+  },
+  "snapshot": "2026-11-30-all",
+  "ordered_group_sha256": "7c45a94653c4b05f714dceee2da0cdac0e06bd39787f7e471ddc7352471008da",
+  "hierarchyManifestSha256": "82d1795b7b8b6c5f7ff0c46e82270fd9174078f05c093631f7b1679f11d238a6",
+  "sourceSha256": {
+    "check_semantic_worker.py": "a9a2071595eb362a44417c1ffa40cb7cbb71177a4e809ecac3fdabe37f328f6e",
+    "semantic-engine.js": "78526c464db0313896a72658f80b518f6e3f0dd962c31b065342bfa76628b615",
+    "semantic-worker.js": "624104b3cfd0fb955b6d79904f28374c9860551eb42244e76b25af8e678b4b21",
+    "semantic-scan.js": "7a9e9bb2f6ca0f3a4dc98c271379db8b5d1c433a0f055ff90a9413b3b71ac18b",
+    "semantic-rank.js": "aef28b98d5682dbd7f58f3bc7b09f0f5729dafaf6d8ed5206d6a66127d65c136"
+  },
+  "workload": "Combined, all levels grouped, full centers, every paper eligible. Seed 42. Synthetic 384-dimensional PQ, only the first codebook varies. Identical scores by design.",
+  "limitations": [
+    "One run per width with other processes active. Timings are descriptive, not a model comparison.",
+    "No language model, network download, full-precision scan, map rendering or mobile hardware.",
+    "Peak summed RSS sampled every 100 ms for processes present at page load. Includes synthetic setup, may double-count shared pages or miss short peaks.",
+    "cancelMs includes startup through abort on the first progress event. elapsedMs times the replacement worker through its first completed results."
+  ],
+  "runs": [
+    {
+      "n": 3502876,
+      "m": 16,
+      "codeBytes": 56046016,
+      "canceled": true,
+      "cancelMs": 634.1000000014901,
+      "elapsedMs": 20385.29999999702,
+      "nextPageMs": 345.20000000298023,
+      "groups": 3220461,
+      "topPapers": [
+        703,
+        780,
+        1064,
+        1160,
+        1508
+      ],
+      "topClusters": [
+        3560608,
+        3902372,
+        3974746,
+        3986329,
+        4105009
+      ],
+      "browser": "msedge",
+      "version": "159.0.4402.78",
+      "sampledBrowserRssBytes": 1207095296
+    },
+    {
+      "n": 3502876,
+      "m": 32,
+      "codeBytes": 112092032,
+      "canceled": true,
+      "cancelMs": 632.6000000014901,
+      "elapsedMs": 17842.60000000149,
+      "nextPageMs": 418.29999999701977,
+      "groups": 3220461,
+      "topPapers": [
+        703,
+        780,
+        1064,
+        1160,
+        1508
+      ],
+      "topClusters": [
+        3560608,
+        3902372,
+        3974746,
+        3986329,
+        4105009
+      ],
+      "browser": "msedge",
+      "version": "159.0.4402.78",
+      "sampledBrowserRssBytes": 1315155968
+    }
+  ],
+  "finishedUtc": "2026-12-29T21:29:37.861226+00:00"
+}
