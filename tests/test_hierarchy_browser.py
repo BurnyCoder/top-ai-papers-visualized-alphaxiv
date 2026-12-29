@@ -377,6 +377,110 @@ def test_zoom_with_other_clusters_frames_members_and_respects_filters(hierarchy_
     expect(canvas).to_have_attribute("data-zoom", "1")
 
 
+def _tree_row(page, node):
+    return page.locator(f'#treeList li[data-node="{node}"] > .tree-row')
+
+
+@pytest.mark.parametrize("viewer,spatial", [(False, False), (True, False), (False, True)],
+                         indirect=["viewer"], ids=["webgl", "canvas", "3d"])
+def test_tree_preview_paints_exact_descendants_without_changing_the_cut(hierarchy_url, viewer, spatial):
+    """Compare rendered markers with known siblings, both finer and coarser than the map."""
+    page = viewer
+    # Keep both the tree and the fallback canvas in view during screenshot measurements.
+    if page.viewport_size["width"] < 400:
+        page.set_viewport_size({"width": 390, "height": 2050})
+    _show(page, hierarchy_url)
+    if spatial:
+        page.locator("#mode3").click()
+        expect(page.locator("#canvas")).to_have_attribute("data-view", "3d")
+    page.locator("#showNames").uncheck()
+    point, _ = _rim(page)
+    plot = page.locator("#plot")
+    requests = []
+    page.on("request", lambda r: requests.append(r.url))
+
+    def marked():
+        image = Image.open(BytesIO(plot.screenshot())).convert("RGB")
+        background = np.array(image.getpixel((4, 4)))
+        # Five large, well separated markers from four different automatic groups.
+        return {i for i in (4, 9, 14, 19, 34) if np.linalg.norm(background - image.getpixel(point(i))) > 90}
+
+    def preview(node, part=".tree-name"):
+        row = _tree_row(page, node)
+        row.locator(part).hover()
+        expect(row).to_have_class(re.compile("point-hover"))
+        expect(page.locator("#tip")).to_be_hidden()
+
+    baseline = marked()
+    assert baseline == {4, 9, 14, 19, 34}
+    preview(90, ".tree-likes")
+    assert marked() == {4, 9, 14}
+    expect(page.locator("#followZoom")).to_be_checked()
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    expect(page.locator("#branchBack")).to_be_hidden()
+    page.mouse.move(1, 1)
+    expect(page.locator("#treeList .point-hover")).to_have_count(0)
+    assert marked() == baseline
+    _tree_row(page, 90).locator(".tree-toggle").click()
+    preview(84)
+    assert marked() == {4}
+    preview(85)
+    assert marked() == {9, 14}
+    assert not any(url.endswith(("lower.gz", "keywords.gz")) for url in requests)
+    page.keyboard.press("Escape")
+    assert marked() == baseline
+    page.locator("#preset").select_option("6")
+    preview(93, ".tree-toggle")
+    assert marked() == {4, 9, 14, 19}
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    # Loading the detailed tree must refine the index without disturbing the current cut.
+    _tree_row(page, 84).locator(".tree-toggle").click()
+    preview(73)
+    assert marked() == {4}
+    preview(72)
+    assert marked() == set()
+    page.mouse.move(1, 1)
+    assert marked() == baseline
+    expect(page.locator("#canvas")).to_have_attribute("data-zoom", "1")
+    expect(page.locator("#count")).to_have_text("48 visible")
+
+
+def test_tree_preview_search_keyboard_and_retained_membership(hierarchy_url, viewer):
+    """Names can repeat. Link by node, restore saved highlights, and leave clicks intact."""
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#preset").select_option("6")
+    search = page.locator("#treeSearch")
+    search.fill("Shared")
+    label = page.locator("#mapLabels button.point-hover")
+    for node in (84, 85):
+        _tree_row(page, node).locator("mark").hover()
+        expect(label).to_have_attribute("data-node", str(node))
+    page.mouse.move(1, 1)
+    expect(label).to_have_count(0)
+    search.press("ArrowDown")
+    first = page.locator("#treeList li").first.get_attribute("data-node")
+    expect(label).to_have_attribute("data-node", first)
+    page.keyboard.press("ArrowDown")
+    second = page.locator("#treeList li").nth(1).get_attribute("data-node")
+    assert first != second
+    expect(label).to_have_attribute("data-node", second)
+    page.keyboard.press("Enter")
+    expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
+    expect(page.locator("#treeList [aria-current]")).to_have_count(1)
+    page.locator("#clearBranch").click()
+    _expect_returned_row(page, int(second))
+    page.locator("#canvas").press("Home")
+    saved = page.locator("#mapLabels .retained")
+    expect(saved).to_have_attribute("data-node", second)
+    _tree_row(page, first).locator(".tree-name").hover()
+    expect(label).to_have_attribute("data-node", first)
+    page.mouse.move(1, 1)
+    expect(label).to_have_count(0)
+    expect(saved).to_have_attribute("data-node", second)
+    _expect_returned_row(page, int(second))
+
+
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas"])
 def test_hover_lights_the_current_cluster_without_navigating(hierarchy_url, viewer):
     """Compare actual pixels of a second member and an outsider before and after a hover."""
