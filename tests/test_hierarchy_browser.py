@@ -662,6 +662,59 @@ def test_point_tree_preserves_search_and_dismisses_before_clearing_it(hierarchy_
     expect(search).to_have_value("")
 
 
+def test_point_tree_scrolls_real_matches_and_restores_search_after_a_preview(hierarchy_url, viewer):
+    """Keep the original ranked rows and scroll offset around a non-matching preview."""
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#preset").select_option("6")
+    page.locator("#showNames").uncheck()
+    page.add_style_tag(content="#treeList {max-height:150px}")
+    page.locator("#treeSearch").fill("Group")
+    tree = page.locator("#treeList")
+    result = tree.locator(".tree-result")
+    expect(result).to_have_count(8)
+    names = result.all_text_contents()
+    _, move = _rim(page)
+    # Put the end of the results page in view opposite the expected result.
+    row = _tree_row(page, 88)
+    start = row.evaluate("""row=>{
+        const list=row.closest('#treeList');
+        const top=row.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop;
+        list.scrollTop=top < list.scrollHeight/2 ? list.scrollHeight : 0;
+        return list.scrollTop;
+    }""")
+    move(34)
+    expect(row).to_have_class(re.compile("point-hover"))
+    _expect_in_tree_view(row)
+    offset = tree.evaluate("el=>el.scrollTop")
+    assert offset != start
+    move(4)
+    expect(_tree_row(page, 84)).to_contain_text("From map")
+    expect(page.locator("#treeMatches")).to_have_text("8 matches")
+    page.mouse.move(1, 1)
+    expect(_tree_row(page, 84)).to_have_count(0)
+    assert result.all_text_contents() == names
+    assert tree.evaluate("el=>el.scrollTop") == offset
+
+
+def test_point_tree_single_paper_needs_no_finer_tree_download(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    requests = []
+    page.on("request", lambda r: requests.append(r.url))
+    page.locator("#showNames").uncheck()
+    page.locator("#preset").select_option("48")
+    _, move = _rim(page)
+    move(19)
+    leaf = _tree_row(page, 19)
+    expect(leaf).to_have_class(re.compile("point-hover"))
+    expect(leaf.locator(".tree-name")).to_have_text("Optical fields record 19")
+    _expect_in_tree_view(leaf)
+    page.mouse.move(1, 1)
+    expect(leaf).to_have_count(0)
+    assert not any(url.endswith(("lower.gz", "keywords.gz")) for url in requests)
+
+
 def test_point_tree_follows_manual_cuts_and_cancels_stale_previews(hierarchy_url, viewer):
     page = viewer
     _show(page, hierarchy_url)
