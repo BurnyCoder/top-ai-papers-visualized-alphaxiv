@@ -1,6 +1,7 @@
 """Reproduce the print poster, its inline preview and the X summary without inference."""
 from datetime import datetime, timezone
 from io import BytesIO
+from textwrap import wrap
 
 from matplotlib import rc_context
 from matplotlib.figure import Figure
@@ -94,8 +95,11 @@ def field_gallery(tree):
         x, y = 200 + (i % 5)*350, 248 + (i // 5)*376
         node = row["node"]
         projection(page.ax, tree.maps[node], context, (x, y), 274, colors[node], node)
-        page.text(x, y+141, row["name"], 19, colors[node], bold=True, align="center", limit=345)
-        page.text(x, y+174, f"{row['papers']:,} papers", 20, LIGHT, align="center")
+        lines = wrap(row["name"], 23, break_long_words=False)
+        for line, text in enumerate(lines):
+            page.text(x, y+159-26*(len(lines)-line-1), text, 21, colors[node], bold=True,
+                      align="center", limit=332)
+        page.text(x, y+192, f"{row['papers']:,} papers", 20, LIGHT, align="center")
     return page
 
 
