@@ -165,6 +165,14 @@ name to reopen it. Select **Highlighted … ×** above the map to restore the
 usual colors without moving the view. Opening a new branch, resetting the
 filters or switching to the original topics also clears the highlight.
 
+<a href="images/hierarchy-highlight.png"><img src="images/hierarchy-highlight.png" width="72%" alt="The mechanistic interpretability label sits above a dense group of dark teal papers, with smaller groups at the edge and other topics faded."></a>
+<a href="images/hierarchy-highlight-mobile.png"><img src="images/hierarchy-highlight-mobile.png" width="17%" alt="On a phone, the highlighted name appears on the map and in a removable control above it."></a>
+
+In this [checked example](../reports/reviews/2026-12-29-cluster-highlight.md),
+the highlighted *mechanistic interpretability* papers form several groups on
+the map. The label sits beside a dense group. The more distant teal points
+belong to the same branch.
+
 **Back** retraces one step, including the previous camera and resolution.
 When that step returns to all clusters, it also highlights the branch you left.
 Opening a branch pauses **Follow zoom**. If it was on, clearing the branch
