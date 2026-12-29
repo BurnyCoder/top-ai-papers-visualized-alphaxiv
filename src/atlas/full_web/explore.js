@@ -307,6 +307,9 @@ async function main(){
       if(paper!==undefined){selectPaper(paper,true);return;}
       if(fromTree){
         el("treeList").querySelector("[aria-current]")?.focus({preventScroll:true});
+        // Restoring keyboard focus after Enter is part of navigation. Keep the
+        // two new child colors until the reader moves to another row.
+        outline.preview.clear();
         if(plot.canvas.getBoundingClientRect().top<0)back.scrollIntoView({block:"start"});
       }else back.focus({preventScroll:true});
     }

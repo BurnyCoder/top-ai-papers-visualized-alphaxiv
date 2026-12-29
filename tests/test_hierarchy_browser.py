@@ -467,7 +467,10 @@ def test_tree_preview_search_keyboard_and_retained_membership(hierarchy_url, vie
     expect(label).to_have_attribute("data-node", second)
     page.keyboard.press("Enter")
     expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
-    expect(page.locator("#treeList [aria-current]")).to_have_count(1)
+    expect(page.locator("#treeList [aria-current]")).to_be_focused()
+    # Programmatic focus on the newly opened branch must leave both child colors visible.
+    expect(page.locator("#mapLabels button.in-branch").first).to_be_visible()
+    expect(page.locator("#treeList .point-hover")).to_have_count(0)
     page.locator("#clearBranch").click()
     _expect_returned_row(page, int(second))
     page.locator("#canvas").press("Home")
@@ -479,6 +482,67 @@ def test_tree_preview_search_keyboard_and_retained_membership(hierarchy_url, vie
     expect(label).to_have_count(0)
     expect(saved).to_have_attribute("data-node", second)
     _expect_returned_row(page, int(second))
+
+
+def test_tree_preview_honors_isolation_filters_and_dismissal(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    badge = page.locator("#treePreview")
+    _tree_row(page, 90).locator(".tree-toggle").hover()
+    expect(badge).to_have_text("Group 90")
+    expect(badge).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(badge).to_be_hidden()
+    _tree_row(page, 93).locator(".tree-link").click()
+    expect(page.locator("#count")).to_have_text("32 in cluster · 48 visible")
+    page.locator("#canvas").press("Home")
+    _tree_row(page, 92).locator(".tree-name").hover()
+    expect(page.locator("#mapLabels .point-hover")).to_have_attribute("data-node", "92")
+    page.locator("#showOthers").uncheck()
+    expect(page.locator("#count")).to_have_text("32 visible")
+    _tree_row(page, 92).locator(".tree-name").hover()
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    expect(page.locator("#treeList .point-hover")).to_have_count(0)
+    expect(badge).to_be_hidden()
+    page.locator("#showOthers").check()
+    page.locator("#likes").fill("10000")
+    expect(page.locator("#count")).to_have_text("0 in cluster · 1 visible")
+    expect(_tree_row(page, 93).locator(".tree-link")).to_be_disabled()
+    _tree_row(page, 93).locator(".tree-toggle").hover()
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    expect(page.locator("#treeList .point-hover")).to_have_count(0)
+    _tree_row(page, 92).locator(".tree-name").hover()
+    expect(badge).to_have_text("Group 92")
+    expect(badge).to_be_visible()
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
+    expect(badge).to_be_hidden()
+    expect(page.locator("#count")).to_have_text("0 in cluster · 1 visible")
+
+
+def test_tree_preview_intervals_match_every_node_before_and_after_loading(hierarchy_url, viewer):
+    """Derive members from merge pairs, independently of leaf order and displayed cut."""
+    _show(viewer, hierarchy_url)
+    actual = viewer.evaluate("""async () => {
+        const {Catalog} = await import('./data.js');
+        const {readHierarchy} = await import('./hierarchy-data.js');
+        const api = new Catalog(new URL('web/', location.href), await (await fetch('web/catalog.json')).json());
+        const tree = await readHierarchy(new URL('tree/manifest.json', location.href), api);
+        function snapshot(first){
+            const groups=[];
+            for(let id=first;id<tree.parents.length;id++){
+                const {rows,start,end}=tree.interval(id);
+                groups.push([...rows.keys()].filter(i=>start<=rows[i]&&rows[i]<end));
+            }
+            return groups;
+        }
+        const initial=snapshot(84);
+        await tree.ensureLower();
+        return [initial,snapshot(0)];
+    }""")
+    groups = [[i] for i in range(48)]
+    for i in range(46):
+        groups.append(groups[2*i] + groups[2*i + 1])
+    assert actual == [groups[84:], groups]
 
 
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas"])
