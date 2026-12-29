@@ -176,7 +176,14 @@ def check_hover(page,reference,info,web,row,paper,shots):
     expect(tip.locator(".tip-topic")).to_have_text(name)
     expect(tip.locator(".tip-title")).to_have_text(paper["title"],timeout=45000)
     expect(tip.locator(".tip-likes")).to_have_text(f"{likes:,} "+("like" if likes==1 else "likes"))
-    expect(page.locator(f'#treeList li[data-node="{node}"] > .tree-row.point-hover')).to_have_count(1)
+    highlighted=page.locator("#treeList .tree-row.point-hover")
+    expect(highlighted).to_have_count(1)
+    expect(highlighted.locator("..")).to_have_attribute("data-node",str(node))
+    if not highlighted.evaluate("""row=>{
+        const panel=row.closest('#treeList').getBoundingClientRect(),box=row.getBoundingClientRect();
+        return box.height>0 && box.top>=panel.top-1 && box.bottom<=panel.bottom+1;
+    }"""):
+        raise ValueError("The hovered paper's cluster is clipped by the tree viewport")
     label=page.locator(f'#mapLabels button[data-node="{node}"]')
     if label.count():expect(page.locator("#mapLabels button.point-hover")).to_have_text([name])
     if tip.evaluate("(t,[x,y])=>{const r=t.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom}",[px,py]):
