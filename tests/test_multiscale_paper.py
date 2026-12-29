@@ -13,7 +13,7 @@ from atlas.io import PAGES, RESULTS, ROOT, read_json, save_json
 @pytest.fixture
 def paper_repo(tmp_path):
     """Use only the small public inputs, without an embedding matrix or inference."""
-    from atlas.multiscale_paper import INPUTS
+    from atlas.multiscale_evidence import INPUTS
     folder = tmp_path / "results" / SNAPSHOT
     folder.mkdir(parents=True)
     for name in INPUTS:
