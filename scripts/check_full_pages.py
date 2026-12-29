@@ -325,6 +325,17 @@ def check_tree(page,reference,broad,mobile):
     before=canvas.get_attribute("data-zoom")
     root=max(roots,key=sizes.get)
     target=outline.locator(f'li[data-node="{root}"] > .tree-row')
+    if not mobile:
+        target.locator(".tree-name").hover()
+        expect(outline.locator(".tree-row.point-hover")).to_have_count(1)
+        if len(roots)==1 and broad>1:
+            # The root spans the catalog. Its sampled topic is a secondary label.
+            expect(page.locator("#treePreview")).to_have_text("All papers")
+            expect(page.locator("#treePreview")).to_be_visible()
+        expect(canvas).to_have_attribute("data-zoom",before)
+        expect(page.locator("#branchBack")).to_be_hidden()
+        page.mouse.move(1,1)
+        expect(outline.locator(".tree-row.point-hover")).to_have_count(0)
     arrow=target.locator(".tree-toggle")
     arrow.click()
     expect(arrow).to_have_attribute("aria-expanded","false")

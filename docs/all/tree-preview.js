@@ -48,7 +48,9 @@ export class TreePreview {
       this.active?.classList.remove("point-hover");
       this.active=row;row.classList.add("point-hover");
       this.plot.previewBranch(range);
-      this.labels.previewBranch(id,row.querySelector(".tree-name").textContent);
+      // At the single root the sampled topic is a subtitle, not the catalog name.
+      const catalog=row.querySelector(".tree-catalog");
+      this.labels.previewBranch(id,catalog?catalog.firstChild.textContent:row.querySelector(".tree-name").textContent);
     });
   }
   clear(){
