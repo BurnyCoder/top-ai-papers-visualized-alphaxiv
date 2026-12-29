@@ -48,3 +48,51 @@ hardware and inputs. It refuses incompatible environments and verifies row order
 and input text against the original census before issuing a final receipt.
 Keep bulk files on the data disk. Only small `posthoc-semantic-*.json` receipts
 belong in the tracked snapshot. The workflow never changes the map or hierarchy.
+
+## Checks and packaging
+
+Test browser encoding offline after installing the runtime with the
+[local installer](../scripts/semantic_runtime.py). The online check allows
+public asset requests for loading, then disconnects before the measured queries.
+
+```powershell
+uv run --no-sync python scripts/semantic_runtime.py --model all --cache 'D:\AI\shared\models\atlas-runtime'
+uv run --no-sync python scripts/check_semantic_queries.py --model all
+uv run --no-sync python scripts/check_semantic_queries.py --model all --public
+uv run --with psutil --no-sync python scripts/check_semantic_worker.py --save
+uv run --no-sync python -m pytest -q tests -k semantic
+```
+
+For each completed vector build, run its corresponding package stage.
+
+```powershell
+uv run --no-sync atlas posthoc --snapshot 2026-11-30-all --analysis semantic-package-english
+uv run --no-sync atlas posthoc --snapshot 2026-11-30-all --analysis semantic-package-multilingual
+uv run --no-sync atlas posthoc --snapshot 2026-11-30-all --analysis semantic-package-openai
+```
+
+Each package stage fits [Faiss product quantizers](https://faiss.ai/cpp_api/struct/structfaiss_1_1ProductQuantizer.html)
+on a disjoint sample, checks increasingly wide byte codes on development queries
+and freezes the first passing width or the widest tested if none passed. A failed
+target stays recorded. Only the chosen width is evaluated on held-out queries.
+The [implementation](../src/atlas/semantic_pq.py) uses the 25,000-group partition
+for branch sizes and the current-level check. Its secondary date filter includes
+papers from 2020 onward. Subject coverage and unrounded overlaps are in the
+per-model benchmark receipts. Empty reference lists have no recall value.
+
+The `release` directory under each model contains a manifest, evaluation record,
+codebooks, row shards and centroid lengths. The original matrix reuses the
+[published NPY shards](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all/embeddings).
+An explicit maintainer command publishes a model and pins its verified manifest
+in the shared viewer. Substitute the corresponding model for each release.
+
+```powershell
+uv run --no-sync python scripts/semantic_release.py --model english --viewer docs/all --publish
+```
+
+To reattach published data, replace `--publish` with `--revision <Hub commit>`.
+Use `--local` for a local hierarchy viewer to link the new files from disk.
+The existing OpenAI shards remain pinned remotely. Choose the local NPY file in
+the viewer to avoid downloading that matrix. Only the selected model and precision
+are read for each search. Uploading requires dataset write access. Running the
+viewer requires none.

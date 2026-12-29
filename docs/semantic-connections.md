@@ -26,7 +26,7 @@ The [worker](../src/atlas/full_web/semantic-providers.js) loads the quantized ON
 From the project checkout, install the runtime while connected. The default downloads English. Add `--model multilingual` to install that model, or `--model all` for both.
 
 ```powershell
-uv sync
+uv sync --inexact
 uv run --no-sync python scripts/semantic_runtime.py --model all --cache 'D:\AI\shared\models\atlas-runtime'
 ```
 
@@ -35,6 +35,22 @@ Use your own cache path or omit `--cache` to download directly to the viewer. Th
 For a separate export, set `--target` to its `semantic-runtime` directory alongside the viewer assets. Keep `transformers.min.js` and the `ort-wasm-simd-threaded.asyncify` module and WebAssembly files at its root. The `models/Xenova/<repository>/` folders hold each model’s configuration, tokenizer and `onnx/model_quantized.onnx`. Localhost viewers can discover the marker. An exported edition can explicitly set `semantic_runtime` to `"semantic-runtime/"`. The folder must be on the viewer’s origin. With local files selected, remote model fetching is disabled, following the [Transformers.js local setup](https://huggingface.co/docs/transformers.js/en/custom_usage).
 
 Install the corresponding **paper index** separately using **Download index**. For offline use also keep the viewer and map data available locally. Serve the viewer over HTTP on loopback, then try a search with external networking disabled. Opening the HTML directly from disk does not provide a web origin for module workers.
+
+### Check the free encoders
+
+The [comparison script](../scripts/check_semantic_queries.py) ran the actual query worker on a loopback test page in Chromium. With public downloads enabled, it loaded the assets from jsDelivr and Hugging Face in a fresh browser profile, then disconnected the browser before providing the test queries. All measured coordinates matched the locally installed browser encoders for the fixed examples. The Python references use the original model weights, so differences from the quantized browser vectors are expected. These checks cover query encoding only. They leave ranking quality, other devices and real search traffic untested.
+
+| Model | Local files and Python comparison | Public asset download and comparison |
+| --- | --- | --- |
+| English | [Raw vectors and cosine similarities](../results/2026-11-30-all/posthoc-semantic-queries-english.json) | [Public asset measurements](../results/2026-11-30-all/posthoc-semantic-public-queries-english.json) |
+| Multilingual | [Raw vectors and cosine similarities](../results/2026-11-30-all/posthoc-semantic-queries-multilingual.json) | [Public asset measurements](../results/2026-11-30-all/posthoc-semantic-public-queries-multilingual.json) |
+
+To reproduce, install both browser models, Playwright Chromium and the Python dependencies for the [catalog encoder](../src/atlas/semantic_encode.py). Set `ATLAS_SEARCH_MODELS` to the directory containing the pinned original `bge-small-en-v1.5` and `multilingual-e5-small` snapshots. Run the offline command first. The public check reuses the saved Python vectors.
+
+```powershell
+uv run --no-sync python scripts/check_semantic_queries.py --model all
+uv run --no-sync python scripts/check_semantic_queries.py --model all --public
+```
 
 ## Optional OpenAI search
 

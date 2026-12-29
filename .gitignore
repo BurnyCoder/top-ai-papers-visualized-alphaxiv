@@ -25,3 +25,4 @@ results/*/geometry.npz
 results/*/seed-layouts.npz
 site/
 docs/all/semantic-runtime/
+docs/all/semantic-data/
