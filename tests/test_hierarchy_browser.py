@@ -851,7 +851,11 @@ def test_tree_search_ignores_late_download_and_can_retry(hierarchy_url, viewer):
     _show(page, hierarchy_url)
     page.route("**/tree/lower.gz", lambda route: route.fulfill(status=503))
     search.fill("Words 81")
-    page.locator("#treeKeywords").check()
+    # A fast error can reset the box before Playwright's check() verifies it.
+    # Observe the failed request and the recovery state instead.
+    with page.expect_response("**/tree/lower.gz") as failure:
+        page.locator("#treeKeywords").click()
+    assert failure.value.status == 503
     expect(page.locator("#treeStatus")).to_contain_text("retry")
     expect(page.locator("#treeKeywords")).not_to_be_checked()
     page.unroute("**/tree/lower.gz")
@@ -1487,6 +1491,13 @@ def test_map_names_follow_visible_groups_and_receive_clicks(hierarchy_url, viewe
     expect(labels).to_have_count(2)
     page.locator("#topicTab").click()
     page.locator(".topic-row", has_text="Group 93").click()
+    # Topics opens the selected group at the current cut. Its neighbor keeps
+    # a clickable label until the reader explicitly isolates the selection.
+    expect(page.locator("#count")).to_have_text("32 in cluster · 48 visible")
+    expect(page.locator("#mapLabels button.outside")).to_have_text("Group 92")
+    expect(page.locator("#mapLabels button:not(.outside)")).to_have_text("Group 93")
+    assert len(check_labels(page)) == 2
+    page.get_by_role("checkbox", name="Show other clusters").uncheck()
     expect(labels).to_have_text(["Group 93"])
     page.get_by_role("button", name="Explore children").click()
     expect(labels).to_have_count(2)
