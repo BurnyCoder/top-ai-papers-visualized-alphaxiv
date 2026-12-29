@@ -780,7 +780,8 @@ def test_tree_does_not_reopen_a_collapsed_branch_on_late_download(hierarchy_url,
     expect(page.locator("#count")).to_have_text("48 visible")
 
 
-def test_tree_back_restores_expansion_and_scroll_above_the_first_preset(hierarchy_url, viewer):
+@pytest.mark.parametrize("clipped", [False, True], ids=["already-visible", "clipped"])
+def test_tree_back_restores_expansion_and_scroll_above_the_first_preset(hierarchy_url, viewer, clipped):
     page = viewer
 
     def broader_than_preset(route):
@@ -799,7 +800,11 @@ def test_tree_back_restores_expansion_and_scroll_above_the_first_preset(hierarch
     for node in (84, 72, 48, 73, 85, 74, 75, 86):
         tree.locator(f'li[data-node="{node}"] > .tree-row .tree-toggle').click()
     before = tree.locator(".tree-name").all_text_contents()
-    position = tree.evaluate("el=>{el.scrollTop=70;return el.scrollTop}")
+    position = tree.evaluate("""(el,clipped)=>{
+        const row=el.querySelector('li[data-node="89"] > .tree-row');
+        el.scrollTop+=row.getBoundingClientRect().top-el.getBoundingClientRect().top+(clipped?18:-20);
+        return el.scrollTop;
+    }""", clipped)
     search = page.locator("#treeSearch")
     search.fill("Shared")
     search.press("Escape")
@@ -815,7 +820,11 @@ def test_tree_back_restores_expansion_and_scroll_above_the_first_preset(hierarch
     expect(active).to_have_text("6 clusters")
     expect(page.locator("#followZoom")).to_be_checked()
     assert tree.locator(".tree-name").all_text_contents() == before
-    assert tree.evaluate("el=>el.scrollTop") == position
+    _expect_returned_row(page, 89)
+    if clipped:
+        assert tree.evaluate("el=>el.scrollTop") < position
+    else:
+        assert tree.evaluate("el=>el.scrollTop") == position
     page.locator("#treeHome").click()
     expect(tree.locator(".tree-name")).to_have_count(10)
 

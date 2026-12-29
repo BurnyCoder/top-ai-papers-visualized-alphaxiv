@@ -83,9 +83,15 @@ export class ClusterSearch {
     return this.active?{query:this.input.value,keywords:this.keywords.checked,start:this.start,
       before:this.before,scroll:this.outline.list.scrollTop}:null;
   }
-  restore(saved){
+  async restore(saved,target){
+    const {outline}=this,{ticket}=outline;
     this.input.value=saved.query;this.keywords.checked=saved.keywords;
-    this.before=saved.before;this.start=saved.start;this.draw(saved.scroll);
+    this.before=saved.before;this.start=saved.start;
+    await this.draw(saved.scroll);
+    // Wait for keyword rows before deciding the previous page lacks this node.
+    // A newer query, page or navigation takes precedence over the return.
+    if(target==null||ticket!==outline.ticket||this.start!==saved.start||outline.scrollToRow(target))return;
+    outline.clearSearch();outline.reveal(target);outline.draw(target);
   }
   close(){
     this.before=undefined;this.input.value="";this.keywords.checked=false;
