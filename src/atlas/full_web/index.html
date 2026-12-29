@@ -67,7 +67,9 @@
       <span id="cutMessage" role="status"></span>
       <button type="button" class="smallbtn" id="retryCut" hidden>Retry hierarchy</button>
       <button type="button" class="smallbtn" id="clearBranch" hidden
-              title="Show all clusters and center the map on this branch"></button>
+              title="Show all clusters and keep this branch centered and highlighted"></button>
+      <button type="button" class="smallbtn" id="clearHighlight" hidden
+              title="Clear the cluster highlight without moving the map"></button>
     </section>
     <div class="work">
       <section class="mapcard" aria-label="Interactive paper map">
@@ -83,7 +85,7 @@
           <canvas id="overlay" aria-hidden="true"></canvas>
           <div id="tip" class="tip" hidden></div>
           <div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit the map">⛶</button></div></div>
-        <div class="plotfoot"><span id="sizeKey" role="group" aria-label="Likes per paper"><span>Likes per paper</span></span><span>Color shows topic</span>
+        <div class="plotfoot"><span id="sizeKey" role="group" aria-label="Likes per paper"><span>Likes per paper</span></span><span id="colorKey">Color shows topic</span>
           <span id="labelHint" hidden></span></div>
         <div id="layoutScore" aria-live="polite"></div>
         <div id="viewHelp" role="status" hidden></div>

@@ -31,3 +31,5 @@ The [ggtree manual](https://bioconductor.org/packages/release/bioc/manuals/ggtre
 ## Keeping a cluster in view · 29 December 2026
 
 [OrbitControls](https://threejs.org/docs/pages/OrbitControls.html) separates panning, rotating and zooming. The existing [orthographic viewer](../src/atlas/full_web/orbit.js) already pans along the camera's right and up axes. It can center a branch at the reader's chosen angle using the same projected paper positions as the [map](../src/atlas/full_web/plot.js).
+
+[MapLibre's symbol sort key](https://maplibre.org/maplibre-style-spec/layers/#symbol-sort-key) gives priority to selected labels when space is limited. The [map labels](../src/atlas/full_web/map-labels.js) can reserve space for the previous branch first. Its name must remain available even if the regular sample misses a small cluster.

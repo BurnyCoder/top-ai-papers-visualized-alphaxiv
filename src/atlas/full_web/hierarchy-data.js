@@ -200,6 +200,10 @@ class Hierarchy {
   }
   filter(plot,included,query){
     const {counts,totals,branch,ids}=this;
+    // A second nonzero value in the existing visibility byte identifies
+    // highlighted papers. Totals and active cluster IDs still use the full cut.
+    const retained=plot.retained;
+    if(retained)retained.count=0;
     // Recolor only on a new cut or a change between overview and sibling comparison.
     // Select the pair before filtering so a hidden sibling never changes the other's color.
     const split=branch?.id===2*this.n-this.k?branch.id:null,repaint=this.split!==split;
@@ -219,7 +223,12 @@ class Hierarchy {
       }
       if((!branch||branch.members[i])&&included(i)){
         counts[slot]++;totals[slot]+=plot.likes[i];
-        if(!match||match[slot]){plot.visible[i]=1;displayed++;continue;}
+        if(!match||match[slot]){
+          const marked=retained&&retained.members[i];
+          plot.visible[i]=marked?2:1;
+          if(marked)retained.count++;
+          displayed++;continue;
+        }
       }
       plot.visible[i]=0;
     }

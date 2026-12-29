@@ -77,8 +77,9 @@ If there is no room for a map label, the preview still shows the cluster name.
 
 [![A ring marks the Perception Encoder paper. Its cluster remains green, the Large Language Models label is highlighted, and the card shows the title and likes.](images/hierarchy-hover.png)](images/hierarchy-hover.png)
 
-The highlight follows the current resolution and filters. Move off the dot
-or press **Escape** to clear it. Click or tap a dot to open the paper. Select
+The hover preview follows the current resolution and filters. Move off the dot
+or press **Escape** to close it. The [last branch you left](#open-a-branch)
+stays highlighted while you inspect other papers. Click or tap a dot to open the paper. Select
 a cluster name on the map or in the tree to explore its children.
 If several papers sit under one large dot, zoom in to separate them.
 
@@ -157,7 +158,23 @@ clears the branch. Paper search, subject, date and like filters still apply.
 The map uses matching papers to find the center. If none remain, there is
 no branch to center on. Use **Fit the map** to see all matching points.
 
+The branch you left stays highlighted in dark teal. Its name appears beside
+its papers. Even when the surrounding map shows broader or finer topics,
+the highlight follows the papers from that exact branch. Select the highlighted
+name to reopen it. Select **Highlighted … ×** above the map to restore the
+usual colors without moving the view. Opening a new branch, resetting the
+filters or switching to the original topics also clears the highlight.
+
+<a href="images/hierarchy-highlight.png"><img src="images/hierarchy-highlight.png" width="72%" alt="The mechanistic interpretability label sits above a dense group of dark teal papers, with smaller groups at the edge and other topics faded."></a>
+<a href="images/hierarchy-highlight-mobile.png"><img src="images/hierarchy-highlight-mobile.png" width="17%" alt="On a phone, the highlighted name appears on the map and in a removable control above it."></a>
+
+In this [checked example](../reports/reviews/2026-12-29-cluster-highlight.md),
+the highlighted *mechanistic interpretability* papers form several groups on
+the map. The label sits beside a dense group. The more distant teal points
+belong to the same branch.
+
 **Back** retraces one step, including the previous camera and resolution.
+When that step returns to all clusters, it also highlights the branch you left.
 Opening a branch pauses **Follow zoom**. If it was on, clearing the branch
 resumes automatic resolution at your current zoom. If you choose a different
 manual resolution inside the branch, clearing it keeps that choice.
@@ -203,9 +220,10 @@ visual learning* in this desktop view.
    across grouping methods.
 
 The overlay works in both UMAP views and in PCA. Shuffled coordinates have no
-meaningful topic neighborhoods, so the shuffled control hides names. Individual
-papers and unassigned gray points have no cluster label on the map. A filter
-that leaves just one member of a group in view also hides its label.
+meaningful topic neighborhoods, so the shuffled control hides names. Ordinary
+labels require multiple papers. Individual papers and unassigned gray points
+have no name of their own on the map. A highlighted branch can still show its
+name at individual resolution or when only one of its members matches.
 
 The resolution count applies to the whole catalog. The map count is the number
 of papers passing the filters, including points outside the current viewport.
@@ -269,6 +287,11 @@ projected positions, including points behind others. A label describes its own
 group and does not imply that every nearby point belongs to it.
 
 The viewer limits the sample used for placement. Small groups can be missed.
+The previous branch gets its own sample of matching papers and first choice
+of label space, even with a single matching paper. If filters hide all its
+papers, the toolbar reports no matches and the map shows ordinary colors.
+The full name stays in the toolbar if the label moves off screen or you
+turn off **Cluster names**.
 At high zoom in 2D the [point index](../src/atlas/full_web/plot.js) can supply
 all the rows in the current view. During a gesture, existing names follow their
 anchors. When motion ends, the viewer checks the new area for other groups.
@@ -334,7 +357,8 @@ compares the opening tree with the released parents, names and cut. It sums
 likes and counts from the paper table to verify the order under every
 expanded parent before and after applying a minimum likes filter. It opens
 a root and a map label on desktop and phone, checks the order of the two
-children in the tree, then tests **Back**. It writes
+children in the tree, then tests **Back**. It verifies the highlighted name
+and checks that its anchor paper belongs to the branch just closed. It writes
 `public-multiscale-home-verification.json` in the snapshot folder,
 keeping the earlier browser receipts intact. Screenshots go under
 `tmp/full-public-browser/`.
