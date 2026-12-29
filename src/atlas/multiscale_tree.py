@@ -1,0 +1,138 @@
+"""Draw a radial view of the browser's real tree, independent of the UMAP projection."""
+from dataclasses import dataclass
+from gzip import decompress
+from hashlib import sha256
+from math import log, tau
+from struct import iter_unpack
+
+from matplotlib.collections import LineCollection
+from matplotlib.patches import Wedge
+import numpy as np
+
+from .hierarchy_export import presets
+
+
+@dataclass(frozen=True)
+class TreeView:
+    root: int
+    children: dict[int, tuple[int, int]]
+    fields: set[int]
+    tips: set[int]
+    focus: int
+
+
+def read_tree(folder, study):
+    """Expand the released binary merges in reverse until the map's Topics preset.
+
+    The stored little-endian pairs are the same ones read by full_web/hierarchy-data.js.
+    Checking the compressed bytes against the release avoids mixing two valid trees.
+    """
+    filename = "upper.bin.gz"
+    packed = (folder / filename).read_bytes()
+    if sha256(packed).hexdigest() != study.release["files"][filename]:
+        raise ValueError("The poster tree does not match the published hierarchy")
+    root = 2*study.n-2
+    pairs = list(iter_unpack("<II", decompress(packed)))
+    levels = {p["name"]: p["k"] for p in presets(1, study.k)}
+    limit = levels["Topics"]
+    if len(pairs) != study.k-1 or limit > study.k:
+        raise ValueError("Incomplete upper tree")
+    fields = {r["node"] for r in study.view["tree"]["rows"] if r["on_map"]}
+    frontier = {root}
+    children = {}
+    for step in range(1, limit):
+        parent = root+1-step
+        left, right = pairs[-step]
+        if parent not in frontier or left == right or max(left, right) >= parent or frontier.intersection((left, right)):
+            raise ValueError("Invalid tree split")
+        children[parent] = left, right
+        frontier.remove(parent)
+        frontier.update((left, right))
+        if len(frontier) == levels["Fields"] and frontier != fields:
+            raise ValueError("The opening groups differ from the map")
+    focus = study.view["drill"]["parent"]["node"]
+    if focus not in fields or set(children[focus]) != {r["node"] for r in study.view["drill"]["children"]}:
+        raise ValueError("The illustrated branch differs from the map")
+    return TreeView(root, children, fields, frontier, focus)
+
+
+def _layout(tree):
+    """Order tips by descent and keep the worked example on the right of the circle.
+
+    Like a radial dendrogram, every tip lies on one circumference.
+    https://d3js.org/d3-hierarchy/cluster
+    Radii space successive splits on a log scale. They never use linkage scores.
+    """
+    order, levels, spans, field = [], {}, {}, {}
+
+    def visit(node, group=None):
+        if node in tree.fields:
+            group = node
+        field[node] = group
+        start = len(order)
+        if node in tree.tips:
+            order.append(node)
+            levels[node] = 1.
+        else:
+            for child in tree.children[node]:
+                visit(child, group)
+            levels[node] = log(tree.root-node+1, len(tree.tips))
+        spans[node] = start, len(order)
+
+    visit(tree.root)
+    # A small gap separates opening fields even when a group has just one terminal tip.
+    gap = .005
+    step = (1-gap*len(tree.fields))/len(order)
+    angles, groups = [], []
+    for i, leaf in enumerate(order):
+        if not groups or groups[-1] != field[leaf]:
+            groups.append(field[leaf])
+        angles.append(tau*(i*step + len(groups)*gap))
+    center = {node: (angles[a]+angles[b-1])/2 for node, (a, b) in spans.items()}
+    coords = {node: (center[node]-center[tree.focus], levels[node]) for node in spans}
+    return coords, spans, field, groups
+
+
+def draw_tree(ax, tree, cx, cy, radius, unit, colors, trunk, background):
+    """Draw all forks as smooth radial links with one color per opening field.
+
+    Interpolating angle at increasing radius keeps both children inside the parent's
+    angular interval, including very wide splits. https://d3js.org/d3-shape/link
+    """
+    coords, spans, field, groups = _layout(tree)
+    palette = dict(zip(groups, colors, strict=True))
+    palette[None] = trunk
+    lines, widths, shades = [], [], []
+    t = np.linspace(0, 1, 25)
+    for parent, kids in tree.children.items():
+        a, r = coords[parent]
+        # Finish both turns before either child can split. A slow sweep all the
+        # way to a late sibling would cut across its earlier sibling's descendants.
+        fork = min(coords[node][1] for node in kids)
+        for child in kids:
+            b, s = coords[child]
+            angle = np.r_[a + (b-a)*t*t*(3-2*t), b] if r else b
+            distance = radius*np.r_[r+(fork-r)*t, s]
+            lines.append(np.column_stack((cx+distance*np.cos(angle), cy+distance*np.sin(angle))))
+            start, end = spans[child]
+            widths.append(unit * (.8 + .67*(end-start)**.46))
+            shades.append(palette[field[child]])
+    ax.add_collection(LineCollection(lines, linewidths=widths, colors=shades, capstyle="round", joinstyle="round"))
+
+    def points(nodes, size, edge):
+        theta, r = np.array([coords[node] for node in nodes]).T
+        ax.scatter(cx+radius*r*np.cos(theta), cy+radius*r*np.sin(theta), s=(size*unit)**2,
+                   c=[palette[field[node]] for node in nodes], edgecolors=background,
+                   linewidths=edge*unit, zorder=3)
+
+    points(sorted(tree.tips), 1.8, 0)
+    points(groups, 11, 1.8)
+    points([tree.root], 19, 3)
+    # Each outer band groups adjacent displayed tips of the same field.
+    # Its span depends on the number of tips, never on a paper or like count.
+    half = .95*180 / len(tree.tips)
+    for group in groups:
+        angles = np.degrees([coords[t][0] for t in tree.tips if field[t] == group])
+        ax.add_patch(Wedge((cx, cy), radius*1.061, angles.min()-half, angles.max()+half,
+                           width=radius*.032, color=palette[group], lw=0))
+    return palette[tree.focus]
