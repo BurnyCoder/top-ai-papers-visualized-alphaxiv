@@ -883,6 +883,9 @@ def test_clear_branch_centers_the_innermost_filtered_cluster(hierarchy_url, view
     for node in (93, 90, 85):
         label = page.locator(f'#mapLabels button[data-node="{node}"]')
         label.tap() if touch else label.click()
+    # This split fetches the lower tree. Filtering while it loads intentionally
+    # cancels the visit, so wait for node 85 to become the active branch.
+    expect(page.locator("#activeCut")).to_have_text("11 clusters")
     # Nodes 84 and 85 have identical names. Only row 9 matches both filters in 85.
     page.locator("#subject").select_option("cs.AI")
     page.locator("#likes").fill("1600")
@@ -1119,6 +1122,34 @@ def test_retained_cluster_survives_hover_and_a_coarser_cut(hierarchy_url, viewer
     expect(canvas).to_have_attribute("data-zoom", "1")
     page.locator("#showNames").uncheck()
     assert min(contrast()) > 80
+
+
+def test_retained_name_prefers_dense_members_and_picks_the_foreground(hierarchy_url, viewer):
+    """The center paper is isolated. The dense group overlaps a more popular outsider."""
+    page = viewer
+    tile = "web/points/0.bin.gz"
+    data = bytearray(gzip.decompress(httpx.get(hierarchy_url + tile).content))
+    xy = np.frombuffer(data, dtype="<f4").reshape(-1, 6)[:, :2]
+    xy[8], xy[9] = (0, 0), (-.6, 0)
+    xy[10:16] = xy[47] = (.6, 0)
+    page.route("**/" + tile, lambda route: route.fulfill(body=gzip.compress(data)))
+    _show(page, hierarchy_url)
+    page.locator("#preset").select_option("6")
+    page.locator("#topicTab").click()
+    page.locator('.topic-row[data-node="85"]').click()
+    page.locator("#clearBranch").click()
+    label = page.locator("#mapLabels button.retained")
+    expect(label).to_have_attribute("data-node", "85")
+    assert 10 <= int(label.get_attribute("data-row")) < 16
+    page.locator("#showNames").uncheck()
+    canvas = page.locator("#canvas")
+    size = canvas.bounding_box()
+    x = size["width"]/2 + .6*(min(size["width"], size["height"])-45)/2
+    for row in (14, 47):
+        if row == 47:
+            page.locator("#clearHighlight").click()
+        canvas.click(position={"x": x, "y": size["height"]/2})
+        expect(page.locator("#side h2")).to_have_attribute("data-row", str(row))
 
 
 def test_retained_name_tracks_filters_and_clears_on_reset_or_mode_change(hierarchy_url, viewer):
