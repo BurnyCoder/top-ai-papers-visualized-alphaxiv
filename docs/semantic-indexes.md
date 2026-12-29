@@ -60,7 +60,7 @@ uv run --no-sync python scripts/semantic_runtime.py --model all --cache 'D:\AI\s
 uv run --no-sync python scripts/check_semantic_queries.py --model all
 uv run --no-sync python scripts/check_semantic_queries.py --model all --public
 uv run --with psutil --no-sync python scripts/check_semantic_worker.py --save
-uv run --no-sync python -m pytest -q tests/test_semantic*.py
+uv run --no-sync python -m pytest -q tests -k semantic
 ```
 
 For each completed vector build, run its corresponding package stage.
