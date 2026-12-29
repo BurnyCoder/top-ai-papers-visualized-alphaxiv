@@ -176,3 +176,23 @@ def test_streamed_widths_match_separate_faiss_calls_and_reject_damage(tmp_path, 
     result[2][0].flush()
     with pytest.raises(ValueError, match="Damaged"):
         pq_search._encode(*args)
+
+
+def test_optional_gpu_assignment_matches_explicit_l2_and_faiss():
+    xp = pq_search._device()
+    if xp is np:
+        pytest.skip("CUDA device unavailable")
+    faiss = pytest.importorskip("faiss")
+    from atlas.semantic_gpu import NearestCodes
+    rng = np.random.default_rng(42)
+    for width in (1, 2, 3, 6, 8, 12, 16, 24, 48, 96, 192):
+        x = rng.standard_normal((17, 3*width), dtype="f")
+        books = rng.standard_normal((3, 256, width), dtype="f")
+        books[:, 231, :] = books[:, 3, :]
+        x[0] = books[:, 3, :].ravel()
+        expected = np.square(x.reshape(17, 3, 1, width)-books).sum(-1).argmin(-1)
+        q = faiss.ProductQuantizer(3*width, 3, 8)
+        faiss.copy_array_to_vector(books.ravel(), q.centroids)
+        actual = NearestCodes(xp, books)(xp.asarray(x))
+        np.testing.assert_array_equal(actual, expected)
+        np.testing.assert_array_equal(actual, q.compute_codes(x))

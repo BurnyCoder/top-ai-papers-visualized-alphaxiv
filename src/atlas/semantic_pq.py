@@ -134,9 +134,12 @@ def _candidate(directory, x, train, width):
     return _Candidate(quantizer, codes, books, progress, state.get("blocks", {}))
 
 
-def _encode(work, x, train, widths):
+def _encode(work, x, train, widths, xp=np):
     """Read each large disk block once, encoding widths independently of any test observations."""
     candidates = [_candidate(work/f"pq-{m}", x, train, m) for m in widths]
+    if xp is not np:
+        from .semantic_gpu import NearestCodes
+        gpu = {len(c.books): NearestCodes(xp, c.books) for c in candidates}
     for start in range(0, len(x), 65536):
         end = min(start+65536, len(x))
         pending = [c for c in candidates if not c.verified(start, end)]
@@ -144,6 +147,12 @@ def _encode(work, x, train, widths):
             continue
         for offset in range(start, end, 8192):
             batch = unit(x[offset:min(end, offset+8192)])
+            if xp is not np:
+                device_rows = xp.asarray(batch)
+                for candidate in pending:
+                    codes = gpu[len(candidate.books)](device_rows)
+                    candidate.codes[offset:offset+len(batch)] = codes
+                continue
             for candidate in pending:
                 # Limit temporary Faiss distance tables even for wide codebooks.
                 step = min(8192, (128 << 20) // (len(candidate.books)*256*4))
@@ -399,7 +408,9 @@ def build(folder, model, x, children, destination):
     branches = _reverse_cut(n, children, k)
     dev, final, metadata, train, recent = _queries(folder, branches)
     work = destination / "pq-work"
+    xp = _device()
     split = dict(model=model, n=n, dim=dim, seed=SEED, cut=k, widths=widths, first_year=FIRST_YEAR,
+                 assignment="direct L2 CUDA" if xp is not np else "Faiss CPU",
                  train_count=len(train), train_sha256=sha256(train).hexdigest(),
                  tree_sha256=sha256(np.ascontiguousarray(children)).hexdigest(),
                  dev=dev.tolist(), held_out=final.tolist(), faiss=faiss.__version__)
@@ -407,13 +418,13 @@ def build(folder, model, x, children, destination):
     if path.exists() and read_json(path) != split:
         raise ValueError("The semantic benchmark checkpoint belongs to a different split or index")
     save_json(path, split)
-    study = _Study(x, children, branches, recent, _device())
+    study = _Study(x, children, branches, recent, xp)
     if x.nbytes > (2 << 30) and not all((work/"exact"/part).exists()
             for part in ("sample.npz", "norms.npz", "recent-norms.npz")):
         prepare_exact(work/"exact", x, children, recent, train)
     exact, _ = study.measure(work / "exact", "development", dev, x)
     development = []
-    encoded = _encode(work, x, train, widths)
+    encoded = _encode(work, x, train, widths, xp)
     for width in widths:
         directory = work / f"pq-{width}"
         codes, books = encoded[width]
