@@ -28,7 +28,7 @@ The question here is whether compressed retrieval recovers the first ten IDs fro
 |---|---|---:|---:|---:|---:|---|
 | English | Pending | — | — | — | — | Pending |
 | Multilingual | Pending | — | — | — | — | Pending |
-| OpenAI | Pending | — | — | — | — | Pending |
+| OpenAI | [Verified](../../../../results/2026-11-30-all/posthoc-semantic-openai.json) | — | — | — | — | Pending |
 
 Each linked benchmark includes development trials, worst misses, eligible counts, grouped and current-level controls, filtered and branch controls, per-query IDs, subject coverage and both result lists. A model can miss the target even at its widest tested code size. Use full precision for the uncompressed scan. See the [independent numerical review](../../../reviews/semantic-numerics.md) for floating-point limits.
 
