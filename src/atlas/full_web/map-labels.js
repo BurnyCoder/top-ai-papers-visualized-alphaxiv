@@ -61,11 +61,14 @@ export class MapLabels {
     this.tree=tree;this.layout=layout;
     this.layer.classList.toggle("split",Boolean(tree?.split));
     const shuffled=layout==="shuffle",individual=tree?.k===this.plot.info.count;
-    this.toggle.disabled=shuffled||individual||this.plot.loaded<this.plot.info.count;
+    const retained=this.plot.retained;
+    this.retainedRows=retained?.count?this.plot.sampleRows(retained.count,true):null;
+    this.layer.classList.toggle("retaining",Boolean(this.retainedRows));
+    this.toggle.disabled=shuffled||(individual&&!this.retainedRows)||this.plot.loaded<this.plot.info.count;
     this.hint.hidden=this.toggle.disabled||!this.toggle.checked;
     this.hint.textContent=tree?"Select a name to explore subclusters.":"Select a name to zoom in.";
     this.toggle.parentElement.title=shuffled?"Shuffled positions have no topic neighborhoods.":
-      individual?"Each paper is its own group.":"Show cluster names on the map";
+      individual&&!this.retainedRows?"Each paper is its own group.":"Show cluster names on the map";
     // Drop old names immediately when the cut or filter changes, including empty results.
     this.candidates=null;this.layer.replaceChildren();
     clearTimeout(this.timer);cancelAnimationFrame(this.pending);
@@ -80,6 +83,7 @@ export class MapLabels {
     this.timer=setTimeout(()=>this.refresh(),130);
   }
   refresh(){
+    if(this.tree?.k===this.plot.info.count){this.measure([]);return;}
     const scan=anchors(this.plot,this.tree);
     const next=()=>{
       const {value,done}=scan.next();
@@ -89,15 +93,32 @@ export class MapLabels {
     next();
   }
   measure(rows){
-    const style=getComputedStyle(this.layer),pen=this.plot.pen;
+    const {plot,retainedRows}=this,style=getComputedStyle(this.layer),pen=plot.pen;
+    // Reserve a label before resolving other collisions. A small branch may
+    // have just one match or no representatives in the ordinary map sample.
+    // https://maplibre.org/maplibre-style-spec/layers/#symbol-sort-key
+    if(retainedRows){
+      const {id}=plot.retained;
+      let row,distance=Infinity;
+      for(const i of retainedRows){
+        const [x,y]=plot.project(i);
+        if(x<0||x>plot.w||y<0||y>plot.h)continue;
+        const d=(x-plot.w/2)**2+(y-plot.h/2)**2;
+        if(d<distance){row=i;distance=d;}
+      }
+      if(row!==undefined){
+        rows=rows.filter(candidate=>candidate.id!==id);
+        rows.unshift({id,row,retained:true});
+      }
+    }
     this.height=parseFloat(style.lineHeight);
     pen.font=style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
     // Match the threshold maps' measured single-line boxes in CSS pixels.
     // https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/measureText
-    this.candidates=rows.map(({id,row})=>{
+    this.candidates=rows.map(({id,row,retained})=>{
       const text=this.tree?this.tree.label(id):this.originalName(id);
       const width=Math.max(24,Math.ceil(pen.measureText(text).width)+(this.tree?.split?24:12));
-      return {id,row,text,width};
+      return {id,row,text,retained,width:retained?Math.min(plot.w-12,width):width};
     });
     this.position();
   }
@@ -109,13 +130,14 @@ export class MapLabels {
     const focused=this.tree?.split;
     const gap=focused?4:12;
     let placed=0;
-    for(const {id,row,text,width} of this.candidates){
+    for(const {id,row,text,width,retained} of this.candidates){
       const [x,y]=plot.project(row);
       if(x<0||x>plot.w||y<0||y>plot.h||width>plot.w-12)continue;
       const left=Math.round(Math.max(6,Math.min(x-width/2,plot.w-width-6))),right=left+width;
       // Try both sides of the anchor before dropping a colliding label.
       // https://maplibre.org/maplibre-style-spec/layers/#text-variable-anchor
       const positions=[Math.round(y)-height-2,Math.round(y)+2];
+      if(retained)positions.push(zoom.offsetTop-gap-height);
       if(focused&&placed){
         // Nearby siblings can share almost the same anchor, especially after a 3D rotation.
         // Stack the second label just clear of the first if both normal positions collide.
@@ -130,7 +152,8 @@ export class MapLabels {
         const label=old.get(id)||document.createElement("button");
         if(!label.isConnected){
           label.type="button";label.textContent=text;label.dataset.node=id;
-          label.title=this.tree?"Zoom in and explore subclusters":"Zoom in to this topic";
+          label.title=retained?"Reopen "+text:this.tree?"Zoom in and explore subclusters":"Zoom in to this topic";
+          if(retained)label.classList.add("retained");
           if(focused)label.style.setProperty("--topic","rgb("+this.tree.color(id)+")");
           layer.append(label);
         }

@@ -178,7 +178,7 @@ async function main(){
   const active=i=>included(i)&&(!topicSet||topicSet.has(plot.groups[i]));
   let ranking=null,hierarchy,tree=null;
   let firstTree=true,treeView;
-  const trail=[],back=el("branchBack");
+  const trail=[],back=el("branchBack"),clearHighlight=el("clearHighlight");
   function topicRanking(){
     if(tree)return tree;
     if(ranking)return ranking;
@@ -213,6 +213,9 @@ async function main(){
     min=el("likes").value===""?-Infinity:Number(el("likes").value);
     max=el("maxLikes").value===""?Infinity:Number(el("maxLikes").value);
     if(!topicOnly){ranking=null;outline.invalidate();}
+    // Keep at most one saved membership mask. A new branch or the original
+    // topics replace the previous selection, even if they share its name.
+    if(!tree||tree.branch)plot.retained=null;
     if(tree)displayed=tree.filter(plot,included,q);
     else{
       const exact=info.topics.find(t=>titleFor(t[0]).toLowerCase()===q);
@@ -223,6 +226,9 @@ async function main(){
     back.hidden=!trail.length;
     el("clearBranch").hidden=!tree?.branch;
     if(tree?.branch)el("clearBranch").textContent="Within "+tree.branch.name+" ×";
+    clearHighlight.hidden=!plot.retained;
+    if(plot.retained)clearHighlight.textContent="Highlighted · "+plot.retained.name+
+      (plot.retained.count?"":" · no matches")+" ×";
     plot.upload("visible",plot.visible);labels.update(tree,layout);plot.draw();countText();limit=20;renderList();
     if(!topicOnly)topicMenu.refresh();
   }
@@ -270,7 +276,9 @@ async function main(){
   // Split immediately before this node's merge, just as in the saved linkage.
   // https://maplibre.org/maplibre-gl-js/docs/examples/create-and-style-clusters/
   function openCluster(id,row,paper){
-    if(queryStatus||row!==undefined&&(!plot.visible[row]||(tree?tree.group(row):plot.groups[row])!==id))return;
+    // A retained name can be above or below the current resolution.
+    const retained=plot.retained?.id===id&&plot.retained.members[row];
+    if(queryStatus||row!==undefined&&(!plot.visible[row]||!retained&&(tree?tree.group(row):plot.groups[row])!==id))return;
     const fromTree=tab==="tree"&&row===undefined;
     if(fromTree&&tree.split===id&&paper===undefined){
       outline.render(tree,{locate:id});plot.frameCluster(displayed,"fit");return;
@@ -305,6 +313,9 @@ async function main(){
       // cut just changed. Measure it before filter() brings the other papers back.
       if(center)plot.frameCluster(displayed,"center");
       trail.length=index;dismiss();topicMenu.close();
+      // Save the exact node before unpinning. Back within a branch restores
+      // its parent normally. The last Back restores the overview with a highlight.
+      plot.retained=action!=="reset"&&displayed&&(clear||previous.branch===null)?tree?.branch:null;
       tree?.pin(clear?null:previous.branch);
       el("topic").value=clear?"":previous.topic;
       if(!clear&&previous.outline)treeView={restore:previous.outline};
@@ -327,6 +338,10 @@ async function main(){
   }
   const clearBranch=()=>returnTo(0,"clear");
   back.onclick=()=>returnTo(trail.length-1);
+  clearHighlight.onclick=()=>{
+    plot.retained=null;filter(true);
+    plot.canvas.focus({preventScroll:true});
+  };
   function topicButton(t){
     const b=button("","topic-row",()=>pickTopic(t.id)),sw=node("i",undefined,"topic-swatch");
     sw.style.background=t.color;b.append(sw,node("span",t.name,"topic-name"),topicStats(t));
