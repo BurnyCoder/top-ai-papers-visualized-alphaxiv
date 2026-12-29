@@ -316,6 +316,9 @@ def load(folder):
 
 def run(folder, analysis):
     """Keep the original CPU-only audit separate from the later hierarchy experiment."""
+    if analysis.startswith("semantic-"):
+        from .semantic_encode import run as semantic
+        return semantic(folder, analysis.removeprefix("semantic-"))
     if analysis == "hierarchy":
         from .hierarchy import run as hierarchy
         return hierarchy(folder)
