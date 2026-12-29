@@ -28,6 +28,13 @@ EVIDENCE = WEB + f"results/{SNAPSHOT}/"
 SANS, BOLD, SERIF = "HierarchySans", "HierarchyBold", "HierarchySerif"
 
 
+def register_fonts():
+    """Use the same packaged fonts in the main manuscript and the dated supplement."""
+    fonts = Path(get_data_path()) / "fonts/ttf"
+    for face, filename in ((SANS, "DejaVuSans"), (BOLD, "DejaVuSans-Bold"), (SERIF, "DejaVuSerif-Bold")):
+        pdfmetrics.registerFont(TTFont(face, fonts / f"{filename}.ttf"))
+
+
 def _figure(cuts):
     """Plot stored percentiles directly. The whiskers denote p5 and p95, without invented observations."""
     # https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.bxp.html
@@ -311,9 +318,7 @@ def supplement(folder: Path, repo: Path) -> None:
         status += (f" Disjoint audit matching scored {_match(audit['audit']['qwen'])}."
                    if audit["audit"]["pairs"] else " The audit is unavailable because no disjoint pairs remained.")
     chart = _figure(cuts.values())
-    fonts = Path(get_data_path()) / "fonts/ttf"
-    for face, filename in ((SANS, "DejaVuSans"), (BOLD, "DejaVuSans-Bold"), (SERIF, "DejaVuSerif-Bold")):
-        pdfmetrics.registerFont(TTFont(face, fonts / f"{filename}.ttf"))
+    register_fonts()
     buffer = BytesIO()
     pages = 3 if pilot else 2
     page = _Book(buffer, pagesize=A4, invariant=1, pageCompression=1)
