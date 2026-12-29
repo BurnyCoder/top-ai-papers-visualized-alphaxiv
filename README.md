@@ -103,7 +103,7 @@ The next two tables report the original projection and flat clustering study. Th
 
 ### Multiscale clustering
 
-[![Circular tree of alphaXiv papers with each broad cluster named beside its outer arc. The names appear in clockwise order in the table below.](reports/social.png)](reports/social.png)
+[![Circular tree of alphaXiv papers. Each colored branch leads to a map showing that field's papers at their actual UMAP positions.](reports/social.png)](reports/social.png)
 
 [Download the X/Twitter image](reports/social.png) · [Explore the same tree on the map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [How to read the tree](docs/reproduce.md#rebuild-the-multiscale-graphics)
 
@@ -113,7 +113,11 @@ The next two tables report the original projection and flat clustering study. Th
 
 ### Broad clusters on the circular tree
 
-Start at **Large Language Models** on the right and read clockwise. Each line connects a name to its branch. The arc shows how many topic clusters belong to that branch. The [opening map](results/2026-11-30-all/public-multiscale-home-verification.json) supplies the names and totals below.
+Start at **Large Language Models** on the right and read clockwise. Each colored line connects a branch to its map and name. The arc shows how many clusters belong to that branch at the **Disciplines** preset.
+
+The maps below use the same positions and scale. Color shows the papers in one field against the rest of the catalog in gray. The small blue dot above the main cloud marks **Jacob's ladders**. [How the maps were made](docs/reproduce.md#rebuild-the-multiscale-graphics) · [Source names and totals](results/2026-11-30-all/public-multiscale-home-verification.json)
+
+[![Ten broad fields in clockwise tree order, each highlighting its own papers in the shared UMAP projection. The table below lists their names and counts.](docs/images/field-maps.png)](docs/images/field-maps.png)
 
 <!-- broad-clusters:start -->
 

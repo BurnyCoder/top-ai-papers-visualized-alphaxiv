@@ -1,6 +1,7 @@
 """Reproduce the print poster, its inline preview and the X summary without inference."""
 from datetime import datetime, timezone
 from io import BytesIO
+from textwrap import wrap
 
 from matplotlib import rc_context
 from matplotlib.figure import Figure
@@ -11,7 +12,7 @@ from .hierarchy_report import _table
 from .io import LOG, replace_block, save_bytes
 from .multiscale_evidence import read_study
 from .multiscale_pages import REVISION, title
-from .multiscale_tree import draw_tree, read_tree
+from .multiscale_tree import draw_tree, projection, projection_context, read_tree
 from .paper import AFFILIATION, AUTHOR
 
 NIGHT, LIGHT, MINT = "#082936", "#FCFAF1", "#67E7C3"
@@ -74,7 +75,31 @@ def social(s, tree):
     page.line(69, 759, 692, 759, "#3A6066", 2)
     page.text(69, 829, f"{AUTHOR}   /   {AFFILIATION}", 27, "#C2D8D6", limit=665)
     draw_tree(page.ax, tree, 1253, 423, 274, page.unit, BRIGHT, "#DCF9F3", NIGHT, label_size=21)
-    page.text(1253, 860, f"{len(tree.tips):,} topic clusters shown", 26, "#C2D8D6", align="center")
+    page.text(1253, 860, f"{len(tree.tips):,} topics  ·  Each map highlights one field in UMAP", 24,
+              "#C2D8D6", align="center")
+    return page
+
+
+def field_gallery(tree):
+    """Show the same locations at a larger size in the README's clockwise order."""
+    page = Sheet(1800, 874, (18, 8.74), NIGHT)
+    page.brand(44, 64, 32, MINT, LIGHT)
+    page.text(349, 63, "Broad clusters on the paper map", 34, LIGHT, bold=True)
+    page.text(1756, 62, "UMAP  /  same scale in every panel", 23, "#C2D8D6", align="right")
+    page.line(44, 96, 1756, 96, "#517078")
+    context = projection_context(tree, NIGHT, "#DCF9F3")
+    rows = tree.clockwise
+    # The circular palette starts on the left. Rotate it to start at the worked example.
+    colors = dict(zip(tree.fields_in_order, BRIGHT, strict=True))
+    for i, row in enumerate(rows):
+        x, y = 200 + (i % 5)*350, 248 + (i // 5)*376
+        node = row["node"]
+        projection(page.ax, tree.maps[node], context, (x, y), 274, colors[node], node)
+        lines = wrap(row["name"], 23, break_long_words=False)
+        for line, text in enumerate(lines):
+            page.text(x, y+159-26*(len(lines)-line-1), text, 21, colors[node], bold=True,
+                      align="center", limit=332)
+        page.text(x, y+192, f"{row['papers']:,} papers", 20, LIGHT, align="center")
     return page
 
 
@@ -93,7 +118,8 @@ def build(folder, repo):
     date = datetime.combine(REVISION, datetime.min.time(), tzinfo=timezone.utc)
     fields = ", ".join(r["name"] for r in tree.clockwise)
     description = (f"One tree for {study.n:,} alphaXiv papers. The {len(tree.fields)} broad clusters clockwise "
-                   f"from the right are {fields}. The tree shows {len(tree.tips):,} topics. "
+                   f"from the right are {fields}. Each inset highlights its field on the same UMAP. "
+                   f"The tree shows {len(tree.tips):,} topics. "
                    f"Zoom to {study.k:,} topics or use the slider for individual papers.")
     info = {"Title": title(study), "Author": AUTHOR}
     # Keep vector labels selectable in PDF. Both backends use Matplotlib's bundled typefaces.
@@ -105,10 +131,12 @@ def build(folder, repo):
         png_info = dict(info, Description=description, Software="Paper Atlas")
         preview = board.export("png", 50.8, png_info)
         share = social(study, tree).export("png", 100, png_info)
+        gallery = field_gallery(tree).export("png", 100, dict(png_info, Title="Broad clusters on the paper map"))
     for name, image in (("poster.pdf", pdf), ("poster.png", preview), ("social.png", share)):
         save_bytes(repo / "reports" / name, image)
     save_bytes(repo / "docs/poster.pdf", pdf)
     save_bytes(repo / "docs/images/multiscale-social.png", share)
+    save_bytes(repo / "docs/images/field-maps.png", gallery)
     # The static viewer can be installed from the package without a paper archive.
     viewer = repo / "src/atlas/full_web"
     if viewer.is_dir():
