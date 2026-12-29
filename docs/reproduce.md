@@ -69,6 +69,8 @@ To rebuild them from the local numerical archive and the released paths table, r
 The [extractor](../scripts/build_field_maps.py) checks the release hash, paper IDs, row order and
 seed-42 coordinates against the paper table. Each paper contributes once to its field's grid.
 All grids share one square frame and preserve the map's orientation and aspect ratio.
+With the browser tiles and release files available, run `uv run --frozen python -m scripts.check_field_maps`
+to [check every grid independently](../reports/reviews/2026-12-29-field-images.md) against the interactive map.
 
 The [renderer](../src/atlas/multiscale_tree.py) overlays each field on the same gray catalog
 using [Matplotlib image coordinates](https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.imshow.html).
