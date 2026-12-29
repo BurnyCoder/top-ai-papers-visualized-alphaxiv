@@ -115,7 +115,8 @@ def main():
     posthoc.add_argument("--analysis", required=True,
                          choices=("stats", "tsne", "clusters", "subsample", "hierarchy",
                                   "hierarchy-pilot", "hierarchy-names", "hierarchy-audit", "hierarchy-export",
-                                  "semantic-check", "semantic-english", "semantic-multilingual", "semantic-openai"),
+                                  "semantic-check", "semantic-english", "semantic-multilingual", "semantic-openai",
+                                  "semantic-package-english", "semantic-package-multilingual", "semantic-package-openai"),
                          help="See the dated protocols in reports/posthoc")
     readme = commands.add_parser("readme", help="Regenerate the README comparison tables and neighbor examples from saved results")
     readme.add_argument("--results", help="Folder holding the snapshot results; defaults to ATLAS_RESULTS in .env, then ./results")

@@ -251,6 +251,9 @@ def run(folder, stage):
     gate = read_json(folder/"posthoc-semantic-check.json")
     if gate["tree"] != TREE or not gate["passed"]:
         raise ValueError("Run semantic-check first")
+    if stage.startswith("package-"):
+        from .semantic_package import package
+        return package(folder, stage.removeprefix("package-"), children)
     if stage == "openai":
         file = folder/"work"/"artifacts"/"embeddings.npy"
         if file_hash(file) != ORIGINAL:
