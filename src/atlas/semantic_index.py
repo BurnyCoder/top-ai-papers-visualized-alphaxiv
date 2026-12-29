@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import numpy as np
 from numba import njit
-from scipy.stats import rankdata
 
 
 def split_queries(year, size):
@@ -32,10 +31,12 @@ def paper_scores(x, query):
 
 
 @njit(cache=True)
-def _norms(x, pairs, keep):
+def _norms(x, pairs, keep, books):
     # Visit larger subtrees first. A pending sum waits only while the smaller
     # sibling runs, so at most floor(log2(n)) + 1 vectors are live.
     n, d = x.shape
+    if books is not None:
+        d *= books.shape[2]
     sizes = np.ones(2*n-1, np.int32)
     for j in range(len(pairs)):
         a, b = pairs[j]
@@ -58,14 +59,23 @@ def _norms(x, pairs, keep):
             lengths[j] = np.sqrt(squared)
         elif i < n:
             if keep[i]:
+                # Decode a single row into the existing stack slot. This avoids
+                # a second uncompressed corpus when fitting a compressed index.
+                if books is None:
+                    sums[depth, :] = x[i]
+                else:
+                    width = books.shape[2]
+                    for j in range(books.shape[0]):
+                        for k in range(width):
+                            sums[depth, j*width+k] = books[j, x[i, j], k]
                 squared = 0.
                 for k in range(d):
-                    squared += float(x[i,k])**2
+                    squared += sums[depth,k]**2
                 if squared <= 0 or not np.isfinite(squared):
                     raise ValueError("Invalid indexed vector")
                 inv = 1/np.sqrt(squared)
                 for k in range(d):
-                    sums[depth,k] = x[i,k]*inv
+                    sums[depth,k] *= inv
             else:
                 sums[depth,:] = 0.
             depth += 1
@@ -78,7 +88,7 @@ def _norms(x, pairs, keep):
     return lengths
 
 
-def aggregate_norms(x, children, mask=None):
+def aggregate_norms(x, children, mask=None, *, books=None):
     """Compute one length per internal node without materializing a matrix of centers."""
     n = len(x)
     if children.shape != (n-1, 2) or not n or not np.issubdtype(children.dtype, np.integer):
@@ -89,7 +99,10 @@ def aggregate_norms(x, children, mask=None):
     mask = np.ones(n, bool) if mask is None else np.asarray(mask, bool)
     if mask.shape != (n,):
         raise ValueError("Paper mask size mismatch")
-    return _norms(x, children, mask)
+    if books is not None and (x.dtype != np.uint8 or books.ndim != 3 or
+                              books.shape[:2] != (x.shape[1], 256) or not books.shape[2]):
+        raise ValueError("Invalid byte product quantizer")
+    return _norms(x, children, mask, books)
 
 
 @njit(cache=True)
@@ -123,6 +136,41 @@ def _rollup(scores, children, keep, filtered):
     return sums[n:], nearest, top[n:,0].copy()
 
 
+@njit(cache=True)
+def _add_reciprocals(result, values, order, ids, first):
+    """Scan descending scores, writing directly into the final node positions."""
+    last, reciprocal = 0., 0.
+    for offset in range(len(order)):
+        index = order[len(order)-1-offset]
+        node = index if ids is None else ids[index]
+        score = values[node]
+        # Every equal run begins at its minimum one-based rank. A sort can
+        # permute the run freely because every member gets the same reciprocal.
+        if offset == 0 or score != last:
+            reciprocal = 1./(60+offset+1)
+            last = score
+        if first:
+            result[node] = reciprocal
+        else:
+            result[node] += reciprocal
+
+
+def reciprocal_fusion(overall, closest, valid=None):
+    """Fuse complete component ranks before selection, with one sort index live at a time.
+
+    https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf
+    Competition ties follow https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.rankdata.html
+    """
+    ids = None if valid is None or valid.all() else np.flatnonzero(valid)
+    result = np.empty(len(overall), np.float64)
+    if ids is not None:
+        result.fill(np.nan)
+    for values, first in ((overall, True), (closest, False)):
+        # Full-catalog queries usually need no filtering copy or node-ID map.
+        _add_reciprocals(result, values, np.argsort(values if ids is None else values[ids]), ids, first)
+    return result
+
+
 def rank_clusters(scores, children, norms, keep, *, filtered=False, candidates=None):
     """Equal ranks within ties. Fuse all eligible nodes before paging or grouping."""
     n = len(scores)
@@ -134,8 +182,6 @@ def rank_clusters(scores, children, norms, keep, *, filtered=False, candidates=N
     valid = np.isfinite(closest) & (norms > 0)
     overall = np.divide(sums, norms, where=valid, out=np.full(n-1, np.nan))
     np.clip(overall, -1, 1, out=overall)
-    # https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf
-    combined = np.full(n-1, np.nan)
-    combined[valid] = sum(1/(60+rankdata(-values[valid], method="min")) for values in (overall, closest))
+    combined = reciprocal_fusion(overall, closest, valid)
     return dict(overall=overall, closest=closest, combined=combined,
                 maximum=np.where(np.isfinite(closest), best, np.nan))

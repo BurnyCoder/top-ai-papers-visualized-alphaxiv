@@ -1,0 +1,117 @@
+"""Synthetic controls for the exploratory compression benchmark, without any model calls."""
+import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+from scipy.stats import rankdata
+
+from atlas.semantic_index import aggregate_norms, unit, reciprocal_fusion
+from atlas import semantic_pq as pq_search
+
+
+def _chain(n):
+    return np.array([[0, 1]]+[[n+i-1, i+1] for i in range(1, n-1)], dtype=np.int32)
+
+
+def test_fusion_matches_scipy_with_ties_masks_and_random_subsets():
+    rng = np.random.default_rng(42)
+    for n in (0, 1, 17, 1003, 70_000):
+        x, y = rng.normal(size=(2, n))
+        for a, b in ((x, y), (x.round(0), y.round(2)), (x*0., y*0.)):
+            for keep in (np.ones(n, bool), rng.random(n) < .6, np.zeros(n, bool)):
+                expected = np.full(n, np.nan)
+                expected[keep] = sum(1/(60+rankdata(-values[keep], method="min")) for values in (a, b))
+                # Excluded entries can be larger than all valid scores, or undefined.
+                masked = a.copy()
+                masked[~keep] = np.nan
+                np.testing.assert_array_equal(reciprocal_fusion(masked, b, keep), expected)
+
+
+def test_exclude_decoded_self_from_every_affected_norm():
+    # A query may differ from its compressed row. Subtract the indexed vector.
+    rng = np.random.default_rng(42)
+    codes = rng.integers(0, 256, (23, 3), dtype=np.uint8)
+    books = rng.standard_normal((3, 256, 2), dtype=np.float32)
+    x = pq_search.decode(codes, books)
+    pairs = _chain(len(x))
+    for keep in (np.ones(len(x), bool), np.arange(len(x)) % 3 != 0):
+        norms = aggregate_norms(codes, pairs, keep, books=books)
+        np.testing.assert_allclose(norms, aggregate_norms(x, pairs, keep), atol=1e-10)
+        for i in [0, 1, 7, 22]:
+            mask = keep.copy()
+            mask[i] = False
+            scores = unit(x.astype(float)) @ unit(x[i].astype(float))
+            actual = pq_search.without_query(norms, pairs, keep, i, scores)
+            np.testing.assert_allclose(actual, aggregate_norms(x, pairs, mask), atol=1e-10)
+
+
+def test_overlap_ties_empty_and_grouping():
+    values = np.array([4., np.nan, 3., 3., 3., -2., 2., np.nan])
+    assert pq_search.top(values, 3) == [0, 2, 3]
+    assert pq_search.overlap([2, 4], [2, 7]) == .5
+    assert pq_search.overlap([], []) is None
+    # Consecutive parents with 4, 5 and 6 eligible papers. The 5-paper
+    # candidate can join either representative. The stronger one wins.
+    n = 7
+    starts, sizes = pq_search.layout(_chain(n))
+    scores = np.array([0., 0., 1., .8, .9, .7])
+    assert pq_search.grouped(scores, starts, sizes, 6) == [9, 11, 7, 8]
+
+
+def test_small_build_resume_and_heldout_separation(tmp_path, monkeypatch):
+    """Run a complete small CPU-only PQ fixture, then reuse the checkpoints."""
+    faiss = pytest.importorskip("faiss")
+    threads = faiss.omp_get_max_threads()
+    monkeypatch.setattr(pq_search, "_device", lambda: np)
+    monkeypatch.setattr(pq_search, "WIDTHS", (16,))
+    monkeypatch.setattr(pq_search, "CUT", 3)
+    rng = np.random.default_rng(24)
+    n = 390
+    x = unit(rng.standard_normal((n, 16), dtype=np.float32))
+    path = tmp_path / "work/artifacts/release/tables/papers.parquet"
+    path.parent.mkdir(parents=True)
+    pq.write_table(pa.table(dict(date=["2018-01-01", "2024-07-01"]*(n//2),
+                                 subjects=[["cs.LG"]]*n)), path)
+    fitted = []
+    train = pq_search._train
+
+    def capture(data, width):
+        fitted.append(data)
+        return train(data, width)
+
+    monkeypatch.setattr(pq_search, "_train", capture)
+    args = (tmp_path, "english", x, _chain(n), tmp_path / "index")
+    faiss.omp_set_num_threads(1)
+    try:
+        codes, books, norms, report = pq_search.build(*args)
+        repeated = pq_search.build(*args)
+    finally:
+        faiss.omp_set_num_threads(threads)
+    assert codes.shape == (n, 16) and codes.dtype == np.uint8
+    assert books.shape == (16, 256, 1)
+    assert norms.dtype == np.float32
+    np.testing.assert_allclose(norms, aggregate_norms(pq_search.decode(codes, books), args[3]), rtol=1e-6)
+    assert report == repeated[-1]
+    np.testing.assert_array_equal(codes, repeated[0])
+    assert len(fitted) == 1
+    dev = report["development"][0]["queries"]
+    held = report["held_out"]["queries"]
+    assert len(dev) == 20 and len(held) == 100
+    rows = {r["id"] for r in dev+held}
+    assert len(rows) == 120
+    assert len(fitted[0]) == n-len(rows)
+    np.testing.assert_allclose(fitted[0], unit(x[sorted(set(range(n))-rows)]))
+    for query in held:
+        assert query["year"] == (2024 if query["id"] % 2 else 2018)
+        # n-k merges of the chain leave two singleton papers and internal ID 2n-k-1.
+        branch = query["id"] if query["id"] >= n-2 else 2*n-4
+        assert query["branch"] == branch
+        assert query["branch_size"] == (1 if branch < n else n-2)
+        assert query["subjects"] == ["cs.LG"]
+        assert query["reference"]["current"] == [2*n-4]
+        assert query["id"] not in query["retrieved"]["papers"]
+        assert query["id"] not in query["reference"]["papers"]
+    metrics = report["held_out"]["metrics"]
+    assert metrics["papers"]["n"] == 100
+    assert "grouped" in metrics and "filtered" in metrics and "current" in metrics
+    assert report["passed"] == all(metrics[key]["mean"] >= .8 for key in ["papers", "combined"])
