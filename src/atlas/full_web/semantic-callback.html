@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Return to Paper Atlas</title>
+</head>
+<body>
+  <p>Sign-in was canceled or expired. Close this window and select Cancel in Paper Atlas.</p>
+  <script>
+    // Relay only the one-use code. The verifier stays in the original tab.
+    const params = new URLSearchParams(location.search);
+    history.replaceState(null, "", location.pathname);
+    const state = params.get("state");
+    if (/^[A-Za-z0-9_-]{43}$/.test(state || "") && params.has("code")) {
+      const channel = new BroadcastChannel("atlas-" + state);
+      channel.postMessage({state, code: params.get("code")});
+      channel.close();
+      document.querySelector("p").textContent = "Return to Paper Atlas to check the connection.";
+      window.close();
+    }
+  </script>
+</body>
+</html>
