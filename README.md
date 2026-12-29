@@ -1,5 +1,9 @@
 # Paper Atlas · Multiscale clustering of alphaXiv papers
 
+**Semantic search in development.** The [retrieval plan and test criteria](reports/posthoc/2026-12-29-semantic-search.md)
+cover finding papers and clusters by meaning in the All papers hierarchy. The existing
+map and study remain unchanged while the search indexes are evaluated.
+
 <!-- nested-topics:start -->
 
 **[Open the multiscale map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)** · **[Read the paper](reports/paper.pdf)** · [Conference poster](reports/poster.pdf) · [X/Twitter image](reports/social.png) · [Download the full tree and paper paths](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release) · [Map guide](docs/hierarchy-map.md)

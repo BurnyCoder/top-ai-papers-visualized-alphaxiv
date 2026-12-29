@@ -1,5 +1,9 @@
 # Planned runs
 
+The [semantic search extension](posthoc/2026-12-29-semantic-search.md) adds an exploratory
+retrieval benchmark to the frozen hierarchy. It has a separate run matrix and no new
+hosted embedding jobs. Historical projection runs retain their status.
+
 The [27 December hierarchy extension](posthoc/2026-12-27-hierarchy.md#run-matrix-in-execution-order) uses the frozen all-papers graph. The first target is 100,000 clusters. The earlier projections and deferred runs keep their original status.
 
 | Order | Run | Input and method | Outcome |
