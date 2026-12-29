@@ -1,5 +1,9 @@
 # Explore alphaXiv with multiscale clustering
 
+The [semantic search guide](semantic-search.md) explains how to find papers and
+clusters by meaning, compare ranking methods and explore matches on the map in
+editions with a search index.
+
 The [research paper](../reports/paper.pdf) follows a real branch through two
 splits and explains how the automatic zoom limit was selected. The
 [summary](../reports/summary.md) gives the main results and limitations.

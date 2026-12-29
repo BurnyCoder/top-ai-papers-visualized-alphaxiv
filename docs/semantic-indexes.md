@@ -78,6 +78,18 @@ uv run --with psutil --no-sync python scripts/check_semantic_worker.py --save
 uv run --no-sync python -m pytest -q tests -k semantic
 ```
 
+After installing a complete index, exercise the visible viewer. The default
+uses the local archive. `--location root` and `--location all` test the two
+published entry points. `--full` selects original float32 coordinates and
+`--phone` emulates a small touch screen. This check is restricted to free models.
+Each fresh browser can download the entire selected index, so check the size first.
+
+```powershell
+uv run --no-sync python scripts/check_semantic_viewer.py --model english
+uv run --no-sync python scripts/check_semantic_viewer.py --model multilingual
+uv run --no-sync python scripts/semantic_report.py
+```
+
 For each completed vector build, run its corresponding package stage.
 
 ```powershell
@@ -105,6 +117,22 @@ Set `ATLAS_SEARCH_SCRATCH` to a fast disk for temporary panels and query scores.
 By default the panels use available space in `.atlas-cache/semantic-scratch` and
 overflow to the model workspace. Allow space for one extra copy of the largest
 matrix during this step, in addition to the model outputs and compressed files.
+
+The [original-space reader](../src/atlas/semantic_original.py) prefers local copies
+of the frozen archive shards under `work/hub/snapshots/2026-11-30-all/embeddings/`.
+Keep the pinned `index.json` there even when using the single NPY matrix.
+Set `ATLAS_SEARCH_ORIGINAL_SOURCE=matrix` to read the matrix directly. After a
+sorted sample gather the reader makes one checked traversal of the corpus,
+staging column panels, codes, block hashes and raw query dot products. The final
+query rows remain unranked until `selected.json` fixes the development decision.
+Successful runs release the score file. Keep the same scratch path when resuming.
+
+When CUDA is available the assignment step uses a
+[CuPy kernel](../src/atlas/semantic_gpu.py) to compare each subvector with all
+256 Faiss centers. It breaks exact ties by the lowest code. The CPU fallback
+uses Faiss directly. The [assignment fixture](../tests/test_semantic_pq.py)
+checks each tested subvector dimension against both implementations. Small
+floating-point differences can affect distances close to a tie.
 
 The `release` directory under each model contains a manifest, evaluation record,
 codebooks, row shards and centroid lengths. The original matrix reuses the

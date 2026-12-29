@@ -39,7 +39,7 @@ export class SemanticClient {
   async info(options){
     const index=await this.index(options);
     const saved=this.source?.key===index.key?index.bytes:await cached(index);
-    return {bytes:index.bytes,cached:saved,modelBytes:{english:35e6,multilingual:135e6,openai:0}[options.model]};
+    return {bytes:index.bytes,cached:saved,modelBytes:{english:35e6,multilingual:136e6,openai:0}[options.model]};
   }
 
   async prepare(options){
