@@ -91,3 +91,7 @@ Compare the same cluster with **Show other clusters** enabled and disabled using
 ## Previewing a tree row · 29 December 2026
 
 Compare highlighted paper IDs with the descendants of the hovered node, intersected with the current visibility filter. A sibling with the same label, a parent spanning several colors and a finer branch within a single color distinguish membership from text or color matching. Check actual marker pixels in WebGL and Canvas. A changed zoom, filter, selection, branch history or retained highlight after dismissal fails the navigation check. Include keyboard focus, pointer exit and Escape, following [W3C guidance on hover and focus](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html).
+
+## Tree viewport check · 29 December 2026
+
+Compare the highlighted row and list [bounding rectangles](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect) before changing only the list's [scroll position](https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollTop). Fail the check if the row is clipped, keyboard focus moves to the row, the page jumps or the camera changes.
