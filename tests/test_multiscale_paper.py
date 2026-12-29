@@ -46,6 +46,7 @@ def test_catalog_paper_replays_receipts_and_preserves_every_edition(paper_repo):
     assert len(pdf.outline) == len(pages) >= 6 and "Multiscale clustering" in pages[0] and "Abstract" in pages[0]
     assert "post hoc" in pages[0].lower() and "3,502,876" in pages[0]
     assert "OpenAI Codex" in pages[-1] and text.count("OpenAI Codex") == 1
+    assert "missing own label" in text and "missing alternative" in text
     for term in ("100,000", "25,000", "49,999", "77.00%", "78.38%", "49.38%", "75.63%", "78.01%"):
         assert term in text and term in summary.read_text(encoding="utf-8")
     for term in ("ParHAC", "HDBSCAN", "Qwen3.5", "2,103,792", "91,326,702", "272,974,361",

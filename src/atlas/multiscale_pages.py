@@ -194,11 +194,11 @@ def naming(p, s):
             "eligible pairs. We withheld one text per group and all exact duplicates from the examples, "
             "vocabulary and phrase counts used for naming. All papers had already influenced the graph.")
     p.heading("4.2   Matching labels on fresh pairs")
-    p.prose("We weighted words by term frequency and inverse document frequency (TF–IDF) [6], fitting the "
-            "vocabulary on withheld titles and abstracts. A text earned one point if the cosine similarity to its "
-            "own label exceeded that to the adjacent label, half for a tie and zero for a loss or missing own "
-            "label. We averaged both decisions per pair, then averaged across pairs. This lexical task draws "
-            "on topic intrusion [7], where an evaluator identifies a topic that does not belong.")
+    p.prose("We fit term frequency and inverse document frequency (TF–IDF) weights [6] on withheld titles "
+            "and abstracts. A text earned one point if its own label had higher cosine similarity than the "
+            "alternative, half for a tie and zero for a loss or missing own label. A missing alternative had "
+            "zero similarity. We averaged the two scores per pair, then across pairs. This adapts topic intrusion "
+            "[7], where an evaluator identifies a topic that does not belong.")
     p.intervals(a)
     p.caption("Figure 5. Means and 95% percentile intervals from 2,000 resamples of whole pairs. The darker "
               "vertical line marks 50%. Extracted terms and randomly permuted names used the same withheld texts.")
