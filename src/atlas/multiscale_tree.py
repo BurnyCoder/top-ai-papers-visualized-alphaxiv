@@ -24,15 +24,20 @@ class TreeView:
     maps: dict[int, np.ndarray]
 
     @property
+    def fields_in_order(self):
+        """Return node IDs in palette order, independent of the likes ranking."""
+        return _layout(self)[-1]
+
+    @property
     def clockwise(self):
         """Read the chart from the example on the right, independent of browser ranking."""
-        groups = _layout(self)[-1]
+        groups = self.fields_in_order
         start = groups.index(self.focus)
         return [self.fields[g] for g in groups[start:] + groups[:start]]
 
 
 def read_tree(folder, study):
-    """Expand the released binary merges in reverse until the map's Topics preset.
+    """Expand the released binary merges in reverse until the map's Disciplines preset.
 
     The stored little-endian pairs are the same ones read by full_web/hierarchy-data.js.
     Checking the compressed bytes against the release avoids mixing two valid trees.
@@ -44,7 +49,7 @@ def read_tree(folder, study):
     root = 2*study.n-2
     pairs = list(iter_unpack("<II", decompress(packed)))
     levels = {p["name"]: p["k"] for p in presets(1, study.k)}
-    limit = levels["Topics"]
+    limit = levels["Disciplines"]
     if len(pairs) != study.k-1 or limit > study.k:
         raise ValueError("Incomplete upper tree")
     visible = [r for r in study.view["tree"]["rows"] if r["on_map"]]
@@ -131,18 +136,32 @@ _CENTERS = ((-181, 47), (-178, -61), (-121, -146), (-26, -188), (84, -165),
             (166, -95), (190, 0), (135, 135), (47, 188), (-116, 150))
 
 
-def _projection(ax, grid, context, position, scale, color, node):
+def projection_context(tree, background, ink):
+    """Use one density scale for the muted catalog behind all fields."""
+    base = np.array(to_rgb(background))
+    density = np.log1p(sum(tree.maps.values()))
+    rgb = base + (np.array(to_rgb(ink))-base) * (.11*(density>0) + .25*density/density.max())[..., None]
+    # Leave blank corners transparent so leaders reach the map. Retain all outliers.
+    axis = np.linspace(-1, 1, len(density))
+    return rgb, (axis[:, None]**2 + axis**2 < .83**2) | (density > 0)
+
+
+def projection(ax, grid, context, position, width, color, node):
     """Draw occupied bins in color over the entire catalog in muted ink."""
     from scipy.ndimage import maximum_filter
 
     x, y = position
-    half = 39 * scale
+    half = width / 2
     # Give a rare isolated point a visible marker without inventing papers.
     strength = np.log1p(grid)
     alpha = np.where(grid, .45 + .55 * strength / strength.max(), 0)
-    if grid.sum() < grid.size:
-        alpha = maximum_filter(alpha, size=7)
-    image = context + (np.array(to_rgb(color)) - context) * alpha[..., None]
+    if np.count_nonzero(grid) <= 4:
+        # A circular marker at true bin locations keeps a tiny field legible in print.
+        yy, xx = np.ogrid[-7:8, -7:8]
+        alpha = maximum_filter(alpha, footprint=xx**2 + yy**2 <= 49)
+    rgb, visible = context
+    image = rgb + (np.array(to_rgb(color)) - rgb) * alpha[..., None]
+    image = np.dstack((image, visible | (alpha > 0)))
     # The page y-axis points down. Preserve the stored top-to-bottom row order.
     # https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.imshow.html
     ax.imshow(image, extent=(x-half, x+half, y+half, y-half), origin="upper", aspect="auto",
@@ -183,9 +202,7 @@ def draw_tree(ax, tree, cx, cy, radius, unit, colors, trunk, background, *, labe
     coords, spans, field, groups = _layout(tree)
     scale = radius/200
     radius = scale*128
-    base = np.array(to_rgb(background))
-    density = np.log1p(sum(tree.maps.values()))
-    context = base + (np.array(to_rgb(trunk))-base) * (.11*(density>0) + .25*density/density.max())[..., None]
+    context = projection_context(tree, background, trunk)
     palette = dict(zip(groups, colors, strict=True))
     palette[None] = trunk
     lines, widths, shades = [], [], []
@@ -223,7 +240,7 @@ def draw_tree(ax, tree, cx, cy, radius, unit, colors, trunk, background, *, labe
                     width=radius*.032, color=palette[group], lw=0, gid=f"arc-{group}")
         ax.add_patch(arc)
         position = cx + dx*scale, cy + dy*scale
-        _projection(ax, tree.maps[group], context, position, scale, palette[group], group)
+        projection(ax, tree.maps[group], context, position, 78*scale, palette[group], group)
         _label(ax, tree.fields[group], arc, slot, scale, unit, label_size,
                palette[group] if group == tree.focus else trunk, background, position)
     return palette[tree.focus]

@@ -28,7 +28,7 @@ def test_radial_tree_uses_the_opening_groups_and_real_children(evidence):
     from atlas.multiscale_tree import read_tree
     study = read_study(evidence)
     tree = read_tree(evidence, study)
-    assert len(tree.fields) == 10 and len(tree.tips) == 1000 and len(tree.children) == 999
+    assert len(tree.fields) == 10 and len(tree.tips) == 250 and len(tree.children) == 249
     assert set(tree.fields) == {row["node"] for row in study.view["tree"]["rows"] if row["on_map"]}
     assert tree.root == 2*study.n-2
     assert set(tree.children[tree.focus]) == {7005732, 7005729}
@@ -141,6 +141,9 @@ def test_publication_is_reproducible_and_preserves_old_graphics(evidence, tmp_pa
     first = {name: (folder / name).read_bytes() for name in outputs}
     assert (tmp_path / "docs/poster.pdf").read_bytes() == first["poster.pdf"]
     assert (tmp_path / "docs/images/multiscale-social.png").read_bytes() == first["social.png"]
+    with Image.open(tmp_path / "docs/images/field-maps.png") as gallery:
+        assert gallery.size == (1800, 874)
+        gallery.verify()
     pdf = PdfReader(folder / "poster.pdf")
     assert len(pdf.pages) == 1 and "Multiscale clustering" in pdf.metadata.title
     assert "Burian" in pdf.metadata.author
@@ -151,7 +154,7 @@ def test_publication_is_reproducible_and_preserves_old_graphics(evidence, tmp_pa
     names = [r["name"] for r in read_study(evidence).view["tree"]["rows"] if r["on_map"]]
     for name in names:
         assert name in text
-    for term in ("Multiscale clustering", "3,502,876", "1,000", "25,000", "100,000", "49,999",
+    for term in ("Multiscale clustering", "3,502,876", "250 topic clusters", "25,000", "100,000", "49,999",
                  "Qwen3.5", "ParHAC", "575,717", "299,332", "276,385", "HDBSCAN", "75.63%", "78.01%",
                  "77.00%", "78.38%", "49.38%", "post hoc"):
         assert term.casefold() in text.casefold(), term
