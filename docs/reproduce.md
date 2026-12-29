@@ -3,8 +3,31 @@
 For the [multiscale homepage](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/),
 start with the [hierarchy pipeline](hierarchy.md). You can also
 [reconstruct any level](hierarchy-export.md) from the published tree without
-running the clustering or naming models. The instructions below cover the
-original like-filtered studies.
+running the clustering or naming models.
+
+## Rebuild the multiscale paper
+
+From a checkout with [uv](https://docs.astral.sh/uv/getting-started/installation/),
+install the locked dependencies and build the paper from the saved evidence.
+
+```powershell
+uv sync --frozen
+uv run --frozen atlas build --snapshot 2026-11-30-all --paper-only
+```
+
+The [builder](../src/atlas/multiscale_paper.py) writes the [research paper](../reports/paper.pdf),
+the [copy served on the website](paper.pdf) and the [short summary](../reports/summary.md).
+The command uses the [small JSON inputs](../src/atlas/multiscale_evidence.py) and the
+[captured map](images/hierarchy-zoom.png) in the repository. It checks the graph, release
+hashes, cut choice, branch counts and subject comparison before replacing the paper.
+After setup, it needs no network access, model, credentials or numerical archive.
+
+The [hierarchy supplement](../reports/experiments/2026-11-30-all/hierarchy/paper.pdf)
+and [seed-42 report](../reports/experiments/2026-11-30-all/seed-42/paper.pdf) remain separate.
+The [original paper](../reports/over-100/paper.pdf) and [summary](../reports/over-100/summary.md)
+are now under `reports/over-100/`. Its original data, figures and preregistration keep their paths.
+
+## Rebuild the earlier editions
 
 Commands read snapshot folders from `ATLAS_RESULTS` when it is set in the environment or in `.env`, and from `./results` otherwise. The download commands below write into `./results`. With `ATLAS_RESULTS` set to a folder named `results`, pass that folder's parent as `--local-dir` instead of `.`. A results folder on another drive is supported: published reports still link to the tracked `results/<snapshot>/` files on GitHub.
 

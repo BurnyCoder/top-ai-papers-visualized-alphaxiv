@@ -1,5 +1,7 @@
 # Reproduce the nested topics
 
+[Research paper](../reports/paper.pdf) · [Summary](../reports/summary.md) · [Rebuild the manuscript](reproduce.md#rebuild-the-multiscale-paper)
+
 This is the [27 December exploratory extension](../reports/posthoc/2026-12-27-hierarchy.md), separate from the published HDBSCAN analysis. A paper belongs to exactly one active group at each resolution. The finest possible resolution has one paper per group.
 
 ## Frozen inputs

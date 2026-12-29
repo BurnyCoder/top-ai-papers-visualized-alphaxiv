@@ -2,7 +2,7 @@
 
 <!-- nested-topics:start -->
 
-**[Open the multiscale map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)** · [Download the full tree and paper paths](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release) · [Map guide](docs/hierarchy-map.md)
+**[Open the multiscale map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)** · **[Read the paper](reports/paper.pdf)** · [Download the full tree and paper paths](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release) · [Map guide](docs/hierarchy-map.md)
 
 Explore **3,502,876 papers** from the alphaXiv snapshot in one searchable tree. Zoom in to split broad fields into finer topics. Every paper belongs to one cluster at each level.
 
@@ -45,7 +45,7 @@ Every dot represents a paper in a dated [alphaXiv](https://www.alphaxiv.org/abou
 
 **Maps:** [All papers · multiscale](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [More than 10 likes](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-10/) · [More than 20](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-20/) · [More than 50](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-50/) · [More than 100](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-100/)
 
-**Papers:** [Multiscale clustering](reports/experiments/2026-11-30-all/hierarchy/paper.pdf) · [All papers · projection study](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [More than 10](reports/over-10/paper.pdf) · [More than 20](reports/over-20/paper.pdf) · [More than 50](reports/over-50/paper.pdf) · [More than 100](reports/paper.pdf) · [Conference poster](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
+**Papers:** [Multiscale clustering](reports/paper.pdf) · [Short summary](reports/summary.md) · [All papers · projection study](reports/experiments/2026-11-30-all/seed-42/paper.pdf) · [More than 10](reports/over-10/paper.pdf) · [More than 20](reports/over-20/paper.pdf) · [More than 50](reports/over-50/paper.pdf) · [More than 100](reports/over-100/paper.pdf) · [Conference poster](reports/experiments/2026-11-30-all/seed-42/poster.pdf)
 
 **Data:** [Reconstruct any level](docs/hierarchy-export.md) · [Hugging Face dataset](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas) · [Hugging Face collection](https://huggingface.co/collections/BurnyCoder/alphaxiv-paper-atlas-6b0813ca579f3a0893eb123a) · [Embedding downloads](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/blob/main/EMBEDDINGS.md)
 
@@ -365,7 +365,7 @@ Every point is a paper. Similar titles and abstracts place papers close together
 
 The collection uses the public vote count and verifies the boundary in two independent passes. OpenAI embeds the texts, UMAP constructs the display, HDBSCAN groups papers in a separate ten-dimensional representation, and GPT-6 Luna names each group from representative papers. The research question is how often a paper's ten closest semantic neighbors remain close in two dimensions. [alphaXiv API](https://api-dev.alphaxiv.org/api.json) · [OpenAI embeddings](https://developers.openai.com/api/docs/guides/embeddings) · [UMAP clustering](https://umap-learn.readthedocs.io/en/latest/clustering.html)
 
-**[Open the interactive atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-100/) · [Dataset and frozen vectors](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas) · [Research paper](reports/paper.pdf)**
+**[Open the interactive atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/over-100/) · [Dataset and frozen vectors](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas) · [Research paper](reports/over-100/paper.pdf)**
 
 <!-- results:start -->
 
@@ -382,7 +382,7 @@ Across 10 seeds, UMAP retained **26.34%** of the original ten nearest neighbors,
 | Shuffled positions / primary | 0.24% | 56 | 33.54% | 70.36% |
 | PCA / PCA-clustering ablation | 2.86% | 10 | 75.21% | 68.66% |
 
-[All seed results and cluster examples](reports/summary.md) · [Comparison figures](reports/figures/comparisons.png) · [Seed sensitivity](reports/figures/metrics.png)
+[All seed results and cluster examples](reports/over-100/summary.md) · [Comparison figures](reports/figures/comparisons.png) · [Seed sensitivity](reports/figures/metrics.png)
 
 <!-- results:end -->
 
@@ -485,6 +485,8 @@ The [multiscale pipeline](docs/hierarchy.md) starts from the saved graph, fits t
 `uv run atlas monitor --port 0` serves a live loopback dashboard of the current stage, its progress and the counters it reports while a run is active. Every invocation writes a timestamped log under `logs/`.
 
 ## Install, set up and use
+
+To regenerate the main paper and its figures from the frozen results, run `uv run --frozen atlas build --snapshot 2026-11-30-all --paper-only`. The [offline build guide](docs/reproduce.md#rebuild-the-multiscale-paper) lists the inputs and output paths.
 
 To browse, [open Paper Atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/). To use the tree in your own analysis, follow the [offline download and reconstruction guide](docs/hierarchy-export.md). To serve the checked-in site locally, run `uv run python -m http.server 8000 --bind 127.0.0.1 --directory docs` and open [the homepage](http://127.0.0.1:8000/). The full map streams its pinned public data from Hugging Face.
 
