@@ -238,6 +238,22 @@ def ranked_siblings(nodes,sizes,totals):
     return sorted(nodes,key=lambda node:(totals[node],sizes[node],node),reverse=True)
 
 
+def check_returned_cluster(page,reference,node,mobile):
+    """The highlighted label can belong to a different cut than the ordinary labels."""
+    label=page.locator("#mapLabels button.retained")
+    expect(label).to_have_attribute("data-node",str(node))
+    expect(label).to_have_text(reference["names"][str(node)]["name"])
+    row=int(label.get_attribute("data-row"))
+    k=min(reference["manifest"]["auto_k"],2*reference["manifest"]["count"]-node-1)
+    if group_at(reference,row,k)!=node:
+        raise ValueError("The previous cluster label is anchored to another branch")
+    clear=page.locator("#clearHighlight")
+    if mobile:clear.tap()
+    else:clear.click()
+    expect(label).to_have_count(0)
+    expect(clear).to_be_hidden()
+
+
 def check_tree(page,reference,broad,mobile):
     """Check each displayed edge, sibling rank, count and map marker before and after filtering."""
     n=reference["manifest"]["count"]
@@ -315,6 +331,7 @@ def check_tree(page,reference,broad,mobile):
     expect(page.locator("#activeCut")).to_have_text(f"{broad:,} cluster"+("s" if broad!=1 else ""))
     # The tree changes immediately. The plot reports its restored zoom on the next animation frame.
     expect(canvas).to_have_attribute("data-zoom",before)
+    check_returned_cluster(page,reference,root,mobile)
     return dict(rows=rows,opened=root,split_k=2*n-root,
                 minimum_likes=reference["minimum"],filtered_rows=filtered)
 
@@ -384,6 +401,7 @@ def check_tree_search(page,reference,broad,mobile,shots):
     expect(page.locator("#activeCut")).to_have_text(f"{broad:,} cluster"+("s" if broad!=1 else ""))
     expect(page.locator("#followZoom")).to_be_checked()
     expect(canvas).to_have_attribute("data-zoom",before)
+    check_returned_cluster(page,reference,node,mobile)
     page.locator("#treeHome").click()
     expect(search).to_be_empty()
     return dict(query=query,matches=len(matches),rows=rows,opened=node,split_k=2*n-node,
@@ -452,6 +470,7 @@ def check_expand(page,reference,labels,broad,mobile,shots):
     expect(page.locator("#count")).to_have_text(f"{n:,} visible")
     expect(canvas).to_have_attribute("data-zoom",before)
     expect(button).to_be_visible(timeout=45000)
+    check_returned_cluster(page,reference,node,mobile)
     return dict(parent=item,papers=reference["sizes"][node],k=k,children=children,tree_order=tree_order,
                 zoom=after,restored_zoom=float(before),gesture="tap" if mobile else "click")
 

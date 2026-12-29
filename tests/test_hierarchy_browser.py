@@ -865,6 +865,10 @@ def test_click_cluster_name_opens_exact_children_and_back_restores_view(hierarch
     expect(page.locator("#count")).to_have_text("48 visible")
     expect(back).to_be_hidden()
     expect(canvas).to_have_attribute("data-zoom", "1")
+    # The final Back restores the camera with the branch still highlighted.
+    # Dismissing just the highlight must recover the original pixels.
+    expect(labels.locator(".retained")).to_have_attribute("data-node", "93")
+    page.locator("#clearHighlight").click()
     assert snapshot() == before
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
@@ -898,6 +902,10 @@ def test_clear_branch_centers_the_innermost_filtered_cluster(hierarchy_url, view
     expect(page.locator("#followZoom")).to_be_checked()
     expect(page.locator("#activeCut")).to_have_text("6 clusters")
     expect(canvas).to_have_attribute("data-zoom", zoom)
+    retained = page.locator("#mapLabels button.retained")
+    expect(retained).to_have_text("Shared name")
+    expect(retained).to_have_attribute("data-node", "85")
+    expect(retained).to_have_attribute("data-row", "9")
     canvas.tap() if touch else canvas.click()
     expect(page.locator("#side h2")).to_have_attribute("data-row", "9", timeout=3500)
 
@@ -941,6 +949,8 @@ def test_clear_branch_centers_projected_members_at_the_current_scale(hierarchy_u
     expect(page.locator("#clearBranch")).to_be_hidden()
     expect(page.locator("#activeCut")).to_have_text("6 clusters")
     expect(canvas).to_have_attribute("data-zoom", zoom)
+    expect(page.locator("#clearHighlight")).to_contain_text("Shared name")
+    expect(page.locator("#mapLabels button")).to_have_count(0)
     size = canvas.bounding_box()
     center = (xy.min(axis=0)+xy.max(axis=0))/2
     radius = (min(size["width"], size["height"])-45)*float(zoom)/2
@@ -948,6 +958,8 @@ def test_clear_branch_centers_projected_members_at_the_current_scale(hierarchy_u
         x, y = (xy[row-8]-center)*radius
         canvas.click(position={"x": size["width"]/2+x, "y": size["height"]/2-y})
         expect(page.locator("#side h2")).to_have_attribute("data-row", str(row), timeout=3500)
+    page.locator("#showNames").check()
+    expect(page.locator("#mapLabels button.retained")).to_have_attribute("data-node", "85")
 
 
 def test_clear_branch_with_no_matching_papers_and_reset(hierarchy_url, viewer):
@@ -964,6 +976,7 @@ def test_clear_branch_with_no_matching_papers_and_reset(hierarchy_url, viewer):
         expect(page.locator("#count")).to_have_text("1 visible" if control == "clearBranch" else "48 visible")
         expect(canvas).to_have_attribute("data-zoom", "1")
         expect(page.locator("#branchBack")).to_be_hidden()
+        expect(page.locator("#clearHighlight")).to_be_hidden()
         if control == "clearBranch":
             page.locator("#likes").fill("")
     _rim(page)[1](34)
@@ -1038,6 +1051,102 @@ def test_open_label_waits_for_lower_tree_and_handles_paper_children(hierarchy_ur
     expect(page.locator("#activeCut")).to_have_text("6 clusters")
     expect(page.locator("#followZoom")).not_to_be_checked()
     expect(page.locator("#branchBack")).to_be_hidden()
+    # A previous branch can be finer than the current cut and have a keyword name.
+    retained = names.locator("button.retained")
+    expect(retained).to_have_text("Words 48")
+    retained.press("Enter")
+    expect(page.locator("#count")).to_have_text("2 visible")
+    expect(page.locator("#clearHighlight")).to_be_hidden()
+
+
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas-phone"])
+def test_retained_cluster_survives_hover_and_a_coarser_cut(hierarchy_url, viewer):
+    """Only papers 8–15 belong to node 85, even when 0–31 share one color at cut 2."""
+    page = viewer
+    _show(page, hierarchy_url)
+    touch = page.viewport_size["width"] < 400
+    canvas, plot = page.locator("#canvas"), page.locator("#plot")
+    labels = page.locator("#mapLabels")
+    retained = labels.locator("button.retained")
+    clear = page.locator("#clearHighlight")
+
+    def activate(button):
+        button.tap() if touch else button.click()
+
+    def contrast():
+        # Compare actual pixels, including the fallback canvas, with labels hidden.
+        image = Image.open(BytesIO(plot.screenshot())).convert("RGB")
+        background = np.array(image.getpixel((4, 4)))
+        return [np.linalg.norm(background - image.getpixel(point(row))) for row in (9, 14, 4, 34)]
+
+    page.locator("#preset").select_option("6")
+    activate(labels.locator('button[data-node="85"]'))
+    activate(page.locator("#clearBranch"))
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(retained).to_have_text("Shared name")
+    expect(retained).to_have_attribute("data-node", "85")
+    expect(labels.locator('button[data-node="85"]')).to_have_count(1)
+    expect(clear).to_contain_text("Shared name")
+    page.locator("#preset").select_option("2")
+    canvas.press("Home")
+    expect(canvas).to_have_attribute("data-zoom", "1")
+    expect(retained).to_have_attribute("data-node", "85")
+    assert 8 <= int(retained.get_attribute("data-row")) < 16
+    page.locator("#showNames").uncheck()
+    point, move = _rim(page)
+    expect(labels.locator("button")).to_have_count(0)
+    original = contrast()
+    assert min(original[:2]) > 85 and max(original[2:]) < 65
+    move(34)
+    expect(page.locator("#tip .tip-title")).to_have_text("Quantum inference record 34")
+    assert min(contrast()[:2]) > 85
+    page.mouse.move(1, 1)
+    expect(page.locator("#tip")).to_be_hidden()
+    assert np.allclose(contrast(), original, atol=3)
+    page.locator("#showNames").check()
+    # Even though the current cut only contains nodes 92 and 93, this name
+    # must reopen 85. Its sibling has the same text.
+    activate(retained)
+    expect(page.locator("#activeCut")).to_have_text("11 clusters")
+    expect(page.locator("#count")).to_have_text("8 visible")
+    expect(clear).to_be_hidden()
+    activate(page.locator("#branchBack"))
+    expect(retained).to_have_attribute("data-node", "85")
+    activate(clear)
+    expect(retained).to_have_count(0)
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(canvas).to_have_attribute("data-zoom", "1")
+    page.locator("#showNames").uncheck()
+    assert min(contrast()) > 80
+
+
+def test_retained_name_tracks_filters_and_clears_on_reset_or_mode_change(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#preset").select_option("6")
+    page.locator("#topicTab").click()
+    page.locator('.topic-row[data-node="85"]').click()
+    page.locator("#clearBranch").click()
+    label = page.locator("#mapLabels button.retained")
+    expect(label).to_have_attribute("data-node", "85")
+    page.locator("#query").fill("group-034")
+    expect(page.locator("#count")).to_have_text("1 visible")
+    expect(label).to_have_count(0)
+    page.locator("#query").fill("")
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(label).to_have_attribute("data-node", "85")
+    page.locator("#reset").click()
+    expect(page.locator("#clearHighlight")).to_be_hidden()
+    expect(label).to_have_count(0)
+    page.locator('#mapLabels button[data-node="84"]').click()
+    page.locator("#clearBranch").click()
+    expect(label).to_have_attribute("data-node", "84")
+    page.locator("#topicMode").select_option("original")
+    expect(page.locator("#clearHighlight")).to_be_hidden()
+    expect(label).to_have_count(0)
+    page.locator("#topicMode").select_option("hierarchy")
+    expect(page.locator("#clearHighlight")).to_be_hidden()
 
 
 def test_filter_cancels_pending_label_without_losing_the_download(hierarchy_url, viewer):
@@ -1088,6 +1197,8 @@ def test_map_names_follow_visible_groups_and_receive_clicks(hierarchy_url, viewe
     expect(labels).to_have_count(2)
     assert set(labels.all_text_contents()) == {"Group 90", "Group 91"}
     page.locator("#clearBranch").click()
+    expect(page.locator("#mapLabels .retained")).to_have_text("Group 93")
+    page.locator("#clearHighlight").click()
     page.locator("#cutCount").fill("12")
     page.locator("#cutCount").press("Enter")
     expect(labels.first).to_have_text(re.compile(r"Words 7\d|Words 8[0-3]"))
