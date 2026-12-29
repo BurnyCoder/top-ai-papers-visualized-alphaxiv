@@ -24,7 +24,8 @@ async function loadEncoder({repo, revision}, local) {
   env.allowRemoteModels = !local;
   env.backends.onnx.wasm.numThreads = 1;
   if (local) {
-    env.localModelPath = new URL("models/", local).href;
+    // The local tokenizer probe in 4.4.0 skips absolute HTTP URLs, including same-origin ones.
+    env.localModelPath = new URL("models/", local).pathname;
     env.useBrowserCache = false;
     env.useWasmCache = false;
     const ort = new URL("ort-wasm-simd-threaded.asyncify", local).href;

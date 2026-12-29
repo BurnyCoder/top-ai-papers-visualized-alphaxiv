@@ -29,7 +29,7 @@ function lookupTables(query,books,m,width){
 // Use a synchronous reader only inside the dedicated, terminable worker. Reading
 // one selected row avoids repeatedly scanning a many-gigabyte file by dimension.
 // https://developer.mozilla.org/en-US/docs/Web/API/FileReaderSync
-function rowReader(parts,bytes,m){
+function rowReader(parts,bytes){
   const reader=new FileReaderSync();
   return row=>{
     let low=0,high=parts.length-1;
@@ -40,7 +40,7 @@ function rowReader(parts,bytes,m){
     const {file,start,offset}=parts[low],pos=offset+(row-start)*bytes;
     const data=reader.readAsArrayBuffer(file.slice(pos,pos+bytes));
     if(data.byteLength!==bytes)invalid();
-    return m?new Uint8Array(data):new Float32Array(data);
+    return new Float32Array(data);
   };
 }
 
@@ -57,33 +57,55 @@ function reverseOrder(tree,counts,branch){
     while(pending.length){
       const id=pending.pop();
       order[end++]=id;
-      if(id>=n)pending.push(pairs[2*(id-n)],pairs[2*(id-n)+1]);
+      // A wholly excluded subtree contributes a single zero vector.
+      if(id>=n&&counts[id-n])pending.push(pairs[2*(id-n)],pairs[2*(id-n)+1]);
     }
   }
   return order.subarray(0,end);
 }
 
-// Decode only while constructing changed centroids. Children carry unnormalized
-// vector sums, so a four-paper child contributes four unit vectors, not one.
-function decode(data,offset,row,books,width){
+function normalize(row){
   let squared=0;
-  for(let j=0;j<row.length;j++){
-    const group=Math.floor(j/width);
-    const x=books?books[(256*group+data[offset+group])*width+j%width]:data[offset+j];
-    row[j]=x;squared+=x*x;
-  }
+  for(let j=0;j<row.length;j++)squared+=row[j]*row[j];
   const scale=inverseLength(squared);
   for(let j=0;j<row.length;j++)row[j]*=scale;
 }
 
+// Sum one coordinate range at a time. Children carry unnormalized vector sums,
+// so a four-paper child contributes four unit vectors, not one. Squared norms
+// add across disjoint coordinate ranges, including an uneven final tile.
+function accumulate({tree,counts,mask,order,branch,lengths},dim,load,progress){
+  const {n,parents,total}=tree;
+  const stack=Array.from({length:Math.floor(Math.log2(n))+1},()=>new Float64Array(dim));
+  let depth=0;
+  for(let i=order.length-1;i>=0;i--){
+    const id=order[i],node=id-n;
+    if(id<n||!counts[node]){
+      const vector=stack[depth++];
+      if(id<n&&mask[id])load(id,vector);
+      else vector.fill(0);
+    }else{
+      const right=stack[--depth],left=stack[depth-1];
+      let squared=0;
+      for(let j=0;j<dim;j++){
+        left[j]+=right[j];squared+=left[j]*left[j];
+      }
+      if(counts[node]>1&&counts[node]!==total[node])lengths[node]+=squared;
+      if(!parents[node]||id===branch)depth=0;
+    }
+    if(!(i%2048))progress("Recomputing filtered cluster centers",order.length-i,order.length);
+  }
+}
+
 export class PaperIndex {
-  constructor(source,tree){
+  constructor(source,tree,budget=codeBudget){
     const {n,dim,m,books,norms,parts}=source;
     if(n!==tree.n||!Number.isInteger(dim)||dim<1||!Number.isInteger(m)||m<0||
        (m&&(dim%m||!(books instanceof Float32Array)||books.length!==256*dim))||
        !(norms instanceof Float32Array)||norms.length!==tree.total.length)invalid();
     for(const norm of norms)if(!Number.isFinite(norm)||norm<0)invalid();
     this.source=source;
+    this.budget=budget;
     this.bytes=m||4*dim;
     this.width=m?dim/m:dim;
     let next=0;
@@ -116,6 +138,7 @@ export class PaperIndex {
     const scale=inverseLength(query.reduce((sum,x)=>sum+x*x,0));
     for(let i=0;i<dim;i++)query[i]*=scale;
     const result=new Float64Array(n),tables=m&&lookupTables(query,books,m,this.width);
+    if(m)this.codeLengths=tables.length;
     await this.blocks((data,start,end)=>{
       for(let row=start,pos=0;row<end;row++){
         let dot=0,squared=0;
@@ -137,41 +160,60 @@ export class PaperIndex {
     return result;
   }
 
-  // Only an actual change in eligible membership needs this pass. The compact
-  // index can fit a bounded byte cache. For larger indexes read one row at a time
-  // in tree order. These reads can be much slower than a fixed-center scan.
+  // Wide codebooks would require millions of tiny random reads if they don't
+  // fit whole. Read consecutive blocks instead, caching only the chosen papers
+  // and a bounded range of subquantizers. Normalize by the *whole* decoded row.
+  async compressedLengths(context,progress){
+    const {n,m,books}=this.source,{width,codeLengths}=this;
+    const slot=new Uint32Array(n),{mask}=context;
+    let active=0;
+    for(let i=0;i<n;i++)if(mask[i])slot[i]=active++;
+    const tile=Math.max(1,Math.min(m,Math.floor(this.budget/active)));
+    const codes=new Uint8Array(active*tile);
+    const scales=tile<m?new Float64Array(active):null;
+    for(let base=0;base<m;base+=tile){
+      const take=Math.min(m-base,tile);
+      const update=(label,done,total)=>progress(label+" ("+(base+take)+"/"+m+" bytes)",done,total);
+      await this.blocks((data,start,end)=>{
+        for(let i=start;i<end;i++)if(mask[i]){
+          const pos=m*(i-start),out=tile*slot[i];
+          for(let j=0;j<take;j++)codes[out+j]=data[pos+base+j];
+          if(!base&&scales){
+            let squared=0;
+            for(let j=0;j<m;j++)squared+=codeLengths[j*256+data[pos+j]];
+            scales[slot[i]]=inverseLength(squared);
+          }
+        }
+        update("Reading compressed vectors",end,n);
+      });
+      accumulate(context,take*width,(id,vector)=>{
+        const index=slot[id],scale=scales?scales[index]:1;
+        for(let j=0;j<take;j++){
+          const code=256*(base+j)+codes[index*tile+j];
+          for(let k=0;k<width;k++)vector[j*width+k]=books[code*width+k]*scale;
+        }
+        if(!scales)normalize(vector);
+      },update);
+    }
+  }
+
+  // Only changed memberships need this pass. For full precision, read eligible
+  // rows in tree order. This can be much slower than a fixed-center scan.
   async filteredLengths(tree,mask,counts,branch,progress){
-    const {n,dim,m,books,parts,norms}=this.source;
+    const {dim,m,parts,norms}=this.source;
     const lengths=Float64Array.from(norms);
-    for(let j=0;j<counts.length;j++)if(counts[j]<2)lengths[j]=counts[j];
+    for(let j=0;j<counts.length;j++){
+      if(counts[j]!==tree.total[j])lengths[j]=counts[j]===1?1:0;
+    }
     const order=reverseOrder(tree,counts,branch);
     if(!order.length)return lengths;
-    const codes=m&&m*n<=codeBudget?new Uint8Array(m*n):null;
-    if(codes)await this.blocks((data,start,end)=>{
-      codes.set(data,start*m);
-      progress("Reading compressed vectors",end,n);
-    });
-    const read=codes?null:rowReader(parts,this.bytes,m);
-    const stack=Array.from({length:Math.floor(Math.log2(n))+1},()=>new Float64Array(dim));
-    let depth=0;
-    for(let i=order.length-1;i>=0;i--){
-      const id=order[i];
-      if(id<n){
-        const vector=stack[depth++];
-        if(mask[id])decode(codes||read(id),codes?id*m:0,vector,books,this.width);
-        else vector.fill(0);
-      }else{
-        const right=stack[--depth],left=stack[depth-1];
-        let squared=0;
-        for(let j=0;j<dim;j++){
-          left[j]+=right[j];squared+=left[j]*left[j];
-        }
-        const node=id-n;
-        if(counts[node]>1&&counts[node]!==tree.total[node])lengths[node]=Math.sqrt(squared);
-        if(!tree.parents[node]||id===branch)depth=0;
-      }
-      if(!(i%2048))progress("Recomputing filtered cluster centers",order.length-i,order.length);
+    const context={tree,mask,counts,branch,lengths,order};
+    if(m)await this.compressedLengths(context,progress);
+    else{
+      const read=rowReader(parts,this.bytes);
+      accumulate(context,dim,(id,vector)=>{vector.set(read(id));normalize(vector);},progress);
     }
+    for(let j=0;j<counts.length;j++)if(counts[j]!==tree.total[j])lengths[j]=Math.sqrt(lengths[j]);
     return lengths;
   }
 }

@@ -273,7 +273,7 @@ export class Plot {
     // Pick the retained foreground but ignore transient hover so the pointer
     // can still move between papers. The picking shader encodes the paper ID.
     const range=picking?null:this.treeRange;
-    const focused=picking?-1:this.focused,retaining=Boolean(range||this.retained?.count);
+    const focused=picking?-1:this.focused,retaining=Boolean(range||this.semantic||this.retained?.count);
     g.uniform2ui(u.interval,range?.start??0,range?.end??0);
     g.uniform1i(u.focused,focused);
     g.uniform1i(u.retaining,retaining);
@@ -360,8 +360,8 @@ export class Plot {
   }
   previewCanvas(id) {
     cancelAnimationFrame(this.inkFrame);
-    const range=this.treeRange,retaining=Boolean(range||this.retained?.count);
-    const contextual=Boolean(this.context)&&id<0&&!range;
+    const range=this.treeRange,retaining=Boolean(range||this.semantic||this.retained?.count);
+    const contextual=Boolean(this.context)&&id<0&&!range&&!this.semantic;
     if(id<0&&!retaining&&!contextual){if(this.ink)this.ink.hidden=true;return;}
     // On browsers without WebGL, keep the progressively rendered base intact.
     // https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas
@@ -396,14 +396,37 @@ export class Plot {
   }
   highlight() {
     const p=this.pen;p.clearRect(0,0,this.w,this.h);
+    // Rerender individual matches with the current camera in both 2D and 3D.
+    // Their outline distinguishes them from the union of matching clusters.
+    if(this.semantic&&!this.treeRange){
+      for(const row of this.semantic.rows)this.ring(row,"#bd4b1f");
+    }
+    if(this.semanticPaper!==undefined)this.locator(this.semanticPaper);
     if(this.selected!==this.hovered)this.ring(this.selected);
     this.ring(this.hovered);
   }
-  ring(i) {
+  // Preview without moving the camera. A directional arrow remains on the edge when a
+  // ranked paper lies beyond the current viewport after panning, zooming or rotating.
+  locator(i){
+    const p=this.pen,[x,y]=this.project(i),cx=this.w/2,cy=this.h/2,dx=x-cx,dy=y-cy;
+    const scale=Math.max(Math.abs(dx)/(cx-16),Math.abs(dy)/(cy-16));
+    p.save();p.beginPath();
+    if(scale>1){
+      p.translate(cx+dx/scale,cy+dy/scale);p.rotate(Math.atan2(dy,dx));
+      p.moveTo(10,0);p.lineTo(-8,-8);p.lineTo(-8,8);p.closePath();
+      p.fillStyle="#a83211";p.fill();
+    }else{
+      p.arc(x,y,radius(this.likes[i])+8,0,Math.PI*2);
+      p.fillStyle="#dc502338";p.fill();
+    }
+    p.lineWidth=5;p.strokeStyle="white";p.stroke();
+    p.lineWidth=2.5;p.strokeStyle="#953303";p.stroke();p.restore();
+  }
+  ring(i,color="#153c31") {
     if(i<0||!this.visible[i])return;
     const p=this.pen,[x,y]=this.project(i);
     p.beginPath();p.arc(x,y,radius(this.likes[i])+3,0,Math.PI*2);p.lineWidth=4.5;p.strokeStyle="white";p.stroke();
-    p.lineWidth=2;p.strokeStyle="#153c31";p.stroke();
+    p.lineWidth=2;p.strokeStyle=color;p.stroke();
   }
   nearest(px,py) {
     if(this.spatial)return this.picker.paperAt(px,py,this);
