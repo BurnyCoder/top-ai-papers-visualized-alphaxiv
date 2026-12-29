@@ -1152,6 +1152,18 @@ def test_retained_name_prefers_dense_members_and_picks_the_foreground(hierarchy_
         return [-6,0,6].every(dy=>document.elementFromPoint(r.left+x,r.top+r.height/2+dy)===el);
     }""", x)
     expect(page.locator("#colorKey")).to_contain_text("Teal")
+    # At the broader cut the hover card names the parent. It must leave the
+    # saved branch name readable when the full paper title comes in.
+    page.locator("#preset").select_option("2")
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    expect(label).to_be_visible()
+    canvas.hover(position={"x": x, "y": size["height"]/2})
+    expect(page.locator("#tip .tip-title")).to_have_text("Optical fields record 14")
+    expect(page.locator("#tip .tip-topic")).to_have_text("Group 93")
+    assert label.evaluate("""el => {
+        const a=el.getBoundingClientRect(),b=document.querySelector('#tip').getBoundingClientRect();
+        return a.right<=b.left || a.left>=b.right || a.bottom<=b.top || a.top>=b.bottom;
+    }""")
     for row in (14, 47):
         if row == 47:
             page.locator("#showNames").uncheck()
