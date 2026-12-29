@@ -3,6 +3,7 @@
 **Semantic search in development.** The [retrieval plan and test criteria](reports/posthoc/2026-12-29-semantic-search.md)
 cover finding papers and clusters by meaning in the All papers hierarchy. The existing
 map and study remain unchanged while the search indexes are evaluated.
+See [how to build and resume the indexes](docs/semantic-indexes.md).
 
 <!-- nested-topics:start -->
 
