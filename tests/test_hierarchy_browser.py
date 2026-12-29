@@ -105,6 +105,21 @@ def _show(page, url):
     page.wait_for_function("document.documentElement.dataset.ready === 'true'")
 
 
+def _expect_returned_row(page, node):
+    """Measure without clicking, focusing or scrolling the expected row in the test."""
+    expect(page.locator("#treeTab")).to_have_attribute("aria-pressed", "true")
+    tree = page.locator("#treeList")
+    expect(tree.locator("[aria-current]")).to_have_count(0)
+    row = tree.locator(".tree-row.retained")
+    expect(row).to_have_count(1)
+    expect(row.locator("..")).to_have_attribute("data-node", str(node))
+    expect(row.locator(".tree-link")).to_have_accessible_name(re.compile("Highlighted cluster"))
+    assert row.evaluate("""row=>{
+        const panel = row.closest('#treeList').getBoundingClientRect(), box = row.getBoundingClientRect();
+        return box.height > 0 && box.top >= panel.top - 1 && box.bottom <= panel.bottom + 1;
+    }""")
+
+
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
 def test_multiscale_home_and_original_edition(tmp_path, viewer):
     """Rebuild both entry points under a project prefix, then follow real edition links."""
@@ -277,6 +292,8 @@ def test_hover_uses_ids_and_keeps_paper_and_cluster_clicks(hierarchy_url, viewer
     expect(tip).to_be_hidden()
     page.locator("#branchBack").click()
     expect(page.locator("#side h2")).to_have_text("Optical fields record 11")
+    page.locator("#treeTab").click()
+    _expect_returned_row(page, 85)
 
 
 def test_hover_follows_3d_keywords_singletons_and_original_topics(hierarchy_url, viewer):
@@ -410,6 +427,7 @@ def test_cluster_tree_browsing_and_map_share_the_same_nodes(hierarchy_url, viewe
     expect(row(85).locator(".tree-link")).to_have_attribute("aria-current", "true")
     activate(page.locator("#branchBack"))
     expect(row(90).locator(".tree-link")).to_have_attribute("aria-current", "true")
+    expect(tree.locator(".tree-row.retained")).to_have_count(0)
     expect(page.locator("#count")).to_have_text("16 visible")
     # Select a different component, outside the previous branch.
     activate(row(92).locator(".tree-link"))
@@ -420,6 +438,7 @@ def test_cluster_tree_browsing_and_map_share_the_same_nodes(hierarchy_url, viewe
     expect(page.locator("#followZoom")).to_be_checked()
     expect(page.locator("#count")).to_have_text("48 visible")
     expect(tree.locator("[aria-current]")).to_have_count(0)
+    _expect_returned_row(page, 92)
     assert requested.count("lower.gz") == requested.count("keywords.gz") == 1
     assert tree.evaluate("p=>p.scrollWidth<=p.clientWidth")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
@@ -586,6 +605,7 @@ def test_tree_search_finds_collapsed_names_and_preserves_navigation(hierarchy_ur
     select(page.locator("#branchBack"))
     expect(search).to_have_value("Shared")
     expect(count).to_have_text("2 matches")
+    _expect_returned_row(page, 85)
     select(page.get_by_role("button", name="Clear cluster search"))
     expect(row(90).locator(".tree-toggle")).to_have_attribute("aria-expanded", "true")
     expect(search).to_be_focused()
@@ -638,6 +658,7 @@ def test_tree_search_keyboard_filters_and_fine_labels(hierarchy_url, viewer):
     expect(page.locator("#treeKeywords")).to_be_checked()
     expect(page.locator("#treeRange")).to_have_text("21–36")
     assert previous > 0 and outline.evaluate("el=>el.scrollTop") == previous
+    _expect_returned_row(page, 48)
     page.get_by_role("button", name="Previous matches").click()
     expect(outline.locator('li[data-node="83"] .tree-name')).to_have_text("Words 83")
     page.locator("#subject").select_option("cs.AI")
@@ -800,6 +821,56 @@ def test_tree_back_restores_expansion_and_scroll_above_the_first_preset(hierarch
 
 
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
+def test_return_to_all_reveals_highlighted_tree_row(hierarchy_url, viewer):
+    """Even a collapsed, offscreen cluster must reappear by ID alongside its namesake."""
+    page = viewer
+    _show(page, hierarchy_url)
+    page.add_style_tag(content="#treeList {max-height:120px}")
+    tree = page.locator("#treeList")
+    page.locator("#treeSearch").fill("Shared")
+    tree.locator('li[data-node="85"] .tree-link').click()
+    expect(page.locator("#count")).to_have_text("8 visible")
+    page.locator("#treeHome").click()
+    expect(tree.locator('li[data-node="85"]')).to_have_count(0)
+    page.locator("#paperTab").click()
+    clear = page.locator("#clearBranch")
+    clear.scroll_into_view_if_needed()
+    top = page.evaluate("window.scrollY")
+    clear.tap() if page.viewport_size["width"] < 400 else clear.click()
+    expect(page.locator("#count")).to_have_text("48 visible")
+    _expect_returned_row(page, 85)
+    expect(page.locator("#canvas")).to_be_focused()
+    assert abs(page.evaluate("window.scrollY") - top) <= 1
+    assert tree.evaluate("el=>el.scrollTop") > 0
+    expect(tree.locator('li[data-node="90"] > .tree-row .tree-toggle')).to_have_attribute("aria-expanded", "true")
+    expect(tree.locator(".tree-name", has_text="Shared name")).to_have_count(2)
+    assert tree.locator(".retained").evaluate("r=>getComputedStyle(r).backgroundColor") != tree.locator(
+        'li[data-node="84"] > .tree-row').evaluate("r=>getComputedStyle(r).backgroundColor")
+    # A user can scroll elsewhere. Repainting at a different cut must not pull them back.
+    tree.evaluate("el=>el.scrollTop=0")
+    page.locator("#preset").select_option("2")
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    assert tree.evaluate("el=>el.scrollTop") == 0
+    expect(tree.locator(".tree-row.retained")).to_have_count(1)
+    page.locator("#clearHighlight").click()
+    expect(tree.locator(".tree-row.retained")).to_have_count(0)
+    expect(page.locator("#mapLabels .retained")).to_have_count(0)
+
+
+def test_back_reveals_cluster_outside_previous_tree_search(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#preset").select_option("6")
+    page.locator("#treeSearch").fill("Group 92")
+    page.locator('#mapLabels button[data-node="85"]').click()
+    expect(page.locator("#count")).to_have_text("8 visible")
+    page.locator("#branchBack").click()
+    _expect_returned_row(page, 85)
+    expect(page.locator("#treeSearch")).to_be_empty()
+    expect(page.locator("#treeList .tree-result")).to_have_count(0)
+
+
+@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["mouse", "touch"])
 def test_click_cluster_name_opens_exact_children_and_back_restores_view(hierarchy_url, viewer):
     """Drill by node, even when two labels have the same text, and return level by level."""
     page = viewer
@@ -868,6 +939,7 @@ def test_click_cluster_name_opens_exact_children_and_back_restores_view(hierarch
     # The final Back restores the camera with the branch still highlighted.
     # Dismissing just the highlight must recover the original pixels.
     expect(labels.locator(".retained")).to_have_attribute("data-node", "93")
+    _expect_returned_row(page, 93)
     page.locator("#clearHighlight").click()
     assert snapshot() == before
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -954,6 +1026,7 @@ def test_clear_branch_centers_projected_members_at_the_current_scale(hierarchy_u
     expect(canvas).to_have_attribute("data-zoom", zoom)
     expect(page.locator("#clearHighlight")).to_contain_text("Shared name")
     expect(page.locator("#mapLabels button")).to_have_count(0)
+    _expect_returned_row(page, 85)
     size = canvas.bounding_box()
     center = (xy.min(axis=0)+xy.max(axis=0))/2
     radius = (min(size["width"], size["height"])-45)*float(zoom)/2
