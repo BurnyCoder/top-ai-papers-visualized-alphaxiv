@@ -1,5 +1,6 @@
 """Provider boundaries use test vectors and reserved hosts. No paid calls or model runs."""
 
+import base64
 import hashlib
 import importlib.util
 import json
@@ -97,6 +98,10 @@ def viewer(browser):
             return route.fulfill(path=WEB / "semantic-callback.html")
         if url == ORIGIN + "/local/transformers.min.js":
             return route.fulfill(content_type="text/javascript", body=MOCK_RUNTIME)
+        if url == "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0/dist/transformers.min.js":
+            events.append(("runtime", url))
+            return route.fulfill(content_type="text/javascript", headers={"Access-Control-Allow-Origin": ORIGIN},
+                                 body=MOCK_RUNTIME)
         if url.startswith("https://openrouter.ai/auth?"):
             return route.fulfill(content_type="text/html", body="<title>Mock consent</title>")
         if url in (SERVICE, "https://openrouter.ai/api/v1/auth/keys", "https://openrouter.ai/api/v1/embeddings"):
@@ -132,8 +137,11 @@ def viewer(browser):
 MOCK_RUNTIME = """
 export const env = {backends:{onnx:{wasm:{}}}};
 export async function pipeline(task,id,opts) {
-    if (task !== 'feature-extraction' || opts.dtype !== 'q8' || env.allowRemoteModels ||
-        !env.allowLocalModels || !env.localModelPath.endsWith('/local/models/')) throw Error('Wrong options');
+    const remote = import.meta.url.startsWith('https://cdn.');
+    if (task !== 'feature-extraction' || opts.dtype !== 'q8' || env.allowRemoteModels !== remote ||
+        env.allowLocalModels === remote || (!remote && !env.localModelPath.endsWith('/local/models/')) ||
+        !/^[a-f0-9]{40}$/.test(opts.revision)) throw Error('Wrong options');
+    opts.progress_callback({status:"progress",progress:95,file:"model_quantized.onnx"});
     const english = id==='Xenova/bge-small-en-v1.5';
     const run = async (input, config) => {
         const prefix = english?'Represent this sentence for searching relevant passages: ':'query: ';
@@ -142,7 +150,7 @@ export async function pipeline(task,id,opts) {
         data.set([3,4]);
         return {data};
     };
-    run.tokenizer = () => ({input_ids:{dims:[1,5]}});
+    run.tokenizer = text => ({input_ids:{dims:[1,text.length]}});
     return run;
 }
 """
@@ -155,6 +163,21 @@ def test_local_runtime_no_network_and_separate_models(viewer):
         assert result == pytest.approx([384, .6, .8])
     assert "model" in page.evaluate("run({model:'unknown'})").lower()
     assert not events
+
+
+def test_public_runtime_on_demand_and_overlong_query(viewer):
+    page, events, _ = viewer
+    assert not events
+    assert isinstance(page.evaluate("run({model:'english',local:'https://other.example/files'})"), str)
+    assert not events
+    result = page.evaluate("""() => {
+        window.progress = [];
+        return run({model:'english', query:'hello', onProgress:s=>progress.push(s)});
+    }""")
+    assert result == pytest.approx([384, .6, .8])
+    assert "95%" in page.evaluate("progress.join(' ')")
+    assert "512" in page.evaluate("run({model:'english', query:'a'.repeat(520)})")
+    assert len(events) == 1 and events[0][0] == "runtime"
 
 
 def pair(page):
@@ -248,6 +271,8 @@ def test_router_callback_uses_state_pkce_and_ephemeral_access(viewer):
     assert events[0][1]["code"] == "test-code"
     assert len(events[0][1]["code_verifier"]) == 43
     assert events[0][1]["code_verifier"] not in popup.url
+    digest = hashlib.sha256(events[0][1]["code_verifier"].encode()).digest()
+    assert base64.urlsafe_b64encode(digest).decode().rstrip("=") == auth["code_challenge"][0]
     page.locator("[data-consent]").check()
     assert page.evaluate("run({explicit:true})") == pytest.approx([3072,.6,.8])
     assert events[-1][1]["model"] == "openai/" + MODEL
@@ -269,7 +294,7 @@ def test_router_denial_or_wrong_state_is_not_a_connection(viewer):
     assert not events
 
 
-def test_runtime_pins_and_atomic_cache_install(tmp_path):
+def test_runtime_pins_and_atomic_cache_install(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("runtime", ROOT / "scripts" / "semantic_runtime.py")
     runtime = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runtime)
@@ -300,3 +325,24 @@ def test_runtime_pins_and_atomic_cache_install(tmp_path):
         with pytest.raises(ValueError, match="SHA-256"):
             install("0" * 64)
         assert (target / "runtime.js").read_bytes() == b"mock asset"
+    monkeypatch.setattr(runtime, "files", lambda model: [("", "runtime.js" if model == "english" else "other", digest)])
+    runtime.write_status(target)
+    assert json.loads((target / "installed.json").read_text()) == {"english": True, "multilingual": False}
+
+
+def test_query_parity_fixture_preserves_order_and_restricts_server(monkeypatch, tmp_path):
+    """Prove parity measurement on orthogonal synthetic vectors without loading a model."""
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    import check_semantic_queries as check
+    import numpy as np
+
+    sample = np.eye(2, 384, dtype="f")
+    assert check.cosines(sample, sample[::-1]) == [[0, 1], [1, 0]]
+    with pytest.raises(ValueError):
+        check.cosines(sample, sample * 0)
+    sample_file = tmp_path / "example.js"
+    sample_file.write_text("export const ready = true;", encoding="utf-8")
+    with check.local_server({"/fixture.js": sample_file}) as base, httpx.Client(trust_env=False) as local:
+        assert local.get(base + "/fixture.js").text == "export const ready = true;"
+        assert local.get(base + "/example.js").status_code == 404
+        assert local.get(base + "/v1/embeddings").status_code == 404
