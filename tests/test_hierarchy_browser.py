@@ -572,6 +572,31 @@ def test_tree_preview_intervals_match_every_node_before_and_after_loading(hierar
     assert actual == [groups[84:], groups]
 
 
+def test_tree_preview_rejects_a_different_tree_with_the_same_sizes(hierarchy_url, viewer):
+    """A valid set of merge pairs can still assign papers to the wrong automatic group."""
+    page = viewer
+    manifest = httpx.get(hierarchy_url + "tree/manifest.json").json()
+    lower = gzip.decompress(httpx.get(hierarchy_url + "tree/lower.gz").content)
+    pairs = np.frombuffer(lower, dtype="<u4").copy()
+    # Exchange two leaves from different groups while preserving sizes and order constraints.
+    pairs[[0, 8]] = pairs[[8, 0]]
+    manifest["lower"]["sha256"] = hashlib.sha256(pairs.tobytes()).hexdigest()
+    page.route("**/tree/manifest.json", lambda route: route.fulfill(json=manifest))
+    page.route("**/tree/lower.gz", lambda route: route.fulfill(body=gzip.compress(pairs.tobytes())))
+    _show(page, hierarchy_url)
+    page.locator("#treeSearch").fill("Shared")
+    row = _tree_row(page, 84)
+    row.locator(".tree-name").hover()
+    expect(page.locator("#treePreview")).to_have_text("Shared name")
+    row.locator(".tree-link").click()
+    expect(page.locator("#treeStatus")).to_contain_text("retry")
+    expect(page.locator("#activeCut")).to_have_text("2 clusters")
+    expect(page.locator("#branchBack")).to_be_hidden()
+    row.locator(".tree-likes").hover()
+    expect(page.locator("#treePreview")).to_be_visible()
+    expect(row).to_have_class(re.compile("point-hover"))
+
+
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas"])
 def test_hover_lights_the_current_cluster_without_navigating(hierarchy_url, viewer):
     """Compare actual pixels of a second member and an outsider before and after a hover."""

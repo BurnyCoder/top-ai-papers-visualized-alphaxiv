@@ -12,8 +12,10 @@ The [hierarchy reader](../../src/atlas/full_web/hierarchy-data.js) visits
 each loaded tree in [depth-first order](https://usaco.guide/gold/tree-euler).
 Every node covers a contiguous range of leaf positions because the traversal
 finishes each child before visiting its sibling. Before the lower tree loads,
-all papers assigned to a boundary node share that node's position. Once the
-lower tree is available, the next preview indexes individual leaves.
+all papers assigned to a boundary node share that node's position. Loading
+the lower tree indexes individual leaves while checking each assignment
+against the published boundary. If the check fails, the previous index stays
+available. A test swaps papers between two same-sized groups to check this.
 
 The [WebGL shader and Canvas fallback](../../src/atlas/full_web/plot.js)
 intersect that range with the existing visibility mask. Only the displayed

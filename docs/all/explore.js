@@ -641,7 +641,7 @@ async function main(){
   await ordering;
   if(ranking?.pending){ranking=null;topicMenu.refresh();}
   if(edition.hierarchy){
-    const {installHierarchy}=await import("./hierarchy.js?v=9be56c30ab50");
+    const {installHierarchy}=await import("./hierarchy.js?v=0ee2b183a81d");
     hierarchy=installHierarchy(edition.hierarchy,api,plot,changeCut);
     await hierarchy.start();
   }
