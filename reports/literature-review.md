@@ -33,3 +33,7 @@ The production REST feed supports a global likes order, pagination, a time inter
 The [D3 cluster layout](https://d3js.org/d3-hierarchy/cluster) places leaves at a common depth. The [radial cluster example](https://observablehq.com/@d3/radial-cluster/2) shows how a tree can use a circular boundary for many tips. For the [multiscale study](paper.pdf), a tip represents a topic at the displayed resolution. The browser continues to finer groups. The poster must distinguish branch ancestry from similarity and from screen position.
 
 The [ggtree guide to annotating clades](https://yulab-smu.top/treedata-book/chapter5.html) shows how to associate a branch with a bar and an offset label. Here the bars follow the outer arcs of the Fields groups. A label identifies the whole group even when only one tip represents it at the Topics preset.
+
+## Leaving a branch on the map · 29 December 2026
+
+[D3 zoom](https://d3js.org/d3-zoom#zoom_translateTo) distinguishes moving a point to the viewport center from changing magnification. This distinction matters when showing the rest of the catalog around a cluster. A reader can inspect neighboring points at the scale they were just using.

@@ -75,3 +75,7 @@ The [hierarchy protocol](posthoc/2026-12-27-hierarchy.md) specifies how to disti
 Use the [NeurIPS 2026 main conference landscape dimensions](https://neurips.cc/Conferences/2026/PosterInstructions) for the print file. This is a size reference, with no claim of acceptance. Preserve [clear space around the QR symbol](https://www.qrcode.com/en/howto/code.html). For the share image, follow the [X single-photo guidance](https://help.x.com/en/using-x/posting-gifs-and-pictures) and specify the image type, dimensions and descriptive alternative text following [Open Graph](https://ogp.me/).
 
 Use the [W3C guidance on complex images](https://www.w3.org/WAI/tutorials/images/complex/) to pair a short description with the names in reading order. Verify that every label matches its node in the saved opening view and that the [rendered text bounds](https://matplotlib.org/stable/api/_as_gen/matplotlib.artist.Artist.get_window_extent.html) clear adjacent names and branches at both output sizes.
+
+## Camera checks when clearing a branch · 29 December 2026
+
+Use the [existing cluster framing rule](../src/atlas/full_web/plot.js) on the matching papers before widening the filter. Test the screen position independently by picking papers with known coordinates. Check that the [translation](https://d3js.org/d3-zoom#zoom_translateTo) leaves the scale unchanged. Include a rotated 3D view, a touch screen, duplicate names, an empty result and a separate check that Back restores the saved camera.
