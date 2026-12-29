@@ -59,19 +59,27 @@ export class PaperHover {
     const left=Math.round(Math.max(6,Math.min(right,x-w/2)));
     const top=Math.round(Math.max(6,Math.min(bottom,y-h/2)));
     const gap=Math.ceil(radius)+10;
-    const button=plot.querySelector("#mapLabels .point-hover");
-    const box=button?[button.offsetLeft,button.offsetTop,button.offsetWidth,button.offsetHeight]:
-      label?[label.x-label.w/2,label.y-9,label.w,18]:null;
+    // At a different cut the hovered topic and the retained branch may
+    // have separate labels. Give the saved name priority in narrow views.
+    const boxes=[];
+    for(const button of plot.querySelectorAll("#mapLabels .retained, #mapLabels .point-hover")){
+      const box=[button.offsetLeft,button.offsetTop,button.offsetWidth,button.offsetHeight];
+      if(button.classList.contains("retained"))boxes.unshift(box);
+      else boxes.push(box);
+    }
+    if(label)boxes.push([label.x-label.w/2,label.y-9,label.w,18]);
     // Prefer the outer margin, then try above and below the marker. When
     // possible slide the card along the margin to clear the active label.
     const sides=[x+gap,x-w-gap];
     if(x<plot.clientWidth/2)sides.reverse();
-    const positions=sides.flatMap(a=>box?[[a,top],[a,box[1]+box[3]+7],[a,box[1]-h-7]]:[[a,top]]);
+    const positions=sides.flatMap(a=>[[a,top],...boxes.flatMap(([,y,,height])=>[[a,y+height+7],[a,y-h-7]])]);
     positions.push([left,y-h-gap],[left,y+gap]);
     const fits=([a,b])=>a>=6&&a<=right&&b>=6&&b<=bottom;
-    const [a,b]=positions.find(p=>fits(p)&&(!box||
-      p[0]+w+5<box[0]||p[0]>box[0]+box[2]+5||p[1]+h+5<box[1]||p[1]>box[1]+box[3]+5))||
-      positions.find(fits)||[left,top];
+    const clear=([a,b],[x,y,width,height])=>
+      a+w+5<x||a>x+width+5||b+h+5<y||b>y+height+5;
+    const options=positions.filter(fits);
+    const [a,b]=options.find(p=>boxes.every(box=>clear(p,box)))||
+      (boxes.length>1&&options.find(p=>clear(p,boxes[0])))||options[0]||[left,top];
     tip.style.left=Math.round(a)+"px";tip.style.top=Math.round(b)+"px";
   }
 }
