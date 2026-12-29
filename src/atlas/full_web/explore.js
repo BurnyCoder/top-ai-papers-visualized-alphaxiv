@@ -307,6 +307,9 @@ async function main(){
       if(paper!==undefined){selectPaper(paper,true);return;}
       if(fromTree){
         el("treeList").querySelector("[aria-current]")?.focus({preventScroll:true});
+        // Restoring keyboard focus after Enter is part of navigation. Keep the
+        // two new child colors until the reader moves to another row.
+        outline.preview.clear();
         if(plot.canvas.getBoundingClientRect().top<0)back.scrollIntoView({block:"start"});
       }else back.focus({preventScroll:true});
     }
@@ -484,8 +487,9 @@ async function main(){
   }
   // Use the same ID and color as the plotted point, including keyword levels
   // beyond automatic zoom. Unassigned papers share no topic with one another.
-  const preview=new PaperHover(()=>plot.clearHover());
+  const preview=new PaperHover(()=>{plot.clearHover();outline.preview.clear();});
   function hover(i){
+    if(i>=0)outline.preview.clear();
     if(i===plot.hovered)return;
     plot.preview(i);
     if(i<0){preview.hide();return;}
@@ -498,12 +502,12 @@ async function main(){
   plot=new Plot(el("canvas"),el("overlay"),info,{
     hover,select:selectPaper,fit,zoom:()=>hierarchy?.zoom(),frame:()=>labels.draw()
   });
-  const outline=new ClusterTree(api,plot.likes,included,id=>{
+  const labels=new MapLabels(plot,titleFor,openCluster);
+  const outline=new ClusterTree(api,plot,labels,included,id=>{
     if(id>=n)openCluster(id);
     else if(plot.visible[id])selectPaper(id,true);
     else openCluster(tree.parents[id],undefined,{paper:id});
   });
-  const labels=new MapLabels(plot,titleFor,openCluster);
   const dates=installDateRange(()=>{dismiss();filter();},async()=>{
     publicationDays=await readPublicationDays(edition,api);
   });

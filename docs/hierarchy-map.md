@@ -70,6 +70,27 @@ drying cluster because its papers received more likes in total.
 
 ## Highlight a cluster
 
+### Preview a tree row
+
+Hover over a row in **Tree** or a cluster search result. Its papers turn
+teal in the point cloud. Try moving between two results with the same name.
+Each row highlights its own papers, even when both belong to one color
+group at the current resolution.
+
+[![Hovering over the Large Language Models row highlights its papers and matching map label in teal. The other papers stay visible in the background.](images/hierarchy-tree-preview.png)](images/hierarchy-tree-preview.png)
+
+With **Cluster names** on, the matching label lights up. If the map has
+no label for that branch, look for its name at the top of the plot.
+The preview respects filters, the current zoom and **Show other clusters**.
+Papers outside the current view stay off screen.
+
+Move away to restore the previous colors and any saved highlight. You
+can also use **Tab** or the arrow keys to focus a row, **Escape** to
+dismiss a preview, and **Enter** on a name to zoom. On a touchscreen,
+tap a name to open the branch. [How previews were checked](../reports/reviews/2026-12-29-tree-point-cloud-preview.md)
+
+### Preview a paper
+
 Hover over a paper dot to see its **cluster name**, **paper title** and likes.
 A ring marks that paper. Other papers in the same cluster keep their color
 while the rest of the map fades. The matching label and visible rows in

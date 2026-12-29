@@ -72,8 +72,13 @@
 #plot.previewing #mapLabels button:not(.retained,.point-hover,:hover,:focus-visible) { opacity:.42; }
 #mapLabels button.retained { overflow:hidden; text-overflow:ellipsis; }
 #mapLabels button:hover,#mapLabels button:focus-visible,#mapLabels button.point-hover,
-#mapLabels button.retained { background:var(--teal); color:white;
+#mapLabels button.retained,#treePreview { background:var(--teal); color:white;
   box-shadow:0 0 0 2px var(--white),0 2px 6px #193b2933; }
+/* Show an unmapped tree name without moving the map or intercepting gestures. */
+#treePreview { position:absolute; top:10px; left:50%; transform:translateX(-50%);
+  pointer-events:none; font:600 12px/1.4 system-ui; padding:5px 9px; border-radius:4px;
+  width:max-content; max-width:calc(100% - 24px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#plot #mapLabels.tree-previewing button:not(.point-hover) { opacity:.23; }
 #branchBack { font-size:12px; font-weight:650; color:var(--teal); }
 #branchBack[hidden] { display:none; }
 #branchBack:not([hidden]) + #count { margin-right:auto; }
@@ -174,6 +179,7 @@
 .tree-row:not(.tree-result):focus-within { background:#fff1c8; }
 .tree-row:has([aria-current]) { background:#e2f0e7; color:var(--teal); font-weight:650; }
 .tree-row:hover { background:#eef4ed; }
+#treeList .tree-row.point-hover:not(.retained) { color:#073f34; background:#d5f0e2; box-shadow:inset 3px 0 #086654; }
 .tree-row button { border:0; background:transparent; min-width:0; border-radius:5px; }
 .tree-row button:focus-visible { outline-offset:-2px; }
 .tree-toggle,.tree-leaf { width:26px; flex:none; height:34px; padding:0; position:relative; }

@@ -5,6 +5,7 @@ const vertex=`#version 300 es
 precision highp float;
 in vec2 point; in vec3 xyz,color; in float likes; in float visible;
 in highp int cluster; uniform highp int focused; uniform bool retaining,contextual;
+in highp uint ordinal; uniform highp uvec2 interval;
 uniform vec2 center,viewport; uniform float scale,dpi;
 uniform bool spatial; uniform mat3 basis; uniform vec3 target; uniform float depth;
 flat out highp uint paper;
@@ -18,7 +19,8 @@ void main(){
   // Keep the selected branch in front while preserving depth within each
   // layer. Its children keep their colors until the reader leaves the branch.
   if(contextual||retaining||focused>=0){
-    bool front=visible>1.5,member=focused>=0&&cluster==focused;
+    bool front=interval.y>0u ? ordinal>=interval.x&&ordinal<interval.y : visible>1.5;
+    bool member=focused>=0&&cluster==focused;
     bool first=retaining?front:member;
     gl_Position.z=gl_Position.z*.32+(first?-.66:(front||member)?0.:.66);
     if(retaining&&front)rgb=vec3(${retainedColor})/255.;
@@ -74,7 +76,11 @@ export class Plot {
     gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
     gl.useProgram(p);this.program=p;
     this.buffers={};this.uniforms={};
-    for(const k of ["center","viewport","scale","dpi","spatial","basis","target","depth","picking","focused","retaining","contextual"])
+    // The integer attribute stays constant until the first tree preview.
+    // https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/vertexAttribI4ui
+    this.ordinal=gl.getAttribLocation(p,"ordinal");
+    gl.vertexAttribI4ui(this.ordinal,0,0,0,0);
+    for(const k of ["center","viewport","scale","dpi","spatial","basis","target","depth","picking","focused","retaining","contextual","interval"])
       this.uniforms[k]=gl.getUniformLocation(p,k);
     for(const [key,array,width,type,normal] of [
       ["point",this.xy,2,gl.FLOAT,false],["color",this.colors,3,gl.UNSIGNED_BYTE,true],
@@ -266,7 +272,9 @@ export class Plot {
     const g=this.gl,u=this.uniforms,spatial=Boolean(this.spatial);
     // Pick the retained foreground but ignore transient hover so the pointer
     // can still move between papers. The picking shader encodes the paper ID.
-    const focused=picking?-1:this.focused,retaining=Boolean(this.retained?.count);
+    const range=picking?null:this.treeRange;
+    const focused=picking?-1:this.focused,retaining=Boolean(range||this.retained?.count);
+    g.uniform2ui(u.interval,range?.start??0,range?.end??0);
     g.uniform1i(u.focused,focused);
     g.uniform1i(u.retaining,retaining);
     g.uniform1i(u.contextual,Boolean(this.context));
@@ -327,15 +335,33 @@ export class Plot {
     const id=row<0?-1:this.nodes[row];
     if(id!==this.focused){
       this.focused=id;
-      if(!this.pending){
-        if(this.gl)this.paintGL();else this.previewCanvas(id);
-      }
+      this.paintPreview();
     }
     this.highlight();
   }
+  previewBranch(range){
+    // A row change needs only two new endpoints. Leave visibility, the
+    // current cut, the retained branch and the picking buffer untouched.
+    const gl=this.gl;
+    if(gl&&range&&this.uploadedOrder!==range.rows){
+      this.buffers.ordinal??=gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER,this.buffers.ordinal);
+      gl.bufferData(gl.ARRAY_BUFFER,range.rows,gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(this.ordinal);
+      gl.vertexAttribIPointer(this.ordinal,1,gl.UNSIGNED_INT,0,0);
+      this.uploadedOrder=range.rows;
+    }
+    this.treeRange=range;
+    this.paintPreview();
+  }
+  paintPreview(){
+    if(this.pending)return;
+    if(this.gl)this.paintGL();else this.previewCanvas(this.focused);
+  }
   previewCanvas(id) {
     cancelAnimationFrame(this.inkFrame);
-    const retaining=Boolean(this.retained?.count),contextual=Boolean(this.context)&&id<0;
+    const range=this.treeRange,retaining=Boolean(range||this.retained?.count);
+    const contextual=Boolean(this.context)&&id<0&&!range;
     if(id<0&&!retaining&&!contextual){if(this.ink)this.ink.hidden=true;return;}
     // On browsers without WebGL, keep the progressively rendered base intact.
     // https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas
@@ -354,7 +380,11 @@ export class Plot {
       const start=performance.now();
       for(;i<this.nodes.length;i++){
         if((i&8191)===0&&performance.now()-start>8){this.inkFrame=requestAnimationFrame(paint);return;}
-        if(kept?this.visible[i]!==2:!this.visible[i]||this.nodes[i]!==id)continue;
+        if(!this.visible[i])continue;
+        if(range){
+          const ordinal=range.rows[i];
+          if(ordinal<range.start||ordinal>=range.end)continue;
+        }else if(kept?this.visible[i]!==2:this.nodes[i]!==id)continue;
         const x=this.sx(this.xy[2*i]),y=this.sy(this.xy[2*i+1]),r=radius(this.likes[i]);
         if(x< -r||y< -r||x>this.w+r||y>this.h+r)continue;
         if(contextual)ctx.fillStyle=ctx.strokeStyle="rgb("+this.colors.subarray(3*i,3*i+3)+")";

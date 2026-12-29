@@ -87,3 +87,7 @@ For the tree, compare the [row and panel rectangles](https://developer.mozilla.o
 ## Zoom with surrounding papers · 29 December 2026
 
 Compare the same cluster with **Show other clusters** enabled and disabled using a [native checkbox](https://www.w3.org/WAI/ARIA/apg/patterns/checkbox/). The camera and in-branch totals must agree. Each matching outsider should be drawable and selectable only with the option enabled. A row excluded by a paper filter must remain hidden in both cases. Check panning, an empty branch, an overlapping marker, a second cluster click, Back and clearing the branch. A change in the selected membership or camera caused by the checkbox would fail the comparison.
+
+## Previewing a tree row · 29 December 2026
+
+Compare highlighted paper IDs with the descendants of the hovered node, intersected with the current visibility filter. A sibling with the same label, a parent spanning several colors and a finer branch within a single color distinguish membership from text or color matching. Check actual marker pixels in WebGL and Canvas. A changed zoom, filter, selection, branch history or retained highlight after dismissal fails the navigation check. Include keyboard focus, pointer exit and Escape, following [W3C guidance on hover and focus](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html).

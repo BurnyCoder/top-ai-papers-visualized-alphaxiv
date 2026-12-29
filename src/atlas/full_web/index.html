@@ -86,6 +86,7 @@
         <div class="plot" id="plot"><canvas id="canvas" data-view="2d" tabindex="0" aria-label="Paper map. Use arrow keys to pan, plus and minus to zoom, or select papers in the results list."></canvas>
           <div id="mapLabels" role="group" aria-label="Map topics" aria-describedby="labelHint"></div>
           <canvas id="overlay" aria-hidden="true"></canvas>
+          <span id="treePreview" aria-hidden="true" hidden></span>
           <div id="tip" class="tip" hidden></div>
           <div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit the map">⛶</button></div></div>
         <div class="plotfoot"><span id="sizeKey" role="group" aria-label="Likes per paper"><span>Likes per paper</span></span><span id="colorKey">Color shows topic</span>
@@ -115,7 +116,7 @@
                 aria-controls="treeList" autocomplete="off" spellcheck="false">
               <button id="treeClear" type="button" aria-label="Clear cluster search" hidden>×</button>
             </div>
-            <p id="treeHelp">Arrows expand branches. Names zoom the map.</p>
+            <p id="treeHelp">Hover to highlight papers. Click a name to zoom. Arrows expand branches.</p>
             <div id="treeOptions" hidden>
               <p>Names zoom the map. ↳ shows the branch.</p>
               <label><input id="treeKeywords" type="checkbox"> Include finer keyword labels</label>

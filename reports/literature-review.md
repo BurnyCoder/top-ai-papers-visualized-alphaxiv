@@ -45,3 +45,7 @@ The [W3C tree view guidance](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/)
 ## Exploring adjacent clusters · 29 December 2026
 
 [MapLibre's cluster example](https://maplibre.org/maplibre-gl-js/docs/examples/create-and-style-clusters/) moves the camera to a cluster's expansion zoom while the rest of the map remains available. [D3 zoom](https://d3js.org/d3-zoom#zoom_translateTo) likewise specifies a camera transform independently of the data. In Paper Atlas, a branch can determine the camera position while paper filters still apply across the catalog.
+
+## Tree to map highlighting · 29 December 2026
+
+[Vega's linked scatter plots](https://vega.github.io/vega/examples/brushing-scatter-plots/) illustrate how a selection in one view can highlight corresponding marks in another. [Vega-Lite's hover and click example](https://vega.github.io/vega-lite/examples/interactive_bar_select_highlight.html) distinguishes a temporary highlight from a click. In the atlas, the link is the set of papers below a specific tree node. Repeated topic names and the current map resolution can both be misleading identifiers.

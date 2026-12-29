@@ -1,6 +1,7 @@
 // Indented hierarchy with independent disclosure and map controls. Keep the native
 // list/button semantics from https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/.
 import {ClusterSearch} from "./cluster-search.js";
+import {TreePreview} from "./tree-preview.js";
 
 const el=id=>document.getElementById(id);
 const fmt=new Intl.NumberFormat("en-US");
@@ -28,9 +29,10 @@ function statistics(likes,count,leaf){
 }
 
 export class ClusterTree {
-  constructor(api,likes,included,activate){
-    this.api=api;this.likes=likes;this.included=included;this.activate=activate;
+  constructor(api,plot,labels,included,activate){
+    this.api=api;this.likes=plot.likes;this.included=included;this.activate=activate;
     this.list=el("treeList");this.status=el("treeStatus");this.ticket=0;
+    this.preview=new TreePreview(this,plot,labels);
     // Rank siblings and equally close search matches by the same filtered totals.
     this.compare=(a,b)=>this.totals[b]-this.totals[a]||this.counts[b]-this.counts[a]||b-a;
     this.search=new ClusterSearch(this);
@@ -45,6 +47,7 @@ export class ClusterTree {
     this.list.onkeydown=event=>this.move(event);
   }
   cancel(){
+    this.preview.clear();
     this.ticket++;this.status.textContent="";
   }
   clearSearch(){this.cancel();this.search.close();}

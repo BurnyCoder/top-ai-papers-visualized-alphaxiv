@@ -17,7 +17,7 @@ def install_viewer(target: Path):
     install_assets(target, [shared/"atlas.css", shared/"date-range.js", shared/"paper-hover.js",
                             full/"full.css", full/"data.js", full/"ranking.js",
                             full/"hierarchy-data.js", full/"hierarchy.js", full/"orbit.js", full/"plot.js",
-                            full/"map-labels.js", full/"cluster-search.js", full/"cluster-tree.js",
+                            full/"map-labels.js", full/"cluster-search.js", full/"tree-preview.js", full/"cluster-tree.js",
                             full/"explore.js", full/"index.html"], entries=entries,
                    paper_href="../paper.pdf" if entries else PAGES+"paper.pdf")
     progress=(PACKAGE/"web"/"progress.html").read_text(encoding="utf-8")

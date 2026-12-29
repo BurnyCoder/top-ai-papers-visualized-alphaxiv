@@ -20,6 +20,17 @@ function connect(pairs,first,parents,available){
   }
 }
 
+// Iterate left to right without recursion or a typed-array view per merge.
+function visitLeaves(roots,pairs,first,visit){
+  const stack=roots.slice();
+  while(stack.length){
+    const id=stack.pop();
+    if(id<first){visit(id);continue;}
+    const j=2*(id-first);
+    stack.push(pairs[j+1],pairs[j]);
+  }
+}
+
 // The overview uses stable colors. In a split, distinguish even siblings with similar hashes.
 // The table is bounded even when each point is its own cluster.
 const colors=Array.from({length:1024},(_,i)=>{
@@ -87,23 +98,20 @@ class Hierarchy {
   // Validate the lower tree independently before replacing any live state. Sharing the promise
   // lets a new slider position reuse a download even if its predecessor is no longer wanted.
   async loadLower(){
-    const {n,auto,first}=this;
+    const {n,auto}=this;
     const [lower,words]=await Promise.all([this.bytes("lower"),this.bytes("keywords")]);
     const parents=this.parents.slice();
     const pairs=integers(lower,2*(n-auto));
     connect(pairs,n,parents);
-    const roots=new Uint32Array(first);
-    for(let id=first-1;id>=0;id--){
-      const parent=parents[id];
-      roots[id]=parent&&parent<first?roots[parent]:id;
-      if(id<n)check(roots[id]===this.base[id]);
-    }
+    // Validate each lower subtree against the published boundary assignments.
+    // Keep its paper order ready for hover once both files have passed validation.
+    const leaves=this.leafOrder(pairs);
     // Keep an offset table instead of allocating millions of JavaScript keyword strings.
     const offsets=new Uint32Array(n-auto+1);
     let lines=0;
     for(let i=0;i<words.length;i++)if(words[i]===10)offsets[++lines]=i+1;
     check(lines===n-auto&&offsets[lines]===words.length);
-    this.words=words;this.offsets=offsets;this.parents=parents;this.lowerPairs=pairs;
+    this.words=words;this.offsets=offsets;this.parents=parents;this.lowerPairs=pairs;this.leaves=leaves;
   }
   ensureLower(){
     return this.lower??=this.loadLower().catch(error=>{this.lower=null;throw error;});
@@ -177,6 +185,36 @@ class Hierarchy {
     let id=k<=this.auto?this.base[row]:row;
     while(this.parents[id]&&this.parents[id]<2*this.n-k)id=this.parents[id];
     return id;
+  }
+  // In depth-first order, all the leaves of a subtree form one interval.
+  // https://usaco.guide/gold/tree-euler
+  // Until finer topics are requested the boundary nodes act as leaves. Their
+  // papers share an ordinal, so previewing a named row needs no extra download.
+  leafOrder(lower){
+    const {n,first,upper,base}=this;
+    const order=new Uint32Array(lower?n:this.parents.length);
+    let next=0;
+    visitLeaves(this.roots,upper,first,group=>{
+      if(!lower){order[group]=next++;return;}
+      visitLeaves([group],lower,n,row=>{
+        check(base[row]===group);
+        order[row]=next++;
+      });
+    });
+    // connect() ensures a unique parent. Also require full leaf coverage.
+    if(lower)check(next===n);
+    else for(let i=0;i<n;i++)order[i]=order[base[i]];
+    return {order,rows:order.subarray(0,n)};
+  }
+  interval(id){
+    this.leaves??=this.leafOrder();
+    const {order,rows}=this.leaves;
+    const edge=side=>{
+      let node=id,pair;
+      while((pair=this.children(node)))node=pair[side];
+      return order[node];
+    };
+    return {rows,start:edge(0),end:edge(1)+1};
   }
   // Pin by node even after its split. Descending merge IDs visit each parent before
   // its children, so Back can rebuild a branch from one ID instead of saving masks.
