@@ -69,7 +69,9 @@ export class ClusterSearch {
     el("treePanel").addEventListener("keydown",event=>{
       if(event.isComposing||!this.active)return;
       if(event.key==="Escape"){
-        event.preventDefault();el("treeClear").click();
+        event.preventDefault();
+        // The document-level Escape handler dismisses the paper preview first.
+        if(outline.followed==null)el("treeClear").click();
       }else if(event.target===this.input&&["ArrowDown","Enter"].includes(event.key)){
         event.preventDefault();
         const first=outline.list.querySelector(".tree-link:enabled");
@@ -153,11 +155,15 @@ export class ClusterSearch {
       const id=named[i]??fine[ranked[i-named.length]];
       rows.push(outline.branch(id,0,this.pattern));
     }
+    // A late keyword match can replace a temporary map row with the real result.
+    const hovered=outline.followed;
+    outline.stopFollowing();
     if(append)outline.list.append(...rows);
     else{
       outline.preview.clear();
       outline.list.replaceChildren(...rows);
     }
     outline.list.scrollTop=scroll;
+    if(hovered!=null)outline.follow(hovered);
   }
 }

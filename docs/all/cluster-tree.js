@@ -1,6 +1,6 @@
 // Indented hierarchy with independent disclosure and map controls. Keep the native
 // list/button semantics from https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/.
-import {ClusterSearch} from "./cluster-search.js?v=2e0ceccada5e";
+import {ClusterSearch} from "./cluster-search.js?v=bba085a73bd0";
 import {TreePreview} from "./tree-preview.js?v=be5c8500d4c9";
 
 const el=id=>document.getElementById(id);
@@ -47,6 +47,7 @@ export class ClusterTree {
     this.list.onkeydown=event=>this.move(event);
   }
   cancel(){
+    this.stopFollowing();
     this.preview.clear();
     this.ticket++;this.status.textContent="";
   }
@@ -89,14 +90,65 @@ export class ClusterTree {
     if(target!==null)this.reveal(target);
     this.draw(target);
   }
-  reveal(id){
+  reveal(id,openTarget=true){
     // Recenter deep paths instead of narrowing the text column at every generation.
     const path=[id];
     for(let parent=this.tree.parents[id];parent;parent=this.tree.parents[parent])path.push(parent);
-    // A leaf needs only its own row. Reserve the next generation for a cluster.
-    const depth=path.length-1,needed=depth+(id>=this.tree.n?1:0);
+    // Hover needs only the target row. A click also reveals its children.
+    const depth=path.length-1,needed=depth+(openTarget&&id>=this.tree.n?1:0);
     this.root=needed>maxDepth?path[2]:null;
-    for(const node of path)if(this.tree.children(node))this.expanded.add(node);
+    for(const node of path)if((openTarget||node!==id)&&this.tree.children(node))this.expanded.add(node);
+  }
+  stopFollowing(){
+    clearTimeout(this.followTimer);
+    this.followed=undefined;
+    this.pointRow?.classList.remove("point-hover");this.pointRow=null;
+    if(this.extra){
+      this.extra.remove();this.extra=null;
+      this.list.scrollTop=this.previousScroll;
+    }
+  }
+  follow(id){
+    if(this.followed===id)return;
+    this.stopFollowing();
+    this.followed=id;
+    // Only open a hidden path after the pointer settles, at the same delay
+    // as the paper title. Keyword searches can also add rows asynchronously.
+    const mark=()=>{
+      this.pointRow=this.scrollToRow(id);
+      this.pointRow?.classList.add("point-hover");
+    };
+    mark();
+    if(this.pointRow)return;
+    this.followTimer=setTimeout(()=>{
+      if(this.followed!==id)return;
+      const {tree,list}=this;
+      const unloaded=id<tree.n&&!tree.lowerPairs&&tree.base[id]!==id;
+      // Preserve a search, a keyboard user's focused control, and the lazy
+      // download boundary when jumping straight to individual papers.
+      if(this.search.active||unloaded||list.querySelector(":focus-visible"))this.showMapRow(id);
+      else {this.reveal(id,false);this.draw();}
+      mark();
+    },100);
+  }
+  showMapRow(id){
+    // Keep this read-only preview separate from the ranked search results.
+    const leaf=id<this.tree.n,entry=item("li"),row=item("div","tree-row");
+    const content=item("span","tree-link"),label=item("span","tree-catalog");
+    const name=item("span","tree-name",this.tree.label(id));
+    label.append(item("small",null,"From map"),name);
+    content.append(label,statistics(leaf?this.likes[id]:this.totals[id],leaf?1:this.counts[id],leaf));
+    row.append(content);entry.append(row);entry.dataset.node=id;
+    this.previousScroll=this.list.scrollTop;this.extra=entry;
+    this.list.prepend(entry);this.list.scrollTop=0;
+    if(leaf)this.paperTitle(id,name);
+  }
+  paperTitle(id,name){
+    // Late responses only update the original leaf, even after a new hover.
+    this.api.paper(id).then(paper=>{
+      name.textContent=paper[2];
+      if(this.followed===id&&name.isConnected)this.scrollToRow(id);
+    }).catch(()=>{ /* Keep the row ID. */ });
   }
   async choose(id,depth,zoom){
     this.cancel();
@@ -145,14 +197,14 @@ export class ClusterTree {
   scrollToRow(target,focus=false){
     const {list}=this;
     const row=list.querySelector('li[data-node="'+target+'"] > .tree-row');
-    if(!row)return false;
+    if(!row)return null;
     // Measure wrapped names and scroll only the list, leaving the map in place.
     // https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect
     const box=row.getBoundingClientRect(),top=box.top-list.getBoundingClientRect().top-list.clientTop;
     if(top<0||top+box.height>list.clientHeight)
       list.scrollTop+=top-Math.max(0,(list.clientHeight-box.height)/2);
     if(focus)row.querySelector("button").focus({preventScroll:true});
-    return true;
+    return row;
   }
   branch(id,depth,pattern=null){
     const {tree}=this,leaf=id<tree.n,li=item("li"),row=item("div","tree-row");
@@ -205,10 +257,7 @@ export class ClusterTree {
       locate.onclick=()=>{this.clearSearch();this.reveal(id);this.draw(id,true);};
       row.append(locate);
     }
-    if(leaf){
-      // Fetch light metadata only for the paper leaves actually in the outline.
-      this.api.paper(id).then(paper=>{name.textContent=paper[2];}).catch(()=>{ /* Keep the row ID. */ });
-    }
+    if(leaf)this.paperTitle(id,name);
     if(open){
       const group=item("ul");
       group.append(...this.siblings(children,depth+1));

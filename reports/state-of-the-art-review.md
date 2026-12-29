@@ -43,3 +43,7 @@ The [cluster list](../src/atlas/full_web/cluster-tree.js) already uses [disclosu
 ## Highlighting across resolutions · 29 December 2026
 
 In [depth-first order](https://usaco.guide/gold/tree-euler), every subtree spans a contiguous interval. While only the automatic hierarchy is loaded, all papers in one boundary node can share a position. The detailed tree supplies the individual leaves for finer previews. The renderer can keep these positions on the GPU and send just the two [interval endpoints](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/uniform) when the pointer changes rows. This preserves the existing projection and selection buffers.
+
+## Map hover and tree navigation · 29 December 2026
+
+The [ARIA tree view guidance](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/) distinguishes focus from selection. Keep the pointer preview temporary and separate from navigation. Test dismissal with Escape following the [WCAG guidance on hover content](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html), including during tree search.

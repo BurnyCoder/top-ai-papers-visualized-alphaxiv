@@ -49,3 +49,7 @@ The [W3C tree view guidance](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/)
 ## Tree to map highlighting · 29 December 2026
 
 [Vega's linked scatter plots](https://vega.github.io/vega/examples/brushing-scatter-plots/) illustrate how a selection in one view can highlight corresponding marks in another. [Vega-Lite's hover and click example](https://vega.github.io/vega-lite/examples/interactive_bar_select_highlight.html) distinguishes a temporary highlight from a click. In the atlas, the link is the set of papers below a specific tree node. Repeated topic names and the current map resolution can both be misleading identifiers.
+
+## Following a paper in the tree · 29 December 2026
+
+[Vega-Lite selections](https://vega.github.io/vega-lite/docs/selection.html) distinguish pointer-driven selection and clearing. Use the paper's node ID at the current cut to coordinate the map and the tree. Duplicate display names make a text lookup ambiguous.

@@ -93,14 +93,26 @@ tap a name to open the branch. [How previews were checked](../reports/reviews/20
 
 Hover over a paper dot to see its **cluster name**, **paper title** and likes.
 A ring marks that paper. Other papers in the same cluster keep their color
-while the rest of the map fades. The matching label and visible rows in
-**Tree**, **Topics** or **Papers** are highlighted without scrolling the panel.
+while the rest of the map fades. With **Tree** open, the matching cluster
+lights up and the list scrolls to bring the row into view. Pause on a dot
+to reveal a collapsed branch. The map and page stay in place.
+If you’re using **Topics** or **Papers**, visible matches light up in that tab.
 If there is no room for a map label, the preview still shows the cluster name.
 
 [![A ring marks the Perception Encoder paper. Its cluster remains green, the Large Language Models label is highlighted, and the card shows the title and likes.](images/hierarchy-hover.png)](images/hierarchy-hover.png)
 
-The hover preview follows the current resolution and filters. Move off the dot
-or press **Escape** to close it. The [last branch you left](#open-a-branch)
+Try **Specific topics** and hover over the same paper. The tree now opens
+to **Video captioning**. A parent has the same name, so the highlight
+follows the exact cluster at the selected resolution.
+
+[![The Perception Encoder point and the more specific Video captioning row are highlighted together. Its parent with the same name stays unhighlighted.](images/hierarchy-paper-tree.png)](images/hierarchy-paper-tree.png)
+
+The preview follows the current resolution and filters. During a cluster
+search, a cluster outside the current results appears temporarily above
+them as **From map**. Your query and match count stay intact.
+Move off the dot or press **Escape** to close the preview. The normal tree
+keeps the revealed branch open so you can select it.
+The [last branch you left](#open-a-branch)
 stays highlighted while you inspect other papers. Click or tap a dot to open the paper. Select
 a cluster name on the map or in the tree to explore its children.
 If several papers sit under one large dot, zoom in to separate them.

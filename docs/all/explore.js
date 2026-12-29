@@ -2,7 +2,7 @@ import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js?v=eb
 import {installDateRange} from "./date-range.js?v=4e2026ccd7d5";
 import {Plot,radius} from "./plot.js?v=7fcdd2ca39a4";
 import {MapLabels} from "./map-labels.js?v=1ccd1c19c1b2";
-import {ClusterTree} from "./cluster-tree.js?v=ca6d56f8f2e4";
+import {ClusterTree} from "./cluster-tree.js?v=eb8f3dbfb699";
 import {PaperHover} from "./paper-hover.js?v=82fa3c597034";
 
 const el=id=>document.getElementById(id);
@@ -492,8 +492,9 @@ async function main(){
     if(i>=0)outline.preview.clear();
     if(i===plot.hovered)return;
     plot.preview(i);
-    if(i<0){preview.hide();return;}
+    if(i<0){outline.stopFollowing();preview.hide();return;}
     const id=plot.nodes[i],name=tree?(id<n?"Individual paper":tree.label(id)):titleFor(id);
+    if(tree&&tab==="tree")outline.follow(id);
     const color="rgb("+plot.colors.subarray(i*3,i*3+3)+")";
     preview.show({row:i,id,name,color,likes:likeCount(plot.likes[i]),title:async()=>(await api.paper(i))[2],
       point:plot.project(i),radius:radius(plot.likes[i])});

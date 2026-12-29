@@ -215,6 +215,7 @@
 .tree-locate:hover { text-decoration:underline; }
 /* Match the persistent map label while preserving the map-cut dot and search marks. */
 #treeList .tree-row.retained { color:white; background:var(--teal); box-shadow:inset 4px 0 #83d6b7; }
+#treeList .tree-row.retained.point-hover { box-shadow:inset 0 0 0 3px #83d6b7; }
 .retained .tree-name { font-weight:650; }
 .retained .tree-link,.retained .tree-link:hover:enabled,.retained .tree-likes,.retained .tree-locate { color:inherit; }
 .retained .tree-papers,.retained .tree-locate span:last-child,.retained .tree-catalog small { color:#e0f6ee; }

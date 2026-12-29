@@ -116,6 +116,11 @@ def _expect_returned_row(page, node):
     expect(row).to_have_count(1)
     expect(row.locator("..")).to_have_attribute("data-node", str(node))
     expect(row.locator(".tree-link")).to_have_accessible_name(re.compile("Highlighted cluster"))
+    _expect_in_tree_view(row)
+
+
+def _expect_in_tree_view(row):
+    """Check both edges of the row without asking the browser to bring it into view."""
     assert row.evaluate("""row=>{
         const panel = row.closest('#treeList').getBoundingClientRect(), box = row.getBoundingClientRect();
         return box.height > 0 && box.top >= panel.top - 1 && box.bottom <= panel.bottom + 1;
@@ -595,6 +600,142 @@ def test_tree_preview_rejects_a_different_tree_with_the_same_sizes(hierarchy_url
     row.locator(".tree-likes").hover()
     expect(page.locator("#treePreview")).to_be_visible()
     expect(row).to_have_class(re.compile("point-hover"))
+
+
+@pytest.mark.parametrize("viewer,spatial", [(False, False), (True, False), (False, True)],
+                         indirect=["viewer"], ids=["webgl", "canvas", "3d"])
+def test_point_tree_reveals_the_current_node_and_scrolls_only_the_list(hierarchy_url, viewer, spatial):
+    """Adjacent topics have the same label. The pointer must follow the correct node."""
+    page = viewer
+    _show(page, hierarchy_url)
+    if spatial:
+        page.locator("#mode3").click()
+        expect(page.locator("#canvas")).to_have_attribute("data-view", "3d")
+    page.locator("#preset").select_option("6")
+    page.locator("#showNames").uncheck()
+    page.add_style_tag(content="#treeList {max-height:150px}")
+    tree = page.locator("#treeList")
+    expect(_tree_row(page, 84)).to_have_count(0)
+    _, move = _rim(page)
+    page.locator("#canvas").evaluate("el=>el.focus({preventScroll:true})")
+    state = "()=>[scrollY,document.activeElement.id,document.querySelector('#canvas').dataset.zoom]"
+    before = page.evaluate(state)
+    for paper, node in [(4, 84), (9, 85), (34, 88), (4, 84)]:
+        move(paper)
+        row = _tree_row(page, node)
+        expect(row).to_have_class(re.compile("point-hover"))
+        expect(tree.locator(".point-hover")).to_have_count(1)
+        _expect_in_tree_view(row)
+        assert page.evaluate(state) == before
+        if node == 84:
+            assert tree.evaluate("el=>el.scrollTop") > 0
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    expect(page.locator("#count")).to_have_text("48 visible")
+    expect(page.locator("#branchBack")).to_be_hidden()
+    page.mouse.move(1, 1)
+    expect(tree.locator(".point-hover")).to_have_count(0)
+    _expect_in_tree_view(_tree_row(page, 84))
+
+
+def test_point_tree_preserves_search_and_dismisses_before_clearing_it(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#preset").select_option("6")
+    page.locator("#showNames").uncheck()
+    search = page.locator("#treeSearch")
+    search.fill("Group 92")
+    result = page.locator("#treeList .tree-result")
+    expect(result).to_have_count(1)
+    _, move = _rim(page)
+    move(4)
+    row = _tree_row(page, 84)
+    expect(row).to_have_class(re.compile("point-hover"))
+    _expect_in_tree_view(row)
+    expect(row).to_contain_text("Shared name")
+    expect(result).to_have_count(1)
+    expect(search).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(row).to_have_count(0)
+    expect(search).to_have_value("Group 92")
+    expect(result).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(search).to_have_value("")
+
+
+def test_point_tree_scrolls_real_matches_and_restores_search_after_a_preview(hierarchy_url, viewer):
+    """Keep the original ranked rows and scroll offset around a non-matching preview."""
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#preset").select_option("6")
+    page.locator("#showNames").uncheck()
+    page.add_style_tag(content="#treeList {max-height:150px}")
+    page.locator("#treeSearch").fill("Group")
+    tree = page.locator("#treeList")
+    result = tree.locator(".tree-result")
+    expect(result).to_have_count(8)
+    names = result.all_text_contents()
+    _, move = _rim(page)
+    # Put the end of the results page in view opposite the expected result.
+    row = _tree_row(page, 88)
+    start = row.evaluate("""row=>{
+        const list=row.closest('#treeList');
+        const top=row.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop;
+        list.scrollTop=top < list.scrollHeight/2 ? list.scrollHeight : 0;
+        return list.scrollTop;
+    }""")
+    move(34)
+    expect(row).to_have_class(re.compile("point-hover"))
+    _expect_in_tree_view(row)
+    offset = tree.evaluate("el=>el.scrollTop")
+    assert offset != start
+    move(4)
+    expect(_tree_row(page, 84)).to_contain_text("From map")
+    expect(page.locator("#treeMatches")).to_have_text("8 matches")
+    page.mouse.move(1, 1)
+    expect(_tree_row(page, 84)).to_have_count(0)
+    assert result.all_text_contents() == names
+    assert tree.evaluate("el=>el.scrollTop") == offset
+
+
+def test_point_tree_single_paper_needs_no_finer_tree_download(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    requests = []
+    page.on("request", lambda r: requests.append(r.url))
+    page.locator("#showNames").uncheck()
+    page.locator("#preset").select_option("48")
+    _, move = _rim(page)
+    move(19)
+    leaf = _tree_row(page, 19)
+    expect(leaf).to_have_class(re.compile("point-hover"))
+    expect(leaf.locator(".tree-name")).to_have_text("Optical fields record 19")
+    _expect_in_tree_view(leaf)
+    page.mouse.move(1, 1)
+    expect(leaf).to_have_count(0)
+    assert not any(url.endswith(("lower.gz", "keywords.gz")) for url in requests)
+
+
+def test_point_tree_follows_manual_cuts_and_cancels_stale_previews(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#showNames").uncheck()
+    page.locator("#cutCount").fill("12")
+    page.locator("#cutCount").press("Enter")
+    expect(page.locator("#activeCut")).to_have_text("12 clusters")
+    _, move = _rim(page)
+    move(4)
+    move(19)
+    expect(_tree_row(page, 76)).to_have_class(re.compile("point-hover"))
+    _expect_in_tree_view(_tree_row(page, 76))
+    page.locator("#preset").select_option("48")
+    _, move = _rim(page)
+    move(4)
+    leaf = _tree_row(page, 4)
+    expect(leaf).to_have_class(re.compile("point-hover"))
+    expect(leaf.locator(".tree-name")).to_have_text("Optical fields record 4")
+    _expect_in_tree_view(leaf)
+    page.keyboard.press("Escape")
+    expect(page.locator("#treeList .point-hover")).to_have_count(0)
 
 
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas"])
