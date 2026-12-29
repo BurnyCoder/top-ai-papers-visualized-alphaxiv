@@ -48,7 +48,7 @@ The separate wide PNG follows the [X single-photo guidance](https://help.x.com/e
 
 Start at the center of the radial tree and follow branches outward. Each line at the rim
 points from a **Fields** name to the midpoint of its colored arc. Even the narrow arc for
-**Jacob's ladders** has a label. Each tip is a cluster at the **Topics** preset. The map can keep splitting those clusters
+**Jacob's ladders** has a label. Each tip is a cluster at the **Disciplines** preset. The map can keep splitting those clusters
 down to individual papers. Groups with more displayed tips occupy a wider arc. The arc does
 not measure paper count, likes or similarity. The blue example follows the same branch as
 the [browser walkthrough](hierarchy-map.md#open-a-branch).
@@ -61,7 +61,20 @@ It joins names to branches by node ID. The table follows the same clockwise orde
 starting at the blue branch on the right. Its totals come from the unfiltered desktop view.
 The map ranks siblings by total likes and can reorder them as filters change.
 Radii space the splits logarithmically by order. The branch lengths have no distance units.
-With a custom `ATLAS_RESULTS`, include `upper.bin.gz` beside the paper's JSON inputs.
+With a custom `ATLAS_RESULTS`, include `upper.bin.gz` and [field-maps.npz](../results/2026-11-30-all/field-maps.npz) beside the paper's JSON inputs.
+
+The [field comparison](images/field-maps.png), poster and social image all use those count grids.
+To rebuild them from the local numerical archive and the released paths table, run
+`uv run --frozen python -m scripts.build_field_maps` before the graphics command.
+The [extractor](../scripts/build_field_maps.py) checks the release hash, paper IDs, row order and
+seed-42 coordinates against the paper table. Each paper contributes once to its field's grid.
+All grids share one square frame and preserve the map's orientation and aspect ratio.
+
+The [renderer](../src/atlas/multiscale_tree.py) overlays each field on the same gray catalog
+using [Matplotlib image coordinates](https://matplotlib.org/stable/api/_as_gen/matplotlib.axes.Axes.imshow.html).
+Color intensity follows log counts scaled within a field. A circular marker makes the few occupied
+cells of **Jacob's ladders** visible. Compare positions across panels and use the printed counts
+to compare sizes. A projected overlap can include papers from different branches.
 
 See the [paper](../reports/paper.pdf) for measurement definitions and the
 [selection and audit records](../reports/experiments/2026-11-30-all/hierarchy/summary.md)
