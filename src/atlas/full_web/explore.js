@@ -319,9 +319,12 @@ async function main(){
       plot.retained=action!=="reset"&&displayed&&(clear||previous.branch===null)?tree?.branch:null;
       tree?.pin(clear?null:previous.branch);
       el("topic").value=clear?"":previous.topic;
-      if(!clear&&previous.outline)treeView={restore:previous.outline};
-      if(previous){tab=previous.tab;tabVisual();}
-      filter();
+      // Reveal the exact node once, even when the branch was opened from Topics.
+      // Later renders keep the highlight without fighting the reader's scroll.
+      treeView={restore:!clear&&previous.outline,locate:plot.retained?.id};
+      if(plot.retained)tab="tree";
+      else if(previous)tab=previous.tab;
+      tabVisual();filter();
       if(previous&&!center){
         if(previous.layout===layout&&previous.camera.spatial===Boolean(plot.spatial))
           plot.restoreCamera(previous.camera);
@@ -382,7 +385,7 @@ async function main(){
     const ticket=++renderSeq,side=el("side"),body=document.createDocumentFragment();
     try{
       if(tab==="tree"&&tree){
-        outline.render(tree,treeView);treeView=undefined;return;
+        outline.render(tree,{...treeView,retained:plot.retained?.id});treeView=undefined;return;
       }
       if(tab==="topics"&&tree&&tree.k!==n)await hierarchyList(body);
       else if(tab==="topics"&&!tree){

@@ -61,7 +61,7 @@ export class ClusterTree {
     return {root:this.root,expanded:new Set(this.expanded),scrollTop:this.list.scrollTop,
       search:this.search.snapshot()};
   }
-  render(tree,{locate,restore}={}){
+  render(tree,{locate,restore,retained}={}){
     this.cancel();
     if(this.tree!==tree){
       this.search.close();this.tree=tree;this.overview();this.current=null;
@@ -70,15 +70,18 @@ export class ClusterTree {
     }
     const current=tree.branch?.id??null;
     const changed=current!==this.current;
-    this.current=current;
+    this.current=current;this.retained=retained;
     if(restore){
       this.search.close();
       this.root=restore.root;this.expanded=restore.expanded;
-      if(restore.search){this.refreshStats();this.search.restore(restore.search);return;}
-      this.draw();this.list.scrollTop=restore.scrollTop;return;
+      if(restore.search){this.refreshStats();this.search.restore(restore.search,locate);return;}
+      this.draw();this.list.scrollTop=restore.scrollTop;
+      // A map label can point outside the previously expanded rows.
+      if(locate==null||this.scrollToRow(locate))return;
+    }else{
+      if(changed||locate!==undefined)this.search.close();
+      if(changed&&current===null){this.overview();this.list.scrollTop=0;}
     }
-    if(changed||locate!==undefined)this.search.close();
-    if(changed&&current===null){this.overview();this.list.scrollTop=0;}
     const target=locate??(changed?current:null);
     if(target!==null)this.reveal(target);
     this.draw(target);
@@ -134,13 +137,19 @@ export class ClusterTree {
     el("treeUp").hidden=this.root===null;
     const roots=this.root===null?tree.roots:[this.root];
     list.replaceChildren(...this.siblings(roots,0));
-    if(target==null)return;
+    if(target!=null)this.scrollToRow(target,focus);
+  }
+  scrollToRow(target,focus=false){
+    const {list}=this;
     const row=list.querySelector('li[data-node="'+target+'"] > .tree-row');
-    if(!row)return;
-    // Scroll only the panel. Selecting a name on a phone should leave the map in view.
-    const top=row.getBoundingClientRect().top-list.getBoundingClientRect().top;
-    if(top<0||top+100>list.clientHeight)list.scrollTop+=top-list.clientHeight*.3;
+    if(!row)return false;
+    // Measure wrapped names and scroll only the list, leaving the map in place.
+    // https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect
+    const box=row.getBoundingClientRect(),top=box.top-list.getBoundingClientRect().top-list.clientTop;
+    if(top<0||top+box.height>list.clientHeight)
+      list.scrollTop+=top-Math.max(0,(list.clientHeight-box.height)/2);
     if(focus)row.querySelector("button").focus({preventScroll:true});
+    return true;
   }
   branch(id,depth,pattern=null){
     const {tree}=this,leaf=id<tree.n,li=item("li"),row=item("div","tree-row");
@@ -162,6 +171,11 @@ export class ClusterTree {
     const link=item("button","tree-link"),name=item("span","tree-name",label);
     link.type="button";link.disabled=!count;
     if(id===this.current)link.setAttribute("aria-current","true");
+    // The branch is highlighted in the overview without limiting the papers.
+    if(id===this.retained){
+      row.classList.add("retained");
+      link.append(item("span","tree-unit","Highlighted cluster · "));
+    }
     link.onclick=()=>this.choose(id,depth,true);
     const total=statistics(this.totals[id],count,leaf);
     // The single top node is the entire collection, even when the sampled name

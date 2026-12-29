@@ -20,7 +20,7 @@ With **Follow zoom** on, the map splits into up to **25,000 clusters**. Choose *
 1. [Search cluster names](docs/hierarchy-map.md#search-cluster-names) for `mechanist` to find mechanistic interpretability across branches. Equally close matches rank by **total likes**.
 2. Select a name to [zoom to its two subclusters](docs/hierarchy-map.md#open-a-branch). Each parent shows the most liked child first. Paper filters update the order.
 3. [Hover over a paper](docs/hierarchy-map.md#highlight-a-cluster) to see its title and highlight the whole cluster. Select the paper to find its closest neighbors in the original embedding space.
-4. Select **Within … ×** to see the surrounding clusters at the same zoom. The map centers on the branch you just left and [keeps its papers and name highlighted](docs/hierarchy-map.md#open-a-branch). Select the name to reopen it or **Highlighted … ×** to clear the highlight. **Back** retraces one step.
+4. Select **Within … ×** to see the surrounding clusters at the same zoom. The map centers on the branch you just left and [keeps its papers and name highlighted](docs/hierarchy-map.md#open-a-branch). **Tree** opens and scrolls to the same highlighted cluster. Select its name to reopen it or **Highlighted … ×** to clear both highlights. **Back** retraces one step.
 
 ### How reliable are the names?
 

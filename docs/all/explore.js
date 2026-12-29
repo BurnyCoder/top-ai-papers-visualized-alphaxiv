@@ -2,7 +2,7 @@ import {Catalog,alphaLink,pool,readPublicationDays,readXYZ} from "./data.js?v=eb
 import {installDateRange} from "./date-range.js?v=4e2026ccd7d5";
 import {Plot,radius} from "./plot.js?v=095c88e8c487";
 import {MapLabels} from "./map-labels.js?v=cf964d91a69c";
-import {ClusterTree} from "./cluster-tree.js?v=f32825eceb6a";
+import {ClusterTree} from "./cluster-tree.js?v=3eacbfb119c8";
 import {PaperHover} from "./paper-hover.js?v=82fa3c597034";
 
 const el=id=>document.getElementById(id);
@@ -319,9 +319,12 @@ async function main(){
       plot.retained=action!=="reset"&&displayed&&(clear||previous.branch===null)?tree?.branch:null;
       tree?.pin(clear?null:previous.branch);
       el("topic").value=clear?"":previous.topic;
-      if(!clear&&previous.outline)treeView={restore:previous.outline};
-      if(previous){tab=previous.tab;tabVisual();}
-      filter();
+      // Reveal the exact node once, even when the branch was opened from Topics.
+      // Later renders keep the highlight without fighting the reader's scroll.
+      treeView={restore:!clear&&previous.outline,locate:plot.retained?.id};
+      if(plot.retained)tab="tree";
+      else if(previous)tab=previous.tab;
+      tabVisual();filter();
       if(previous&&!center){
         if(previous.layout===layout&&previous.camera.spatial===Boolean(plot.spatial))
           plot.restoreCamera(previous.camera);
@@ -382,7 +385,7 @@ async function main(){
     const ticket=++renderSeq,side=el("side"),body=document.createDocumentFragment();
     try{
       if(tab==="tree"&&tree){
-        outline.render(tree,treeView);treeView=undefined;return;
+        outline.render(tree,{...treeView,retained:plot.retained?.id});treeView=undefined;return;
       }
       if(tab==="topics"&&tree&&tree.k!==n)await hierarchyList(body);
       else if(tab==="topics"&&!tree){

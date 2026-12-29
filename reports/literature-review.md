@@ -39,3 +39,5 @@ The [ggtree guide to annotating clades](https://yulab-smu.top/treedata-book/chap
 [D3 zoom](https://d3js.org/d3-zoom#zoom_translateTo) distinguishes moving a point to the viewport center from changing magnification. This distinction matters when showing the rest of the catalog around a cluster. A reader can inspect neighboring points at the scale they were just using.
 
 [deck.gl](https://deck.gl/docs/api-reference/core/layer#highlightedobjectindex) distinguishes an explicit highlight from automatic highlighting under the pointer. In the atlas, the previous branch and the hovered topic can correspond to different resolutions. Keeping the branch's original membership lets the reader identify those papers even after the topic boundaries change.
+
+The [W3C tree view guidance](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/) treats keyboard focus and selection as separate states. A reader returning to the map should be able to keep using its keyboard controls while identifying the same cluster in the tree. Repeated names make the cluster ID the reliable link between the two views.

@@ -239,7 +239,7 @@ def ranked_siblings(nodes,sizes,totals):
 
 
 def check_returned_cluster(page,reference,node,mobile):
-    """The highlighted label can belong to a different cut than the ordinary labels."""
+    """The map and visible tree row should identify the same node even across cuts."""
     label=page.locator("#mapLabels button.retained")
     expect(label).to_have_attribute("data-node",str(node))
     expect(label).to_have_text(reference["names"][str(node)]["name"])
@@ -247,10 +247,22 @@ def check_returned_cluster(page,reference,node,mobile):
     k=min(reference["manifest"]["auto_k"],2*reference["manifest"]["count"]-node-1)
     if group_at(reference,row,k)!=node:
         raise ValueError("The previous cluster label is anchored to another branch")
+    expect(page.locator("#treeTab")).to_have_attribute("aria-pressed","true")
+    marked=page.locator("#treeList .tree-row.retained")
+    expect(marked).to_have_count(1)
+    expect(marked.locator("..")).to_have_attribute("data-node",str(node))
+    expect(marked.locator(".tree-name")).to_have_text(reference["names"][str(node)]["name"])
+    # Inspect before interacting with the row. A click would scroll it into view.
+    if not marked.evaluate("""row=>{
+        const viewport=row.closest('#treeList').getBoundingClientRect(),box=row.getBoundingClientRect();
+        return box.height>0 && box.top>=viewport.top-1 && box.bottom<=viewport.bottom+1;
+    }"""):
+        raise ValueError("The highlighted cluster is outside the visible tree panel")
     clear=page.locator("#clearHighlight")
     if mobile:clear.tap()
     else:clear.click()
     expect(label).to_have_count(0)
+    expect(marked).to_have_count(0)
     expect(clear).to_be_hidden()
 
 

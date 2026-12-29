@@ -202,6 +202,15 @@
 .tree-locate span:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tree-locate span:last-child { margin-left:auto; color:var(--muted); font-size:11px; }
 .tree-locate:hover { text-decoration:underline; }
+/* Match the persistent map label while preserving the map-cut dot and search marks. */
+#treeList .tree-row.retained { color:white; background:var(--teal); box-shadow:inset 4px 0 #83d6b7; }
+.retained .tree-name { font-weight:650; }
+.retained .tree-link,.retained .tree-link:hover:enabled,.retained .tree-likes,.retained .tree-locate { color:inherit; }
+.retained .tree-papers,.retained .tree-locate span:last-child,.retained .tree-catalog small { color:#e0f6ee; }
+.retained .tree-toggle::after,.retained .tree-dot { border-color:white; }
+.retained .tree-toggle:hover { background:#ffffff22; }
+.retained button:focus-visible { outline-color:white; }
+.retained mark { color:var(--ink); }
 @media (max-width:1020px) {
   #treeList ul { margin-left:13px; }
   #treeList ul>li::before,#treeList ul>li:not(:last-child)::after { left:0; }

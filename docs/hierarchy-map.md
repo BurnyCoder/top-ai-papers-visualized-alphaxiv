@@ -49,6 +49,7 @@ below the likes. Paper filters update both numbers and the ranking.
 Typing in the tree leaves the map and filters alone.
 
 * **Select a name** to zoom to its children. **Back** restores your results.
+  When you return to all clusters, the result you opened is highlighted.
 * **Select the line below a name** to reveal its branch without zooming. The
   parent name and node number distinguish clusters that share a label.
 * **Enter** opens the first available result. **↓** moves into the results.
@@ -112,7 +113,8 @@ the original order.
   the parent. Select a paper title at the end of a branch to read its details.
 - Deep paths shift the top of the panel down the tree to leave room for
   names. **Up** shows an earlier parent. **Overview** resets just the tree.
-  **Back** restores the previous map view, expanded rows and scroll position.
+  **Back** restores the previous map view and expanded rows. When you return
+  to all clusters, the tree scrolls if needed to show the cluster you left.
 - With the keyboard, use Tab to reach a control and Enter or Space to activate
   it. Right and Left open and close a branch or move between parent and child.
   Up and Down move between rows.
@@ -160,10 +162,20 @@ no branch to center on. Use **Fit the map** to see all matching points.
 
 The branch you left stays highlighted in dark teal. Its name appears beside
 its papers. Even when the surrounding map shows broader or finer topics,
-the highlight follows the papers from that exact branch. Select the highlighted
-name to reopen it. Select **Highlighted … ×** above the map to restore the
-usual colors without moving the view. Opening a new branch, resetting the
-filters or switching to the original topics also clears the highlight.
+the highlight follows the papers from that exact branch.
+
+**Tree** opens the path to the same cluster and scrolls the highlighted row
+into view. Only the list scrolls, so the map stays in place. You can scroll
+elsewhere in the tree without being pulled back on the next zoom. Select
+the highlighted name in either view to reopen the branch. **Highlighted … ×**
+clears both highlights without moving the map. Opening a new branch, resetting
+the filters or switching to the original topics also clears the highlight.
+
+<a href="images/cluster-tree-return.png"><img src="images/cluster-tree-return.png" width="72%" alt="On desktop the map label and tree row for mechanistic interpretability are dark teal. A child with the same name is visible below it."></a>
+<a href="images/cluster-tree-return-mobile.png"><img src="images/cluster-tree-return-mobile.png" width="17%" alt="On a phone, the matching row is highlighted in the tree below the point cloud."></a>
+
+The [highlighted row](../reports/reviews/2026-12-29-cluster-tree-return.md)
+and one of its children share a name. The map follows the highlighted parent.
 
 <a href="images/hierarchy-highlight.png"><img src="images/hierarchy-highlight.png" width="72%" alt="The mechanistic interpretability label sits above a dense group of dark teal papers, with smaller groups at the edge and other topics faded."></a>
 <a href="images/hierarchy-highlight-mobile.png"><img src="images/hierarchy-highlight-mobile.png" width="17%" alt="On a phone, the highlighted name appears on the map and in a removable control above it."></a>
@@ -175,6 +187,9 @@ belong to the same branch.
 
 **Back** retraces one step, including the previous camera and resolution.
 When that step returns to all clusters, it also highlights the branch you left.
+If the saved search page contains that cluster, the result stays in view.
+Otherwise **Tree** shows the branch in the hierarchy. If you started from
+an open paper, **Back** restores its details.
 Opening a branch pauses **Follow zoom**. If it was on, clearing the branch
 resumes automatic resolution at your current zoom. If you choose a different
 manual resolution inside the branch, clearing it keeps that choice.
@@ -357,8 +372,9 @@ compares the opening tree with the released parents, names and cut. It sums
 likes and counts from the paper table to verify the order under every
 expanded parent before and after applying a minimum likes filter. It opens
 a root and a map label on desktop and phone, checks the order of the two
-children in the tree, then tests **Back**. It verifies the highlighted name
-and checks that its anchor paper belongs to the branch just closed. It writes
+children in the tree, then tests **Back**. It checks that the highlighted tree
+row is in view, that it matches the map label by node ID and that the label
+sits beside a paper in the branch just closed. It writes
 `public-multiscale-home-verification.json` in the snapshot folder,
 keeping the earlier browser receipts intact. Screenshots go under
 `tmp/full-public-browser/`.
