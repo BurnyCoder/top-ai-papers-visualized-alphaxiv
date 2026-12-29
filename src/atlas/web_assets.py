@@ -16,6 +16,8 @@ def install_assets(target, sources, *, entries=(), paper_href="paper.pdf"):
         if source.name == "index.html":
             # The edition's paper and the projection report can have different destinations.
             content = content.replace("{{research_paper}}", paper_href)
+            # The multiscale poster lives next to the primary paper, including for exported viewers.
+            content = content.replace("{{research_poster}}", paper_href.removesuffix("paper.pdf")+"poster.pdf")
         for name, version in versions.items():
             ref = f"./{name}" if source.suffix == ".js" else name
             content = content.replace(f'"{ref}"', f'"{ref}?v={version}"')
