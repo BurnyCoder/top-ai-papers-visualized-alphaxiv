@@ -147,6 +147,11 @@ def test_multiscale_home_and_original_edition(tmp_path, viewer):
             paper = page.get_by_role("link", name="Research paper")
             expect(paper).to_be_visible()
             assert paper.evaluate("a=>a.href") == url + "paper.pdf"
+            if page.viewport_size["width"] <= 520:
+                # The selector sits above the links on phones. Include padding in both tap targets.
+                selector = page.locator("#edition").bounding_box()
+                for link in page.locator("header nav a").all():
+                    assert selector["y"] + selector["height"] <= link.bounding_box()["y"]
             assert page.locator("#report").evaluate("a=>a.href") == url + "all/paper.pdf"
             assert page.locator(".brand").evaluate("a=>a.href") == url
             assert page.locator('a[href="progress.html"]').evaluate("a=>a.href") == url + "all/progress.html"
