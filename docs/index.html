@@ -16,8 +16,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/images/multiscale-social.png">
   <meta name="twitter:image:alt" content="One tree for 3,502,876 alphaXiv papers. The 10 broad clusters clockwise from the right are Large Language Models, optimal control, Wireless communication networks, cell differentiation, quantum field theory, galaxy clusters, spin dynamics in graphene, discontinuous Galerkin methods, Graphs of bounded degree, Jacob&#x27;s ladders. The tree shows 1,000 topics. Zoom to 25,000 topics or use the slider for individual papers.">
-  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=6bafaac77f37">
-  <script type="module" src="explore.js?v=38b32942e62f"></script>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=451f37ec435c">
+  <script type="module" src="explore.js?v=4fd2a305da70"></script>
 </head><body>
   <header class="mast"><div class="wrap top"><a class="brand" href="../" aria-label="Paper Atlas home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
     <nav aria-label="Research resources">
@@ -63,6 +63,9 @@
         <label class="scale">Broad<input id="resolution" type="range" min="0" max="10000" step="1" aria-label="Topic resolution">Papers</label>
         <input id="cutCount" type="number" step="1" aria-label="Exact cluster count" required>
         <output id="activeCut" for="resolution cutCount preset"></output>
+        <label class="surroundings" title="Keep nearby papers visible and clickable when you zoom to a cluster">
+          <input id="showOthers" type="checkbox" checked> Show other clusters
+        </label>
       </div>
       <span id="cutMessage" role="status"></span>
       <button type="button" class="smallbtn" id="retryCut" hidden>Retry hierarchy</button>

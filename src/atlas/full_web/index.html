@@ -63,6 +63,9 @@
         <label class="scale">Broad<input id="resolution" type="range" min="0" max="10000" step="1" aria-label="Topic resolution">Papers</label>
         <input id="cutCount" type="number" step="1" aria-label="Exact cluster count" required>
         <output id="activeCut" for="resolution cutCount preset"></output>
+        <label class="surroundings" title="Keep nearby papers visible and clickable when you zoom to a cluster">
+          <input id="showOthers" type="checkbox" checked> Show other clusters
+        </label>
       </div>
       <span id="cutMessage" role="status"></span>
       <button type="button" class="smallbtn" id="retryCut" hidden>Retry hierarchy</button>

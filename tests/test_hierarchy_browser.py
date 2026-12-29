@@ -229,8 +229,9 @@ def _rim(page):
     return point, move
 
 
-@pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas-touch"])
-def test_zoom_with_other_clusters_lets_readers_pan_and_open_neighbors(hierarchy_url, viewer):
+@pytest.mark.parametrize("viewer,spatial", [(False, False), (True, False), (False, True)],
+                         indirect=["viewer"], ids=["webgl", "canvas-touch", "3d"])
+def test_zoom_with_other_clusters_lets_readers_pan_and_open_neighbors(hierarchy_url, viewer, spatial):
     """A real background marker must receive clicks while lists stay scoped to the branch."""
     page = viewer
     _show(page, hierarchy_url)
@@ -238,6 +239,9 @@ def test_zoom_with_other_clusters_lets_readers_pan_and_open_neighbors(hierarchy_
     canvas, labels = page.locator("#canvas"), page.locator("#mapLabels")
     toggle = page.get_by_role("checkbox", name="Show other clusters")
     expect(toggle).to_be_checked()
+    if spatial:
+        page.locator("#mode3").click()
+        expect(canvas).to_have_attribute("data-view", "3d")
 
     def activate(button):
         button.tap() if touch else button.click()
@@ -275,15 +279,20 @@ def test_zoom_with_other_clusters_lets_readers_pan_and_open_neighbors(hierarchy_
     expect(canvas).to_have_attribute("data-zoom", "1")
     page.locator("#showNames").uncheck()
     # Paper 34 belongs to the other component. Pan 45 CSS pixels and pick it there.
-    canvas.press("ArrowRight")
+    # Pan away from the bottom-left zoom buttons on a narrow phone.
+    canvas.press("Shift+ArrowLeft" if spatial else "ArrowLeft")
     page.mouse.move(1, 1)
     point, _ = _rim(page)
     x, y = point(34)
-    target = {"x": x - 45, "y": y}
+    target = {"x": x + 45, "y": y}
+    assert canvas.evaluate("""(el,p)=>{
+        const r=el.getBoundingClientRect();
+        return document.elementFromPoint(r.left+p.x,r.top+p.y)===el;
+    }""", target)
 
     def contrast():
         image = Image.open(BytesIO(page.locator("#plot").screenshot())).convert("RGB")
-        return np.linalg.norm(np.array(image.getpixel((x - 45, y))) - image.getpixel((4, 4)))
+        return np.linalg.norm(np.array(image.getpixel((target["x"], target["y"]))) - image.getpixel((4, 4)))
 
     visible = contrast()
     assert visible > 40
@@ -298,10 +307,37 @@ def test_zoom_with_other_clusters_lets_readers_pan_and_open_neighbors(hierarchy_
     canvas.tap(position=target) if touch else canvas.click(position=target)
     expect(page.locator("#side h2")).to_have_attribute("data-row", "34")
     expect(page.locator("#clearBranch")).to_contain_text("Group 93")
+    toggle.uncheck()
+    expect(page.locator("#side h2")).to_have_count(0)
+    expect(page.locator("#count")).to_have_text("32 visible")
+    toggle.check()
     activate(page.locator("#clearBranch"))
     _expect_returned_row(page, 93)
     expect(page.locator("#mapLabels button")).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_topic_zoom_preserves_examples_and_returns_to_the_previous_cut(hierarchy_url, viewer):
+    page = viewer
+    _show(page, hierarchy_url)
+    page.locator("#preset").select_option("6")
+    page.locator("#topicTab").click()
+    page.locator('.topic-row[data-node="85"]').click()
+    expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
+    expect(page.locator("#side h2")).to_have_attribute("data-node", "85")
+    expect(page.locator("#side .paper-row")).to_have_count(2)
+    page.wait_for_function("Number(document.querySelector('#canvas').dataset.zoom)>1.5")
+    zoom = page.locator("#canvas").get_attribute("data-zoom")
+    page.get_by_role("button", name="Explore children").click()
+    expect(page.locator("#activeCut")).to_have_text("11 clusters")
+    expect(page.locator("#side .topic-row")).to_have_count(2)
+    page.locator("#branchBack").click()
+    expect(page.locator("#activeCut")).to_have_text("6 clusters")
+    expect(page.locator("#canvas")).to_have_attribute("data-zoom", zoom)
+    expect(page.locator("#side h2")).to_have_attribute("data-node", "85")
+    page.locator("#branchBack").click()
+    _expect_returned_row(page, 85)
+    expect(page.locator("#canvas")).to_have_attribute("data-zoom", "1")
 
 
 def test_zoom_with_other_clusters_frames_members_and_respects_filters(hierarchy_url, viewer):
@@ -318,6 +354,7 @@ def test_zoom_with_other_clusters_frames_members_and_respects_filters(hierarchy_
     page.wait_for_function("Number(document.querySelector('#canvas').dataset.zoom)>1.5")
     zoom = canvas.get_attribute("data-zoom")
     page.locator("#branchBack").click()
+    expect(canvas).to_have_attribute("data-zoom", "1")
     toggle.uncheck()
     entry.click()
     expect(page.locator("#count")).to_have_text("8 visible")
@@ -336,7 +373,8 @@ def test_zoom_with_other_clusters_frames_members_and_respects_filters(hierarchy_
     page.locator("#clearBranch").click()
     expect(page.locator("#count")).to_have_text("1 visible")
     expect(page.locator("#clearHighlight")).to_be_hidden()
-    expect(canvas).to_have_attribute("data-zoom", zoom)
+    # With no selected paper to frame, return to the saved overview camera.
+    expect(canvas).to_have_attribute("data-zoom", "1")
 
 
 @pytest.mark.parametrize("viewer", [False, True], indirect=True, ids=["webgl", "canvas"])
@@ -1330,18 +1368,26 @@ def test_retained_name_prefers_dense_members_and_picks_the_foreground(hierarchy_
     # A neighboring group's label would fall directly over the retained points.
     xy[40:47] = (.6, 0)
     page.route("**/" + tile, lambda route: route.fulfill(body=gzip.compress(data)))
-    _show(page, hierarchy_url, isolated=True)
+    _show(page, hierarchy_url)
     page.locator("#preset").select_option("6")
     page.locator("#topicTab").click()
     page.locator('.topic-row[data-node="85"]').click()
+    expect(page.locator("#count")).to_have_text("8 in cluster · 48 visible")
+    canvas = page.locator("#canvas")
+    canvas.press("Home")
+    expect(canvas).to_have_attribute("data-zoom", "1")
+    size = canvas.bounding_box()
+    x = size["width"]/2 + .6*(min(size["width"], size["height"])-45)/2
+    # Foreground paper 14 must win over the more popular outsider, even before clearing.
+    page.locator("#showNames").uncheck()
+    canvas.click(position={"x": x, "y": size["height"]/2})
+    expect(page.locator("#side h2")).to_have_attribute("data-row", "14")
+    page.locator("#showNames").check()
     page.locator("#clearBranch").click()
     label = page.locator("#mapLabels button.retained")
     expect(label).to_have_attribute("data-node", "85")
     assert 10 <= int(label.get_attribute("data-row")) < 16
-    canvas = page.locator("#canvas")
     canvas.evaluate("el=>el.scrollIntoView({block:'center'})")
-    size = canvas.bounding_box()
-    x = size["width"]/2 + .6*(min(size["width"], size["height"])-45)/2
     assert canvas.evaluate("""(el,x) => {
         const r=el.getBoundingClientRect();
         return [-6,0,6].every(dy=>document.elementFromPoint(r.left+x,r.top+r.height/2+dy)===el);
@@ -1386,6 +1432,8 @@ def test_retained_name_tracks_filters_and_clears_on_reset_or_mode_change(hierarc
     page.locator("#reset").click()
     expect(page.locator("#clearHighlight")).to_be_hidden()
     expect(label).to_have_count(0)
+    # The Topics click zoomed to 85. Fit the full map to reach its sibling.
+    page.locator("#fit").click()
     page.locator('#mapLabels button[data-node="84"]').click()
     page.locator("#clearBranch").click()
     expect(label).to_have_attribute("data-node", "84")

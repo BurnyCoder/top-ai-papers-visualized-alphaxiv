@@ -54,6 +54,7 @@
 #canvas { touch-action:none; cursor:grab; }
 #canvas:active { cursor:grabbing; }
 #plot .cluster-ink { position:absolute; inset:0; pointer-events:none; background:#f2f4eddb; }
+#plot .cluster-ink.surroundings { background:#f2f4eda6; }
 #plot .cluster-ink[hidden] { display:none; }
 /* The gaps between buttons and the selection ring pass input through to the canvas.
    https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/pointer-events */
@@ -62,9 +63,12 @@
 #mapLabels button { pointer-events:auto; touch-action:none; cursor:zoom-in; position:absolute;
   white-space:nowrap; text-align:center; font:inherit; border:0; padding:0; border-radius:4px;
   background:rgba(251,252,245,.94); box-shadow:0 1px 3px #193b2926; }
-#mapLabels.split button::before { content:""; display:inline-block; width:8px; height:8px;
+#mapLabels.split button:not(.outside)::before { content:""; display:inline-block; width:8px; height:8px;
   background:var(--topic); border-radius:50%; margin-right:4px; box-shadow:0 0 0 1px white; }
 #mapLabels.retaining button:not(.retained,.point-hover,:hover,:focus-visible) { opacity:.65; }
+#mapLabels button.outside:not(.point-hover,:hover,:focus-visible) { opacity:.78; font-weight:500; }
+#mapLabels button.in-branch { color:white; background:var(--topic);
+  box-shadow:0 0 0 2px var(--white),0 2px 6px #193b2933; }
 #plot.previewing #mapLabels button:not(.retained,.point-hover,:hover,:focus-visible) { opacity:.42; }
 #mapLabels button.retained { overflow:hidden; text-overflow:ellipsis; }
 #mapLabels button:hover,#mapLabels button:focus-visible,#mapLabels button.point-hover,
@@ -104,10 +108,11 @@
   padding:0 7px; height:34px; min-width:0; max-width:100%; border-radius:5px; }
 #hierarchy label { gap:6px; flex-wrap:nowrap; }
 #hierarchy input { margin:0; accent-color:var(--teal); }
-#treeControls { flex:1 1 540px; }
-#hierarchy .scale { flex:1 1 220px; }
+#treeControls { flex:1 1 790px; }
+#hierarchy .scale { flex:1 1 150px; }
 #resolution { width:100%; min-width:60px; height:30px; cursor:pointer; }
-#followZoom { width:16px; height:16px; }
+#followZoom,#showOthers { width:16px; height:16px; cursor:pointer; }
+#hierarchy .surroundings,#hierarchy .follow { cursor:pointer; min-height:30px; }
 #cutCount { width:102px; font-variant-numeric:tabular-nums; }
 #activeCut { color:var(--teal); font-variant-numeric:tabular-nums; }
 #cutMessage,#clearBranch,#clearHighlight,.sidebody button,.sidebody h2 { overflow-wrap:anywhere; }
@@ -227,12 +232,16 @@ footer div { flex-wrap:wrap; }
   #treeControls:not([hidden]) { display:contents; }
   #preset { flex:1 1 110px; }
   #hierarchy .scale { order:1; }
-  #cutCount,#activeCut,#clearBranch,#clearHighlight,#cutMessage,#retryCut { order:2; }
+  #cutCount,#activeCut,.surroundings,#clearBranch,#clearHighlight,#cutMessage,#retryCut { order:2; }
 }
 @media (max-width:480px) {
+  .plothead,.view-controls { gap:4px 7px; }
+  #count,.view-controls label { font-size:12px; }
+  .name-switch { margin-left:0; }
+  .view-controls { margin-left:auto; }
   #hierarchy:not([hidden]) { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(100px,1fr); padding:8px; }
   #topicMode,#preset,#cutCount { width:100%; }
   #preset,#cutCount { order:1; }
   #hierarchy .scale,#activeCut { order:2; }
-  #clearBranch,#clearHighlight,#cutMessage,#retryCut { order:3; grid-column:1/-1; }
+  #hierarchy .surroundings,#clearBranch,#clearHighlight,#cutMessage,#retryCut { order:3; grid-column:1/-1; }
 }

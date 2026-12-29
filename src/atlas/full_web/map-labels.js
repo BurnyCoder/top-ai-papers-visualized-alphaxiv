@@ -2,7 +2,7 @@
 // affects only label placement. Point rendering and the topic counts use every row.
 const sampleSize=32768,cellSize=24;
 
-function* anchors(plot,tree,retainedRows){
+function* anchors(plot,tree,foregroundRows){
   // A mean of distant islands can land in empty space or inside a different topic.
   // Use a real member in a dense cell. Tie the grid to the projection so it pans with the map.
   const cells=new Map(),size=cellSize,columns=1+Math.ceil(plot.w/size);
@@ -22,10 +22,12 @@ function* anchors(plot,tree,retainedRows){
     if(d<cell.d){cell.d=d;cell.row=row;}
     return true;
   }
-  // Use the very same density rule for the saved branch. It gets a separate
-  // sample so a small group isn't lost among millions of surrounding papers.
-  if(retainedRows)for(const row of local??retainedRows){
-    if(plot.visible[row]===2)record(row,retained);
+  // Give the selected papers their own sample. An open branch uses its
+  // current child IDs while a branch we just left uses its original name.
+  if(foregroundRows)for(const row of local??foregroundRows){
+    if(plot.visible[row]!==2)continue;
+    const id=retained??tree.group(row);
+    if(id>=n)record(row,id);
   }
   let remaining=tree?.k===n?0:sampleSize,start=performance.now();
   for(let i=0;i<length&&remaining;i++){
@@ -33,7 +35,7 @@ function* anchors(plot,tree,retainedRows){
     // as the sample is full. For sparse searches, give the browser time to paint.
     if((i&65535)===0&&performance.now()-start>8){yield;start=performance.now();}
     const row=local?local[i]:(Math.imul(i,0x9e3779b1)&(length-1));
-    if(row>=n||!plot.visible[row])continue;
+    if(row>=n||!plot.visible[row]||plot.context&&plot.visible[row]===2)continue;
     const id=tree?tree.group(row):plot.groups[row];
     if(id<(tree?n:0)||id===retained)continue;
     if(record(row,id))remaining--;
@@ -51,8 +53,12 @@ function* anchors(plot,tree,retainedRows){
   // https://maplibre.org/maplibre-style-spec/layers/#symbol-sort-key
   const priority=groups.get(retained);
   groups.delete(retained);
-  const result=[...groups.values()].filter(g=>g.hits>1).map(g=>g.best)
-    .sort((a,b)=>b.count-a.count||plot.likes[b.row]-plot.likes[a.row]||a.id-b.id).slice(0,256);
+  // Place the branch's subclusters before higher-density neighboring groups.
+  const result=[...groups.values()].filter(g=>g.hits>1).map(({best})=>{
+    best.outside=Boolean(plot.context&&!tree.counts[tree.slots[best.id]]);
+    return best;
+  })
+    .sort((a,b)=>a.outside-b.outside||b.count-a.count||plot.likes[b.row]-plot.likes[a.row]||a.id-b.id).slice(0,256);
   if(priority)result.unshift({...priority.best,retained:true});
   return result;
 }
@@ -76,14 +82,14 @@ export class MapLabels {
     this.tree=tree;this.layout=layout;
     this.layer.classList.toggle("split",Boolean(tree?.split));
     const shuffled=layout==="shuffle",individual=tree?.k===this.plot.info.count;
-    const retained=this.plot.retained;
-    this.retainedRows=retained?.count?this.plot.sampleRows(retained.count,true):null;
-    this.layer.classList.toggle("retaining",Boolean(this.retainedRows));
-    this.toggle.disabled=shuffled||(individual&&!this.retainedRows)||this.plot.loaded<this.plot.info.count;
+    const retained=this.plot.retained,foreground=this.plot.context??retained;
+    this.foregroundRows=foreground?.count?this.plot.sampleRows(foreground.count,true):null;
+    this.layer.classList.toggle("retaining",Boolean(retained?.count));
+    this.toggle.disabled=shuffled||(individual&&!retained?.count)||this.plot.loaded<this.plot.info.count;
     this.hint.hidden=this.toggle.disabled||!this.toggle.checked;
     this.hint.textContent=tree?"Select a name to explore subclusters.":"Select a name to zoom in.";
     this.toggle.parentElement.title=shuffled?"Shuffled positions have no topic neighborhoods.":
-      individual&&!this.retainedRows?"Each paper is its own group.":"Show cluster names on the map";
+      individual&&!retained?.count?"Each paper is its own group.":"Show cluster names on the map";
     // Drop old names immediately when the cut or filter changes, including empty results.
     this.candidates=null;this.layer.replaceChildren();
     clearTimeout(this.timer);cancelAnimationFrame(this.pending);
@@ -98,7 +104,7 @@ export class MapLabels {
     this.timer=setTimeout(()=>this.refresh(),130);
   }
   refresh(){
-    const scan=anchors(this.plot,this.tree,this.retainedRows);
+    const scan=anchors(this.plot,this.tree,this.foregroundRows);
     const next=()=>{
       const {value,done}=scan.next();
       if(done)this.measure(value);
@@ -112,10 +118,10 @@ export class MapLabels {
     pen.font=style.fontWeight+" "+style.fontSize+" "+style.fontFamily;
     // Match the threshold maps' measured single-line boxes in CSS pixels.
     // https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/measureText
-    this.candidates=rows.map(({id,row,retained})=>{
+    this.candidates=rows.map(({id,row,retained,outside})=>{
       const text=this.tree?this.tree.label(id):this.originalName(id);
-      const width=Math.max(24,Math.ceil(pen.measureText(text).width)+(this.tree?.split?24:12));
-      return {id,row,text,retained,width:retained?Math.min(plot.w-12,width):width};
+      const width=Math.max(24,Math.ceil(pen.measureText(text).width)+(this.tree?.split&&!outside?24:12));
+      return {id,row,text,retained,outside,width:retained?Math.min(plot.w-12,width):width};
     });
     this.position();
   }
@@ -127,16 +133,17 @@ export class MapLabels {
     const focused=this.tree?.split;
     const gap=focused?4:12;
     let placed=0;
-    for(const {id,row,text,width,retained} of this.candidates){
+    for(const {id,row,text,width,retained,outside} of this.candidates){
       const [x,y]=plot.project(row);
       if(x<0||x>plot.w||y<0||y>plot.h||width>plot.w-12)continue;
       const left=Math.round(Math.max(6,Math.min(x-width/2,plot.w-width-6))),right=left+width;
       // Try both sides of the anchor before dropping a colliding label.
       // https://maplibre.org/maplibre-style-spec/layers/#text-variable-anchor
-      const offset=retained?16:2;
+      const child=plot.context&&focused&&!outside;
+      const offset=retained?16:child?10:2;
       const positions=[Math.round(y)-height-offset,Math.round(y)+offset];
       if(retained)positions.push(zoom.offsetTop-gap-height);
-      if(focused&&placed){
+      if(focused&&placed&&!outside){
         // Nearby siblings can share almost the same anchor, especially after a 3D rotation.
         // Stack the second label just clear of the first if both normal positions collide.
         const first=occupied[1];
@@ -155,6 +162,8 @@ export class MapLabels {
           label.type="button";label.textContent=text;label.dataset.node=id;
           label.title=retained?"Reopen "+text:this.tree?"Zoom in and explore subclusters":"Zoom in to this topic";
           if(retained)label.classList.add("retained");
+          if(outside)label.classList.add("outside");
+          else if(child)label.classList.add("in-branch");
           if(focused)label.style.setProperty("--topic","rgb("+this.tree.color(id)+")");
           layer.append(label);
         }

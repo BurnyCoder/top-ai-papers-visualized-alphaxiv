@@ -4,7 +4,7 @@ const retainedColor=[8,102,84]; // Match the highlighted name in full.css.
 const vertex=`#version 300 es
 precision highp float;
 in vec2 point; in vec3 xyz,color; in float likes; in float visible;
-in highp int cluster; uniform highp int focused; uniform bool retaining;
+in highp int cluster; uniform highp int focused; uniform bool retaining,contextual;
 uniform vec2 center,viewport; uniform float scale,dpi;
 uniform bool spatial; uniform mat3 basis; uniform vec3 target; uniform float depth;
 flat out highp uint paper;
@@ -15,13 +15,17 @@ void main(){
   paper=uint(gl_VertexID)+1u;
   radius=likes<=0.?1.35:sqrt(likes/10.); zero=likes<=0.?1.:0.;
   extent=2.*(radius+1.); gl_PointSize=extent*dpi; rgb=color;
-  // Keep the likes scale and hollow zero markers intact. The saved branch
-  // stays in front of a temporary hover, even when both share one ancestor.
-  if(retaining||focused>=0){
-    bool kept=visible>1.5,member=focused>=0&&cluster==focused;
-    gl_Position.z=gl_Position.z*.32+(kept?-.66:member?0.:.66);
-    if(kept)rgb=vec3(${retainedColor})/255.;
-    else if(!member)rgb=mix(vec3(.949,.957,.929),color,.14);
+  // Keep the selected branch in front while preserving depth within each
+  // layer. Its children keep their colors until the reader leaves the branch.
+  if(contextual||retaining||focused>=0){
+    bool front=visible>1.5,member=focused>=0&&cluster==focused;
+    bool first=retaining?front:member;
+    gl_Position.z=gl_Position.z*.32+(first?-.66:(front||member)?0.:.66);
+    if(retaining&&front)rgb=vec3(${retainedColor})/255.;
+    else if(!member){
+      float weight=(retaining||focused>=0) ? .14 : (front ? 1. : .35);
+      rgb=mix(vec3(.949,.957,.929),color,weight);
+    }
   }
 }`;
 const fragment=`#version 300 es
@@ -70,7 +74,7 @@ export class Plot {
     gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
     gl.useProgram(p);this.program=p;
     this.buffers={};this.uniforms={};
-    for(const k of ["center","viewport","scale","dpi","spatial","basis","target","depth","picking","focused","retaining"])
+    for(const k of ["center","viewport","scale","dpi","spatial","basis","target","depth","picking","focused","retaining","contextual"])
       this.uniforms[k]=gl.getUniformLocation(p,k);
     for(const [key,array,width,type,normal] of [
       ["point",this.xy,2,gl.FLOAT,false],["color",this.colors,3,gl.UNSIGNED_BYTE,true],
@@ -201,23 +205,25 @@ export class Plot {
     }
     this.draw();
   }
-  sampleRows(count,retained=false){
+  sampleRows(count,foreground=false){
     // Bound the work for camera framing and label placement only. The renderer
     // always uses the complete visibility buffer, including every saved member.
     const rows=[],step=Math.ceil(count/8192);
     for(let i=0,seen=0;i<this.visible.length;i++){
-      if(this.visible[i]<(retained?2:1))continue;
+      if(this.visible[i]<(foreground?2:1))continue;
       if(seen++%step===0)rows.push(i);
       if(seen===count)break;
     }
     return rows;
   }
-  frameCluster(count,mode,anchor){
+  frameCluster(visibleCount,mode,anchor){
+    // Outside markers are selectable, but they must never widen the branch's frame.
+    const count=this.context?.count??visibleCount;
     if(!count)return;
     // Frame the bulk of the selected papers in camera coordinates. A distant outlier
     // should not prevent a visible zoom. The Fit control still includes every member.
     const xs=[],ys=[];
-    for(const i of this.sampleRows(count)){
+    for(const i of this.sampleRows(count,Boolean(this.context))){
       const [x,y]=this.project(i);xs.push(x);ys.push(y);
     }
     xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);
@@ -263,9 +269,10 @@ export class Plot {
     const focused=picking?-1:this.focused,retaining=Boolean(this.retained?.count);
     g.uniform1i(u.focused,focused);
     g.uniform1i(u.retaining,retaining);
+    g.uniform1i(u.contextual,Boolean(this.context));
     if(picking){g.disable(g.BLEND);g.disable(g.DITHER);g.clearColor(0,0,0,0);}
     else {g.enable(g.BLEND);g.enable(g.DITHER);g.clearColor(.949,.957,.929,1);}
-    if(spatial||focused>=0||retaining)g.enable(g.DEPTH_TEST);else g.disable(g.DEPTH_TEST);
+    if(spatial||focused>=0||retaining||this.context)g.enable(g.DEPTH_TEST);else g.disable(g.DEPTH_TEST);
     // Equal-depth 2D papers retain the existing draw order by likes.
     // https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/depthFunc
     g.depthFunc(spatial?g.LESS:g.LEQUAL);
@@ -328,8 +335,8 @@ export class Plot {
   }
   previewCanvas(id) {
     cancelAnimationFrame(this.inkFrame);
-    const retaining=Boolean(this.retained?.count);
-    if(id<0&&!retaining){if(this.ink)this.ink.hidden=true;return;}
+    const retaining=Boolean(this.retained?.count),contextual=Boolean(this.context)&&id<0;
+    if(id<0&&!retaining&&!contextual){if(this.ink)this.ink.hidden=true;return;}
     // On browsers without WebGL, keep the progressively rendered base intact.
     // https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas
     if(!this.ink){
@@ -337,6 +344,7 @@ export class Plot {
       this.ink.setAttribute("aria-hidden","true");this.canvas.after(this.ink);
     }
     const layer=this.ink,ctx=layer.getContext("2d");
+    layer.classList.toggle("surroundings",contextual);
     layer.width=this.canvas.width;layer.height=this.canvas.height;layer.hidden=false;
     ctx.setTransform(this.dpi,0,0,this.dpi,0,0);
     let i=0,kept=id<0;
@@ -346,9 +354,10 @@ export class Plot {
       const start=performance.now();
       for(;i<this.nodes.length;i++){
         if((i&8191)===0&&performance.now()-start>8){this.inkFrame=requestAnimationFrame(paint);return;}
-        if(kept?this.visible[i]!==2:this.visible[i]!==1||this.nodes[i]!==id)continue;
+        if(kept?this.visible[i]!==2:!this.visible[i]||this.nodes[i]!==id)continue;
         const x=this.sx(this.xy[2*i]),y=this.sy(this.xy[2*i+1]),r=radius(this.likes[i]);
         if(x< -r||y< -r||x>this.w+r||y>this.h+r)continue;
+        if(contextual)ctx.fillStyle=ctx.strokeStyle="rgb("+this.colors.subarray(3*i,3*i+3)+")";
         ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);if(this.likes[i]<=0)ctx.stroke();else ctx.fill();
       }
       if(retaining&&!kept){kept=true;i=0;paint();}
@@ -377,7 +386,7 @@ export class Plot {
           if(!this.visible[i])continue;
           const r=radius(this.likes[i]),d=(this.sx(this.xy[2*i])-px)**2+(this.sy(this.xy[2*i+1])-py)**2;
           const hit=d<=r*r;
-          // A hit on a retained marker wins over surrounding papers. Within
+          // A hit on a foreground marker wins over surrounding papers. Within
           // either layer keep the existing likes order and proximity tie break.
           const layer=inside?this.visible[i]-this.visible[winner]:0;
           if((hit&&(!inside||layer>0||layer===0&&(this.likes[i]>score||this.likes[i]===score&&d<best)))||(!inside&&d<best&&d<36)){

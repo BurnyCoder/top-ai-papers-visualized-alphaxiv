@@ -179,6 +179,8 @@ async function main(){
   let ranking=null,hierarchy,tree=null;
   let firstTree=true,treeView;
   const trail=[],back=el("branchBack"),clearHighlight=el("clearHighlight");
+  const showOthers=el("showOthers");
+  const branchCount=()=>plot.context?.count??displayed;
   function topicRanking(){
     if(tree)return tree;
     if(ranking)return ranking;
@@ -204,7 +206,8 @@ async function main(){
     if(tab!=="tree")outline.cancel();
   };
   const countText=()=>{
-    el("count").textContent=queryStatus || fmt(displayed)+" visible"+(plot.loaded<n?" · "+fmt(plot.loaded)+" of "+fmt(n)+" loaded":"");
+    const branch=plot.context?fmt(branchCount())+" in cluster · ":"";
+    el("count").textContent=queryStatus || branch+fmt(displayed)+" visible"+(plot.loaded<n?" · "+fmt(plot.loaded)+" of "+fmt(n)+" loaded":"");
   };
   function filter(topicOnly=false){
     hierarchy?.cancelVisit();
@@ -216,6 +219,7 @@ async function main(){
     // Keep at most one saved membership mask. A new branch or the original
     // topics replace the previous selection, even if they share its name.
     if(!tree||tree.branch)plot.retained=null;
+    plot.context=showOthers.checked?tree?.branch:null;
     if(tree)displayed=tree.filter(plot,included,q);
     else{
       const exact=info.topics.find(t=>titleFor(t[0]).toLowerCase()===q);
@@ -229,7 +233,8 @@ async function main(){
     clearHighlight.hidden=!plot.retained;
     if(plot.retained)clearHighlight.textContent="Highlighted · "+plot.retained.name+
       (plot.retained.count?"":" · no matches")+" ×";
-    el("colorKey").textContent=plot.retained?.count?"Teal marks the highlighted cluster":"Color shows topic";
+    el("colorKey").textContent=plot.context?"Lighter points belong to other clusters":
+      plot.retained?.count?"Teal marks the highlighted cluster":"Color shows topic";
     plot.upload("visible",plot.visible);labels.update(tree,layout);plot.draw();countText();limit=20;renderList();
     if(!topicOnly)topicMenu.refresh();
   }
@@ -269,6 +274,10 @@ async function main(){
   }
   async function pickTopic(g){
     if(tree&&g<n){topicMenu.close();el("topic").value="";filter(true);selectPaper(g,true);return;}
+    if(tree&&showOthers.checked){
+      // Keep the topic's examples and current resolution available before splitting it.
+      el("topic").value="";openCluster(g,undefined,{details:true});return;
+    }
     dismiss();
     if(tree){tree.pin(g);el("topic").value="";}
     else el("topic").value=titleFor(g);
@@ -276,47 +285,46 @@ async function main(){
   }
   // Split immediately before this node's merge, just as in the saved linkage.
   // https://maplibre.org/maplibre-gl-js/docs/examples/create-and-style-clusters/
-  function openCluster(id,row,paper){
+  function openCluster(id,row,{paper,details=false}={}){
     // A retained name can be above or below the current resolution.
     const retained=plot.retained?.id===id&&plot.retained.members[row];
     if(queryStatus||row!==undefined&&(!plot.visible[row]||!retained&&(tree?tree.group(row):plot.groups[row])!==id))return;
-    const fromTree=tab==="tree"&&row===undefined;
+    const fromTree=!details&&tab==="tree"&&row===undefined;
     if(fromTree&&tree.split===id&&paper===undefined){
       outline.render(tree,{locate:id});plot.frameCluster(displayed,"fit");return;
     }
-    const previous={k:tree?.k,branch:tree?.branch?.id??null,topic:el("topic").value,
+    const previous={k:tree?.k,branch:tree?.branch?.id??null,topic:el("topic").value,details,
       outline:tab==="tree"?outline.snapshot():null,
       follow:el("followZoom").checked,camera:plot.camera(),layout,tab,sel};
     function enter(){
       trail.push(previous);dismiss();topicMenu.close();
       if(tree){tree.pin(id);el("topic").value="";}
       else el("topic").value=titleFor(id);
-      if(previous.tab==="tree"){tab="tree";treeView={locate:id};}
+      if(previous.tab==="tree"&&!details){tab="tree";treeView={locate:id};}
       else tab=tree?.k===n?"papers":"topics";
       tabVisual();el("side").scrollTop=0;filter(true);
-      plot.frameCluster(displayed,fromTree?"fit":"in",row);
+      plot.frameCluster(displayed,fromTree||details?"fit":"in",row);
       if(paper!==undefined){selectPaper(paper,true);return;}
       if(fromTree){
         el("treeList").querySelector("[aria-current]")?.focus({preventScroll:true});
         if(plot.canvas.getBoundingClientRect().top<0)back.scrollIntoView({block:"start"});
       }else back.focus({preventScroll:true});
     }
-    if(tree)hierarchy.navigate(2*n-id,enter);
+    if(tree)hierarchy.navigate(details?tree.k:2*n-id,enter);
     else if(!trail.length||previous.topic!==titleFor(id))enter();
     else plot.frameCluster(displayed,"in",row);
   }
   function returnTo(index,action="back"){
     const previous=trail[index],clear=action!=="back";
     if(!previous&&!clear)return;
-    const center=action==="clear"&&tree?.branch&&displayed>0;
+    const center=action==="clear"&&tree?.branch&&branchCount()>0;
     function restore(){
-      // The visible mask still describes the innermost branch, even if the global
-      // cut just changed. Measure it before filter() brings the other papers back.
+      // Measure the innermost branch before filter() changes the foreground.
       if(center)plot.frameCluster(displayed,"center");
       trail.length=index;dismiss();topicMenu.close();
       // Save the exact node before unpinning. Back within a branch restores
       // its parent normally. The last Back restores the overview with a highlight.
-      plot.retained=action!=="reset"&&displayed&&(clear||previous.branch===null)?tree?.branch:null;
+      plot.retained=action!=="reset"&&branchCount()&&(clear||previous.branch===null)?tree?.branch:null;
       tree?.pin(clear?null:previous.branch);
       el("topic").value=clear?"":previous.topic;
       // Reveal the exact node once, even when the branch was opened from Topics.
@@ -335,13 +343,19 @@ async function main(){
     }
     // Resume automatic resolution at the retained zoom. A manual cut chosen
     // inside the branch already cleared tree.split and should stay in place.
-    if(previous&&tree&&(!clear||tree.split)){
+    const last=trail.at(-1);
+    if(previous&&tree&&(!clear||tree.split||last.details&&last.k===tree.k)){
       const k=center&&previous.follow?hierarchy.automatic():previous.k;
       hierarchy.navigate(k,restore,previous.follow);
     }else restore();
   }
   const clearBranch=()=>returnTo(0,"clear");
   back.onclick=()=>returnTo(trail.length-1);
+  showOthers.onchange=()=>{
+    if(!tree?.branch)return;
+    filter(true);
+    if(sel>=0&&!plot.visible[sel]){dismiss();renderList();}
+  };
   clearHighlight.onclick=()=>{
     plot.retained=null;filter(true);
     plot.canvas.focus({preventScroll:true});
@@ -354,7 +368,7 @@ async function main(){
   }
   async function hierarchyList(body){
     const id=tree.branch?.id,slot=tree.slots[id];
-    if(id!==undefined&&tree.ids[slot]===id&&displayed){
+    if(id!==undefined&&tree.ids[slot]===id&&branchCount()){
       const cluster=tree.topic(slot);
       const heading=node("h2",cluster.name);heading.dataset.node=cluster.id;
       body.append(heading,topicStats(cluster),
@@ -409,10 +423,11 @@ async function main(){
         }
       }else if(rank){
         const rows=[];
-        for(let j=0;j<rank.length&&rows.length<limit;j++){const i=rank[j];if(plot.visible[i])rows.push(i);}
+        const minimum=plot.context?2:1;
+        for(let j=0;j<rank.length&&rows.length<limit;j++){const i=rank[j];if(plot.visible[i]>=minimum)rows.push(i);}
         if(!rows.length)body.append(node("p",plot.loaded<n?"Waiting for matching points…":"No papers match these filters."));
         else body.append(...await Promise.all(rows.map(paperButton)));
-        if(displayed>rows.length)body.append(button("More papers","more",()=>{limit+=20;renderList();}));
+        if(branchCount()>rows.length)body.append(button("More papers","more",()=>{limit+=20;renderList();}));
       }else body.append(node("p","Loading the paper list…"));
       if(ticket===renderSeq&&sel<0)side.replaceChildren(body);
     }catch(error){if(ticket===renderSeq)side.replaceChildren(node("p",error.message));}
@@ -486,7 +501,7 @@ async function main(){
   const outline=new ClusterTree(api,plot.likes,included,id=>{
     if(id>=n)openCluster(id);
     else if(plot.visible[id])selectPaper(id,true);
-    else openCluster(tree.parents[id],undefined,id);
+    else openCluster(tree.parents[id],undefined,{paper:id});
   });
   const labels=new MapLabels(plot,titleFor,openCluster);
   const dates=installDateRange(()=>{dismiss();filter();},async()=>{
