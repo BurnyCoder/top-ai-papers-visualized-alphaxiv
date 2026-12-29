@@ -4,6 +4,7 @@ The paper query is always the original vector. Only the indexed data change.
 See reports/posthoc/2026-12-29-semantic-search.md for the exploratory protocol.
 """
 from collections import Counter
+from dataclasses import dataclass
 from hashlib import sha256
 from math import fsum
 from tempfile import TemporaryFile
@@ -16,6 +17,7 @@ from .full_neighbors import normalized
 from .hierarchy_export import _reverse_cut
 from .io import LOG, load_arrays, read_json, save_arrays, save_json
 from .semantic_index import aggregate_norms, rank_clusters, reciprocal_fusion, split_queries, unit
+from .semantic_stream import prepare_exact, scratch as score_directory
 
 
 WIDTHS = (16, 32, 64, 128, 192, 256, 384, 512)
@@ -87,14 +89,37 @@ def decode(codes, books):
     return books[np.arange(len(books)), codes].reshape(len(codes), -1)
 
 
-def _encode(directory, x, train, width):
-    """Resume only flushed, verified code blocks. Never materialize the decoded corpus."""
+@dataclass
+class _Candidate:
+    quantizer: object
+    codes: np.memmap
+    books: np.ndarray
+    progress: object
+    hashes: dict
+
+    def verified(self, start, end):
+        if str(start) not in self.hashes:
+            return False
+        if sha256(self.codes[start:end]).hexdigest() != self.hashes[str(start)]:
+            raise ValueError("Damaged compressed checkpoint at row "+str(start))
+        return True
+
+    def commit(self, start, end):
+        self.codes.flush()
+        self.hashes[str(start)] = sha256(self.codes[start:end]).hexdigest()
+        save_json(self.progress, dict(books=sha256(self.books).hexdigest(), blocks=self.hashes))
+
+
+def _candidate(directory, x, train, width):
+    """Open or train one quantizer using only the disjoint training sample."""
     import faiss
     directory.mkdir(parents=True, exist_ok=True)
     book_path, data_path, progress = (directory / name for name in ("books.npz", "codes.npy", "encoded.json"))
     if not book_path.exists():
         LOG.info("Training %d-byte product quantizer on %d eligible rows", width, len(train))
-        save_arrays(book_path, books=_train(unit(x[train]), width))
+        sample = directory.parent/"exact"/"sample.npz"
+        training = load_arrays(sample)["rows"] if sample.is_file() else x[train]
+        save_arrays(book_path, books=_train(unit(training), width))
     books = load_arrays(book_path)["books"]
     quantizer = faiss.ProductQuantizer(x.shape[1], width, 8)
     faiss.copy_array_to_vector(books.ravel(), quantizer.centroids)
@@ -106,23 +131,29 @@ def _encode(directory, x, train, width):
                                       shape=(len(x), width), dtype=np.uint8)
     if codes.shape != (len(x), width) or codes.dtype != np.uint8:
         raise ValueError("Compressed checkpoint shape mismatch")
-    # Limit temporary Faiss distance tables even for wide codebooks.
-    step = min(8192, (128 << 20) // (width*256*4))
-    hashes = state.get("blocks", {})
+    return _Candidate(quantizer, codes, books, progress, state.get("blocks", {}))
+
+
+def _encode(work, x, train, widths):
+    """Read each large disk block once, encoding widths independently of any test observations."""
+    candidates = [_candidate(work/f"pq-{m}", x, train, m) for m in widths]
     for start in range(0, len(x), 65536):
         end = min(start+65536, len(x))
-        if str(start) in hashes:
-            if sha256(codes[start:end]).hexdigest() != hashes[str(start)]:
-                raise ValueError("Damaged compressed checkpoint at row "+str(start))
+        pending = [c for c in candidates if not c.verified(start, end)]
+        if not pending:
             continue
-        for offset in range(start, end, step):
-            stop = min(offset+step, end)
-            codes[offset:stop] = quantizer.compute_codes(unit(x[offset:stop]))
-        codes.flush()
-        hashes[str(start)] = sha256(codes[start:end]).hexdigest()
-        save_json(progress, dict(books=digest, blocks=hashes))
-        LOG.info("Encoded %d/%d papers at %d bytes", end, len(x), width)
-    return codes, books
+        for offset in range(start, end, 8192):
+            batch = unit(x[offset:min(end, offset+8192)])
+            for candidate in pending:
+                # Limit temporary Faiss distance tables even for wide codebooks.
+                step = min(8192, (128 << 20) // (len(candidate.books)*256*4))
+                for pos in range(0, len(batch), step):
+                    rows = batch[pos:pos+step]
+                    candidate.codes[offset+pos:offset+pos+len(rows)] = candidate.quantizer.compute_codes(rows)
+        for candidate in pending:
+            candidate.commit(start, end)
+        LOG.info("Encoded %d/%d papers at widths %s", end, len(x), widths)
+    return {len(c.books): (c.codes, c.books) for c in candidates}
 
 
 @njit(cache=True)
@@ -313,7 +344,7 @@ class _Study:
         if pending:
             # At 3.5M rows, 100 original and 100 self directions occupy ~5.6 GB
             # of temporary mapped disk space. Only one query is ranked at a time.
-            with TemporaryFile(dir=directory) as scratch:
+            with TemporaryFile(dir=score_directory() if len(data)>100_000 else directory) as scratch:
                 count = len(pending)*(2 if books is not None else 1)
                 scores = np.memmap(scratch, mode="w+", dtype="f8", shape=(count, len(data)))
                 _scores(scores, self.x, pending, data, books, self.xp)
@@ -377,11 +408,15 @@ def build(folder, model, x, children, destination):
         raise ValueError("The semantic benchmark checkpoint belongs to a different split or index")
     save_json(path, split)
     study = _Study(x, children, branches, recent, _device())
+    if x.nbytes > (2 << 30) and not all((work/"exact"/part).exists()
+            for part in ("sample.npz", "norms.npz", "recent-norms.npz")):
+        prepare_exact(work/"exact", x, children, recent, train)
     exact, _ = study.measure(work / "exact", "development", dev, x)
     development = []
+    encoded = _encode(work, x, train, widths)
     for width in widths:
         directory = work / f"pq-{width}"
-        codes, books = _encode(directory, x, train, width)
+        codes, books = encoded[width]
         approximate, _ = study.measure(directory, "development", dev, codes, books)
         record = _report(width, dev, metadata, exact, approximate)
         save_json(directory / "development-report.json", record)
