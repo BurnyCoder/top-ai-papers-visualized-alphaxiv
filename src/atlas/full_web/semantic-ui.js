@@ -63,7 +63,7 @@ export function installSemantic({tree,edition,catalog,plot,labels,eligible,activ
       const {bytes,cached,modelBytes}=await client.info({model,precision});
       if(ticket!==infoGeneration)return;
       const details=[size(bytes)+" index"+(cached>=bytes?" installed":cached?" · "+size(cached)+" saved":"")];
-      if(modelBytes)details.push("~"+size(modelBytes)+" model");
+      if(modelBytes)details.push("~"+size(modelBytes)+" model + ~30 MB runtime on first use");
       if(cached<bytes)details.push("Search downloads missing files");
       details.push(precision==="full"?"Full scan per query":"Approximate ranking");
       el("Size").textContent=details.join(" · ");

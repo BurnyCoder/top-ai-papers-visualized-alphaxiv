@@ -1,6 +1,6 @@
 // The static and local viewers use identical controls. Only the search form can authorize
 // a new query. Index preparation, pagination, filtering and map changes never opt in.
-import {SemanticClient} from "./semantic-client.js?v=c12dba39e686";
+import {SemanticClient} from "./semantic-client.js?v=e36fb3f0aed3";
 import {semanticDisplay} from "./semantic-display.js?v=f0c84956fc0b";
 import {setupConnection} from "./semantic-providers.js?v=31bfeff5ba14";
 
@@ -63,7 +63,7 @@ export function installSemantic({tree,edition,catalog,plot,labels,eligible,activ
       const {bytes,cached,modelBytes}=await client.info({model,precision});
       if(ticket!==infoGeneration)return;
       const details=[size(bytes)+" index"+(cached>=bytes?" installed":cached?" · "+size(cached)+" saved":"")];
-      if(modelBytes)details.push("~"+size(modelBytes)+" model");
+      if(modelBytes)details.push("~"+size(modelBytes)+" model + ~30 MB runtime on first use");
       if(cached<bytes)details.push("Search downloads missing files");
       details.push(precision==="full"?"Full scan per query":"Approximate ranking");
       el("Size").textContent=details.join(" · ");
