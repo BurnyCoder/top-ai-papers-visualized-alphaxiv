@@ -1,0 +1,129 @@
+"""Regenerate the exploratory search report from checked snapshot receipts, without inference."""
+from pathlib import Path
+import numpy as np
+
+from atlas.hierarchy import SNAPSHOT
+from atlas.io import RESULTS, ROOT, read_json, save_bytes
+
+
+def report(folder: Path):
+    """Only print completed measurements. A missing receipt is never a zero."""
+    def link(file, label):
+        return f"[{label}](../../../../results/{folder.name}/{file.name})"
+
+    def cell(metric):
+        if not metric["n"]:
+            return "No eligible lists"
+        low, high = metric["ci95"]
+        return f'{metric["mean"]:.1%} ({low:.1%}–{high:.1%})'
+
+    text = [
+        "# Semantic search checks",
+        "",
+        "These exploratory checks follow the [dated protocol](../../../posthoc/2026-12-29-semantic-search.md). "
+        "They concern search in the All papers hierarchy. The original projection and naming studies are unchanged.",
+        "",
+        "## Encoder agreement",
+        "",
+        "For each fixed question, compare the quantized browser encoder with its Python reference by cosine. "
+        "The last column compares public downloads with installed browser assets. These questions test the "
+        "implementation. They cannot establish retrieval quality.",
+        "",
+        "| Model and local receipt | Questions | Browser versus Python cosine range | Public versus local maximum absolute coordinate difference |",
+        "|---|---:|---:|---:|",
+    ]
+    for model in ("english", "multilingual"):
+        local = folder/f"posthoc-semantic-queries-{model}.json"
+        online = folder/f"posthoc-semantic-public-queries-{model}.json"
+        if local.is_file() and online.is_file():
+            a, b = read_json(local), read_json(online)
+            if a["queries"] != b["queries"]:
+                raise ValueError("Mismatched browser queries")
+            cos = np.diag(a["cosine_browser_by_python"])
+            difference = np.max(np.abs(np.array(a["browser_vectors"])-b["browser_vectors"]))
+            text.append(f"| {link(local,model.title())} | {len(cos)} | {min(cos):.5f}–{max(cos):.5f} | "
+                        f"{link(online,format(difference,'.6g'))} |")
+    synthetic = folder/"posthoc-semantic-browser-check.json"
+    if synthetic.is_file():
+        data = read_json(synthetic)
+        first = data["runs"][0]
+        text += [
+            "", "## Desktop capacity with synthetic scores", "",
+            f"The {link(synthetic,'capacity check')} used the actual tree for {first['n']:,} papers, "
+            f"synthetic codes, {first['browser']} {first['version']} on {data['host']['os']} {data['host']['release']} "
+            f"and {data['host']['cpu']}. It excludes real downloads and encoder inference. "
+            "Memory is sampled across the browser processes and includes setup. The script and worker hashes "
+            "in the receipt identify the tested build. These timings do not predict performance on a phone.",
+            "",
+            "| Bytes per paper | First ranking | Next page | Cancellation observed | Sampled browser memory |",
+            "|---:|---:|---:|---:|---:|",
+        ]
+        for r in data["runs"]:
+            cancel = f'{r["cancelMs"]:.0f} ms' if r["canceled"] else "Failed"
+            text.append(f"| {r['m']} | {r['elapsedMs']/1000:.2f} s | {r['nextPageMs']:.0f} ms | "
+                        f"{cancel} | {r['sampledBrowserRssBytes']/1e9:.2f} GB |")
+    text += [
+        "", "## Compression fidelity", "",
+        "The question here is whether compressed retrieval recovers the first ten IDs from exhaustive retrieval "
+        "in the same vector space. Each query is an original paper vector excluded from both the candidates "
+        "and the cluster aggregates. The entries show mean overlaps and whole-query bootstrap intervals. "
+        "The target requires at least 80% for both papers and ungrouped combined clusters. "
+        "The secondary grouped column measures overlap of representative node IDs.",
+        "",
+        "| Model | Vector receipt | Bytes per compressed row | Papers | Combined clusters | Grouped | Held-out target |",
+        "|---|---|---:|---:|---:|---:|---|",
+    ]
+    for model in ("english", "multilingual", "openai"):
+        file = folder/f"posthoc-semantic-pq-{model}.json"
+        source = folder/f"posthoc-semantic-{model}.json"
+        ready = link(source,"Verified") if source.is_file() else "Pending"
+        label = "OpenAI" if model == "openai" else model.title()
+        if not file.is_file():
+            text.append(f"| {label} | {ready} | — | — | — | — | Pending |")
+            continue
+        evidence = read_json(file)
+        if read_json(source)["vectors_sha256"] != evidence["vectors_sha256"]:
+            raise ValueError("Different vectors were measured")
+        result = evidence["held_out"]["metrics"]
+        status = "Passed" if evidence["passed"] else "Missed"
+        text.append(f"| {link(file,label)} | {ready} | {evidence['m']} | {cell(result['papers'])} | "
+                    f"{cell(result['combined'])} | {cell(result['grouped'])} | {status} |")
+    text += [
+        "",
+        "Each linked benchmark includes development trials, worst misses, eligible counts, grouped and "
+        "current-level controls, filtered and branch controls, per-query IDs, subject coverage and both result lists. "
+        "A model can miss the target even at its widest tested code size. Use full precision for the uncompressed scan. "
+        "See the [independent numerical review](../../../reviews/semantic-numerics.md) for floating-point limits.",
+        "",
+    ]
+    runs = sorted(folder.glob("posthoc-semantic-viewer-*.json"))
+    if runs:
+        text += [
+            "## Browser searches on real data", "",
+            "Times include the visible viewer and first title. The first search can include downloading "
+            "the model and index. These are individual runs, with no speed or relevance guarantee.",
+            "",
+            "| Viewer | Model | Precision | Screen | First query | Second query | Filter change |",
+            "|---|---|---|---|---:|---:|---:|",
+        ]
+        for path in runs:
+            r = read_json(path)
+            screen = "Phone emulation" if r["phone_emulation"] else "Desktop"
+            prefix = f"| {link(path,r['location'])} | {r['model']} | {'Full' if r['full'] else 'Compressed'} | {screen}"
+            if not r["passed"]:
+                text.append(prefix+" | Incomplete | — | — |")
+                continue
+            a, b = r["queries"]
+            text.append(prefix+f" | {a['seconds']:.2f} s | {b['seconds']:.2f} s | {r['filter_seconds']:.2f} s |")
+    text += [
+        "", "No independent relevance judgments are available. No live paid requests were made in these checks.",
+        "",
+        "Rebuild with `uv run --no-sync python scripts/semantic_report.py`. "
+        "See the [build guide](../../../../docs/semantic-indexes.md) for dependencies and commands.", "",
+    ]
+    return "\n".join(text)
+
+
+if __name__ == "__main__":
+    output = ROOT/"reports"/"experiments"/SNAPSHOT/"semantic"/"summary.md"
+    save_bytes(output, report(RESULTS/SNAPSHOT).encode())

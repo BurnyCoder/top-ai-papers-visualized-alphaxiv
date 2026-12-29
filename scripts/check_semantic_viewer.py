@@ -1,0 +1,160 @@
+"""Exercise a released free search through the visible UI and record observed rankings."""
+from contextlib import contextmanager
+import argparse
+import os
+import re
+from threading import Thread
+from time import perf_counter
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright, expect
+
+from atlas.hierarchy import SNAPSHOT
+from atlas.io import LOG, PAGES, RESULTS, ROOT, now, save_json, start_log
+from atlas.semantic_local import prepare, serve
+
+# Qualitative examples fixed before opening the catalog. No reader-supplied text,
+# authorization values, request logs, real paid connections or external uploads.
+QUERIES = {
+    "english": ["recovering 3D surfaces from photographs", "how to forecast the weather"],
+    "multilingual": ["rekonstrukce 3D povrchů z fotografií", "jak předpovídat počasí"],
+}
+
+
+@contextmanager
+def viewer(folder, location):
+    if location != "local":
+        yield PAGES+("all/" if location == "all" else "")
+        return
+    target = folder/"work"/"semantic"/"viewer"
+    mounts = prepare(folder, ROOT/"docs"/"all", target)
+    with serve(target, mounts, 0) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/"
+        finally:
+            server.shutdown()
+
+
+def wait(page, timeout=1_800_000):
+    page.wait_for_function("""() => document.querySelector('#semanticPanel').ariaBusy === 'false'
+        && (document.querySelector('.semantic-item') || document.querySelector('#semanticStatus.semantic-error'))""",
+                           timeout=timeout)
+    if page.locator("#semanticStatus.semantic-error").count():
+        raise ValueError(page.locator("#semanticStatus").inner_text())
+    expect(page.locator(".semantic-section").first.locator(".semantic-open strong").first).to_have_text(
+        re.compile(r"^1\. (?!.*unavailable).+"), timeout=90_000)
+
+
+def top_rows(page):
+    return page.locator(".semantic-section").evaluate_all("""sections=>sections.map(section=>
+      [...section.querySelectorAll(':scope > ol > .semantic-item')].map(item=>({
+        id:Number(item.dataset.result), label:item.querySelector('.semantic-open strong').textContent,
+        details:item.querySelector('.semantic-open small').innerText
+      })))""")
+
+
+def inspect(page, args, folder, name):
+    toggle = page.locator("#semanticToggle")
+    expect(toggle).to_be_visible(timeout=180_000)
+    toggle.click()
+    if args.model != "english":
+        page.locator("#semanticModel").select_option(args.model)
+    if args.full:
+        page.locator("#semanticPrecision").select_option("full")
+    submit = page.locator("#semanticSubmit")
+    expect(submit).to_be_enabled(timeout=60_000)
+    result = dict(size=page.locator("#semanticSize").inner_text(), queries=[])
+    LOG.info("Ready with %s", result["size"])
+    if args.full and args.location == "local":
+        path = folder/"work"/"semantic"/args.model/"vectors.f32"
+        started = perf_counter()
+        page.locator("#semanticFiles").set_input_files(path, timeout=120_000)
+        expect(page.locator("#semanticStatus")).to_contain_text("verified", timeout=1_800_000)
+        result["file_check_seconds"] = perf_counter()-started
+    for i, query in enumerate(QUERIES[args.model]):
+        LOG.info("Submitting %s on device", query)
+        page.locator("#semanticQuery").fill(query)
+        start = perf_counter()
+        submit.click()
+        wait(page)
+        elapsed = perf_counter()-start
+        papers, clusters = top_rows(page)
+        if not papers or not clusters:
+            raise ValueError("Expected both result lists")
+        LOG.info("Query %s -> %s and %s in %.2fs", query, papers[0]["label"], clusters[0]["label"], elapsed)
+        result["queries"].append(dict(text=query, papers=papers, clusters=clusters, seconds=elapsed))
+        if i:
+            continue
+        page.screenshot(path=str(ROOT/"tmp"/f"{name}.png"))
+        page.locator(".semantic-section").last.locator(".semantic-open").first.click()
+        expect(page.locator("#branchBack")).to_be_visible(timeout=30_000)
+        page.locator("#branchBack").click()
+        wait(page)
+        if [[r["id"] for r in section] for section in top_rows(page)] != [
+                [r["id"] for r in section] for section in (papers, clusters)]:
+            raise ValueError("Back did not restore the result lists")
+        result["back_restored"] = True
+        start = perf_counter()
+        page.get_by_role("button", name="More papers", exact=True).click()
+        expect(page.locator(".semantic-section").first.locator("ol > li").nth(len(papers))).to_be_visible(timeout=90_000)
+        result["pagination_seconds"] = perf_counter()-start
+        page.locator("#semanticSettings > summary").click()
+        for value in ("only", "preview", "highlight"):
+            page.locator("#semanticDisplay").select_option(value)
+        page.locator("#semanticSettings > summary").click()
+        start = perf_counter()
+        page.locator("#likes").fill("10")
+        wait(page)
+        result["filter_seconds"] = perf_counter()-start
+        result["filtered"] = top_rows(page)
+        page.locator("#likes").fill("")
+        wait(page)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--location", choices=["local", "root", "all"], default="local")
+    parser.add_argument("--model", choices=QUERIES, default="english")
+    parser.add_argument("--full", action="store_true")
+    parser.add_argument("--phone", action="store_true", help="Emulate a narrow touch screen on this computer")
+    args = parser.parse_args()
+    folder = RESULTS/SNAPSHOT
+    name = "posthoc-semantic-viewer-"+args.location+"-"+args.model+("-full" if args.full else "-compact")
+    if args.phone:
+        name += "-phone"
+    start_log(name)
+    result = dict(snapshot=SNAPSHOT, model=args.model, full=args.full, location=args.location,
+                  phone_emulation=args.phone, started=now(), passed=False)
+    errors, blocked = [], []
+    with viewer(folder, args.location) as url, sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=os.getenv("ATLAS_BROWSER_CHANNEL", "msedge" if os.name == "nt" else "chromium"))
+        try:
+            page = browser.new_page(viewport=dict(width=390, height=844) if args.phone else dict(width=1536, height=960),
+                                    has_touch=args.phone, is_mobile=args.phone)
+            page.set_default_timeout(120_000)
+            def restrict(route):
+                request = route.request
+                host = urlsplit(request.url).hostname
+                if request.method not in ("GET", "HEAD") or (args.location == "local" and host not in ("127.0.0.1", None)):
+                    blocked.append(host)
+                    return route.abort()
+                return route.continue_()
+            page.route("**/*", restrict)
+            page.on("pageerror", lambda e: errors.append(str(e)[:250]))
+            result.update(browser=browser.version, viewport=page.viewport_size, url=url)
+            page.goto(url, wait_until="domcontentloaded")
+            result.update(inspect(page, args, folder, name))
+            result.update(storage=page.evaluate("async()=>navigator.storage.estimate()"))
+            if errors or blocked:
+                raise RuntimeError("Unexpected browser error or blocked network request")
+            result["passed"] = True
+        finally:
+            result.update(finished=now(), page_errors=errors, blocked_hosts=blocked)
+            save_json(folder/(name+".json"), result)
+            browser.close()
+
+
+if __name__ == "__main__":
+    main()

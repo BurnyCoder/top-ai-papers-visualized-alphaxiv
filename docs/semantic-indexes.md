@@ -78,6 +78,18 @@ uv run --with psutil --no-sync python scripts/check_semantic_worker.py --save
 uv run --no-sync python -m pytest -q tests -k semantic
 ```
 
+After installing a complete index, exercise the visible viewer. The default
+uses the local archive. `--location root` and `--location all` test the two
+published entry points. `--full` selects original float32 coordinates and
+`--phone` emulates a small touch screen. This check is restricted to free models.
+Each fresh browser can download the entire selected index, so check the size first.
+
+```powershell
+uv run --no-sync python scripts/check_semantic_viewer.py --model english
+uv run --no-sync python scripts/check_semantic_viewer.py --model multilingual
+uv run --no-sync python scripts/semantic_report.py
+```
+
 For each completed vector build, run its corresponding package stage.
 
 ```powershell
