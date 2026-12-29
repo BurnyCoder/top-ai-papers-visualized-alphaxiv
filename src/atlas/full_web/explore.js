@@ -234,7 +234,7 @@ async function main(){
   function reset(){
     clearTimeout(timer);querySeq++;queryStatus="";matches=null;dismiss();
     for(const id of ["query","topic","subject","year","likes","maxLikes"])el(id).value="";
-    dates.reset();outline.clearSearch();outline.invalidate();topicMenu.close();clearBranch();
+    dates.reset();outline.clearSearch();outline.invalidate();returnTo(0,"reset");
   }
   async function showQuery(text,ticket){
     try{
@@ -273,7 +273,7 @@ async function main(){
     if(queryStatus||row!==undefined&&(!plot.visible[row]||(tree?tree.group(row):plot.groups[row])!==id))return;
     const fromTree=tab==="tree"&&row===undefined;
     if(fromTree&&tree.split===id&&paper===undefined){
-      outline.render(tree,{locate:id});plot.zoomCluster(displayed,undefined,true);return;
+      outline.render(tree,{locate:id});plot.frameCluster(displayed,"fit");return;
     }
     const previous={k:tree?.k,branch:tree?.branch?.id??null,topic:el("topic").value,
       outline:tab==="tree"?outline.snapshot():null,
@@ -285,7 +285,7 @@ async function main(){
       if(previous.tab==="tree"){tab="tree";treeView={locate:id};}
       else tab=tree?.k===n?"papers":"topics";
       tabVisual();el("side").scrollTop=0;filter(true);
-      plot.zoomCluster(displayed,row,fromTree);
+      plot.frameCluster(displayed,fromTree?"fit":"in",row);
       if(paper!==undefined){selectPaper(paper,true);return;}
       if(fromTree){
         el("treeList").querySelector("[aria-current]")?.focus({preventScroll:true});
@@ -294,32 +294,38 @@ async function main(){
     }
     if(tree)hierarchy.navigate(2*n-id,enter);
     else if(!trail.length||previous.topic!==titleFor(id))enter();
-    else plot.zoomCluster(displayed,row);
+    else plot.frameCluster(displayed,"in",row);
   }
-  function returnTo(index,clear=false){
-    const previous=trail[index];
-    if(!previous)return;
+  function returnTo(index,action="back"){
+    const previous=trail[index],clear=action!=="back";
+    if(!previous&&!clear)return;
+    const center=action==="clear"&&tree?.branch&&displayed>0;
     function restore(){
+      // The visible mask still describes the innermost branch, even if the global
+      // cut just changed. Measure it before filter() brings the other papers back.
+      if(center)plot.frameCluster(displayed,"center");
       trail.length=index;dismiss();topicMenu.close();
       tree?.pin(clear?null:previous.branch);
       el("topic").value=clear?"":previous.topic;
       if(!clear&&previous.outline)treeView={restore:previous.outline};
-      tab=previous.tab;tabVisual();filter();
-      if(previous.layout===layout&&previous.camera.spatial===Boolean(plot.spatial))
-        plot.restoreCamera(previous.camera);
-      else plot.fitVisible(displayed);
+      if(previous){tab=previous.tab;tabVisual();}
+      filter();
+      if(previous&&!center){
+        if(previous.layout===layout&&previous.camera.spatial===Boolean(plot.spatial))
+          plot.restoreCamera(previous.camera);
+        else plot.fitVisible(displayed);
+      }
       if(!clear&&previous.sel>=0&&plot.visible[previous.sel])selectPaper(previous.sel);
-      plot.canvas.focus({preventScroll:true});
+      if(previous||center)plot.canvas.focus({preventScroll:true});
     }
-    // Clearing a branch after a manual resolution change keeps the chosen cut.
-    // Back always goes to the saved level, even after an intervening adjustment.
-    if(tree&&(!clear||tree.split))hierarchy.navigate(previous.k,restore,previous.follow);
-    else restore();
+    // Resume automatic resolution at the retained zoom. A manual cut chosen
+    // inside the branch already cleared tree.split and should stay in place.
+    if(previous&&tree&&(!clear||tree.split)){
+      const k=center&&previous.follow?hierarchy.automatic():previous.k;
+      hierarchy.navigate(k,restore,previous.follow);
+    }else restore();
   }
-  function clearBranch(){
-    if(trail.length){returnTo(0,true);return;}
-    tree?.pin(null);dismiss();filter();
-  }
+  const clearBranch=()=>returnTo(0,"clear");
   back.onclick=()=>returnTo(trail.length-1);
   function topicButton(t){
     const b=button("","topic-row",()=>pickTopic(t.id)),sw=node("i",undefined,"topic-swatch");

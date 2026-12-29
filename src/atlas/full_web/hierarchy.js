@@ -131,5 +131,5 @@ export function installHierarchy(url,api,plot,changed){
     }catch(error){status(error.message,start);}
   }
   const navigate=(k,visit,follow=false)=>schedule(clamp(k),0,{visit,follow});
-  return {start,zoom,manual,navigate,cancelVisit};
+  return {start,zoom,manual,navigate,cancelVisit,automatic};
 }
