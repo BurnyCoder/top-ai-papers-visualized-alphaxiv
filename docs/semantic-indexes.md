@@ -93,6 +93,13 @@ uv run --with psutil --no-sync python scripts/check_semantic_viewer.py --model m
 uv run --no-sync python scripts/semantic_report.py
 ```
 
+For the optional original-model path, run
+`uv run --no-sync python scripts/check_semantic_archive.py`. Add
+`--location root` to test the public map. The script uses a reserved host
+intercepted by Playwright, blocks outgoing POST requests and supplies one
+archived paper vector. It tests consent, changing the ranking, and disconnect
+with the real compressed index. It does not test a live provider or billing.
+
 For each completed vector build, run its corresponding package stage.
 
 ```powershell

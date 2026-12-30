@@ -125,6 +125,17 @@ def report(folder: Path):
             peak = f"{rss/1e9:.2f} GB" if rss else "—"
             text.append(prefix+f" | {duration:.1f} s | {a['seconds']:.2f} s | {b['seconds']:.2f} s | "
                         f"{r['filter_seconds']:.2f} s | {np.median(warm):.2f} ({min(warm):.2f}–{max(warm):.2f}) s | {peak} |")
+    archive = sorted(folder.glob("posthoc-semantic-archive-*.json"))
+    if archive:
+        text += ["", "## Original model with a simulated connection", "",
+                 "The browser receives an archived paper vector in place of a live provider response. "
+                 "The check requires consent and verifies that the compressed index retrieves that same row "
+                 "first. Changing cluster ranking should reuse the vector. The full index is only checked "
+                 "for availability in the selector. No live account or billing transaction was tested.", ""]
+        for path in archive:
+            data = read_json(path)
+            outcome = "Passed" if data["passed"] else "Incomplete"
+            text.append(f"- {link(path, data['location'])} · {outcome} · {data['mock_requests']} intercepted request(s)")
     text += [
         "", "No independent relevance judgments are available. No live paid requests were made in these checks.",
         "",

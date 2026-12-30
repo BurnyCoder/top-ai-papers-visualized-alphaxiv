@@ -43,6 +43,12 @@ The index time includes a pause and resume where possible, or verification of a 
 | [local](../../../../results/2026-11-30-all/posthoc-semantic-viewer-local-english-full.json) | english | Full | Desktop | 724.8 s | 266.64 s | 135.27 s | 2.91 s | 229.00 (105.19–352.81) s | 2.23 GB |
 | [root](../../../../results/2026-11-30-all/posthoc-semantic-viewer-root-english-compact.json) | english | Compressed | Desktop | 69.2 s | 43.39 s | 21.25 s | 2.83 s | 20.49 (20.36–20.63) s | 2.78 GB |
 
+## Original model with a simulated connection
+
+The browser receives an archived paper vector in place of a live provider response. The check requires consent and verifies that the compressed index retrieves that same row first. Changing cluster ranking should reuse the vector. The full index is only checked for availability in the selector. No live account or billing transaction was tested.
+
+- [local](../../../../results/2026-11-30-all/posthoc-semantic-archive-local.json) · Passed · 1 intercepted request(s)
+
 No independent relevance judgments are available. No live paid requests were made in these checks.
 
 Rebuild with `uv run --no-sync python scripts/semantic_report.py`. See the [build guide](../../../../docs/semantic-indexes.md) for dependencies and commands.

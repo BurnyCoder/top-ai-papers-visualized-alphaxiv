@@ -1,0 +1,61 @@
+{
+  "location": "local",
+  "started": "2026-12-30T01:14:58+00:00",
+  "snapshot": "2026-11-30-all",
+  "query_row": 2951198,
+  "provider": "Playwright mock returning an archived vector",
+  "passed": true,
+  "full_offer": "43.07 GB index · Search downloads missing files · Full scan per query",
+  "compressed_offer": "1.38 GB index · Search downloads missing files · Approximate ranking",
+  "pause_seconds": 0.30372360000910703,
+  "partial": "1.38 GB index · 29 MB saved · Search downloads missing files · Approximate ranking",
+  "download_seconds": 30.524719599998207,
+  "papers": [
+    {
+      "id": 2951198,
+      "label": "1. Leptogenesis and the Small-Angle MSW Solution",
+      "details": "0.881 similarity · hep-ph/9909477"
+    },
+    {
+      "id": 2821263,
+      "label": "Paper #2821263",
+      "details": "0.747 similarity"
+    },
+    {
+      "id": 2829630,
+      "label": "Paper #2829630",
+      "details": "0.725 similarity"
+    }
+  ],
+  "clusters": [
+    {
+      "id": 4080703,
+      "label": "1. leptogenesis · msw · small angle",
+      "details": "leptogenesis · msw · small angle › #4080703\n2 of 2 eligible · 0.033 fusion score\nOverall #1 · Closest papers #1"
+    },
+    {
+      "id": 6398604,
+      "label": "2. leptogenesis · neutrino · neutrino masses",
+      "details": "leptogenesis · neutrino · neutrino masses › #6398604\n12 of 12 eligible · 0.028 fusion score\nOverall #2 · Closest papers #25"
+    },
+    {
+      "id": 6864329,
+      "label": "3. leptogenesis · thermal leptogenesis · neutrino",
+      "details": "leptogenesis · resonant · thermal leptogenesis › #6864329\n53 of 53 eligible · 0.028 fusion score\nOverall #5 · Closest papers #21"
+    },
+    {
+      "id": 6518449,
+      "label": "4. leptogenesis · neutrino · neutrino masses",
+      "details": "leptogenesis · neutrino · baryogenesis › #6518449\n16 of 16 eligible · 0.028 fusion score\nOverall #3 · Closest papers #25"
+    },
+    {
+      "id": 6977544,
+      "label": "5. leptogenesis · neutrino · seesaw",
+      "details": "leptogenesis mechanism › #6977544\n494 of 494 eligible · 0.028 fusion score\nOverall #19 · Closest papers #7"
+    }
+  ],
+  "browser": "159.0.4402.78",
+  "finished": "2026-12-30T01:16:34+00:00",
+  "mock_requests": 1,
+  "blocked_hosts": []
+}
