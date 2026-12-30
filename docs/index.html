@@ -17,8 +17,8 @@
   <meta name="twitter:image" content="https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/images/multiscale-social.png">
   <meta name="twitter:image:alt" content="One tree for 3,502,876 alphaXiv papers. The 10 broad clusters clockwise from the right are Large Language Models, optimal control, Wireless communication networks, cell differentiation, quantum field theory, galaxy clusters, spin dynamics in graphene, discontinuous Galerkin methods, Graphs of bounded degree, Jacob&#x27;s ladders. Each inset highlights its field on the same UMAP. The tree shows 250 topics. Zoom to 25,000 topics or use the slider for individual papers.">
   <link rel="icon" href="data:,"><link rel="stylesheet" href="atlas.css?v=6d3dd1ac92dd"><link rel="stylesheet" href="full.css?v=bd0e64e114cc">
-  <link rel="stylesheet" href="semantic.css?v=ebbcf5ed0a05">
-  <script type="module" src="explore.js?v=af3ba84c8693"></script>
+  <link rel="stylesheet" href="semantic.css?v=b0fd4a8acbca">
+  <script type="module" src="explore.js?v=6fa7a21deca0"></script>
 </head><body>
   <header class="mast"><div class="wrap top"><a class="brand" href="../" aria-label="Paper Atlas home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Paper Atlas</a>
     <nav aria-label="Research resources">
@@ -36,9 +36,7 @@
     </div><span class="snapshot" id="stamp"></span></div>
     <section class="toolbar" aria-label="Search and filters">
       <div class="search">
-        <div class="lookup-heading"><label for="query">Search papers</label>
-          <button type="button" id="semanticToggle" aria-expanded="false" aria-controls="semanticSearch" hidden>Semantic search</button>
-        </div>
+        <label for="query">Search papers</label>
         <input type="search" id="query" autocomplete="off" placeholder="Title, author or paper ID">
       </div>
       <div id="topicPicker" class="topic-picker">
@@ -61,7 +59,7 @@
     </section>
     <section id="semanticSearch" aria-label="Semantic search" hidden>
       <form id="semanticForm" role="search" aria-label="Search by meaning">
-        <label class="semantic-question">Research question or idea
+        <label class="semantic-question">Semantic search
           <input type="search" id="semanticQuery" autocomplete="off" required placeholder="How do language models remember facts?">
         </label>
         <label>Search model<select id="semanticModel">

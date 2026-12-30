@@ -1,8 +1,8 @@
 # Find nearby papers and clusters
 
 On the [All papers map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/),
-select **Hierarchy**, then **Semantic search** above the ordinary paper lookup.
-The control appears after the tree loads in an edition with an installed index.
+select **Hierarchy**. The **Semantic search** field appears directly below the
+filters when the tree loads in an edition with an installed index.
 Ask a question such as *How can photographs be used to reconstruct a 3D surface?*
 and press **Search**. Keep the ordinary lookup for a specific title, author or ID.
 

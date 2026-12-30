@@ -45,7 +45,7 @@ def check(location, full):
             page.set_default_timeout(180_000)
             page.route("**/*", intercept)
             page.goto(url, wait_until="domcontentloaded")
-            page.locator("#semanticToggle").click()
+            expect(page.locator("#semanticQuery")).to_be_visible()
             page.locator("#semanticModel").select_option("openai")
             page.locator("#semanticPrecision").select_option("full")
             expect(page.locator("#semanticSize")).to_contain_text("Full scan")

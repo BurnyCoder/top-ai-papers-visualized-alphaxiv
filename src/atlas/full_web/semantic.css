@@ -1,14 +1,7 @@
 /* Keep the literal lookup and the independently submitted research question separate. */
-.lookup-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap;
-  gap:0 6px; margin-bottom:3px; font:650 11px/1.45 system-ui; }
-#semanticToggle { border:0; color:var(--teal); background:none; padding:0; }
-#semanticToggle::before { content:"＋"; margin-right:3px; }
-#semanticToggle[aria-expanded=true]::before { content:"−"; }
-#semanticToggle.returning::before { content:"←"; }
-#semanticToggle:hover { text-decoration:underline; }
 #semanticSearch { margin:-3px 0 14px; padding:12px 15px; border:1px solid #b7cfc2;
   border-left:3px solid var(--teal); background:#edf4ed; border-radius:6px; font-size:12px; }
-#semanticSearch [hidden],#semanticPanel[hidden],#semanticTab[hidden],#semanticToggle[hidden] { display:none; }
+#semanticSearch [hidden],#semanticPanel[hidden],#semanticTab[hidden] { display:none; }
 #semanticForm,.semantic-grid { display:grid; gap:9px 12px; align-items:end; }
 #semanticForm { grid-template-columns:minmax(210px,1fr) minmax(138px,auto) auto auto auto; }
 .semantic-grid { grid-template-columns:repeat(6,minmax(0,1fr)); margin:10px 0; }

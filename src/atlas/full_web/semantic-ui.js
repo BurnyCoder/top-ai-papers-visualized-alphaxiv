@@ -18,7 +18,7 @@ const maps=()=>({display:value("Display"),matches:value("Matches"),
   papers:limit("Papers"),clusters:limit("Clusters")});
 
 export function installSemantic({tree,edition,catalog,plot,labels,eligible,activate,refresh,open,level}){
-  const form=el("Form"),status=el("Status"),files=el("Files"),toggle=el("Toggle");
+  const form=el("Form"),status=el("Status"),files=el("Files");
   let task,generation=0,infoGeneration=0,ready=false,authorized=false;
   let query="",key="",pages=pageSizes(),active=false;
   const client=new SemanticClient({tree,edition,catalog,onProgress:text=>{if(task)status.textContent=text;}});
@@ -170,15 +170,11 @@ export function installSemantic({tree,edition,catalog,plot,labels,eligible,activ
       run("search");
     else{current.map=map;refresh();}
   }
-  function setOpen(show){
-    // https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/
-    toggle.setAttribute("aria-expanded",String(show));el("Search").hidden=el("Tab").hidden=!show;
-  }
   function reset(){
-    clear();setOpen(false);form.reset();files.value="";
+    clear();el("Tab").hidden=true;form.reset();files.value="";
     for(const id of ["Mode","View","Centroid","Display","Matches"])el(id).selectedIndex=0;
     for(const id of ["Papers","Clusters"])el(id).value=el(id).defaultValue;
-    el("Settings").open=false;explain();client.clear();++infoGeneration;
+    el("Settings").open=false;explain();client.clear();checkIndex();
   }
   el("Connection").addEventListener("connectionchange",event=>{
     authorized=event.detail.authorized;
@@ -187,16 +183,13 @@ export function installSemantic({tree,edition,catalog,plot,labels,eligible,activ
     busy(Boolean(task));
   });
   setupConnection(el("Connection"));
-  toggle.onclick=()=>{
-    if(!el("Search").hidden){clear();setOpen(false);activate(false);return;}
-    clear();setOpen(true);activate(true);checkIndex();el("Query").focus();
-  };
+  checkIndex();
   form.onsubmit=event=>{
     event.preventDefault();
     if(!ready||task||el("Submit").disabled)return;
     const text=value("Query").trim();
     if(!text){el("Query").focus();notice("Enter a question or research idea.");return;}
-    clear("Searching…");pages=pageSizes();activate(true);query=text;run("search",true);
+    clear("Searching…");pages=pageSizes();el("Tab").hidden=false;activate();query=text;run("search",true);
   };
   el("Cancel").onclick=()=>{
     stop();query=key="";display.empty("Search canceled.");refresh();
@@ -225,9 +218,8 @@ export function installSemantic({tree,edition,catalog,plot,labels,eligible,activ
     },
     capture(){
       const saved={...display.capture(),scope:value("Scope")};
-      setOpen(false);
       return saved;
     },
-    restore(saved){setOpen(true);display.restore(saved);},
+    restore(saved){display.restore(saved);},
   };
 }

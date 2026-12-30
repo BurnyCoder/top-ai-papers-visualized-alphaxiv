@@ -236,9 +236,6 @@ async function main(){
       for(let i=0;i<n;i++){const yes=plot.live[i]&&active(i);plot.visible[i]=yes?1:0;if(yes)displayed++;}
     }
     back.hidden=!trail.length;
-    const saved=trail.some(entry=>entry.search);
-    el("semanticToggle").textContent=saved?"Search results":"Semantic search";
-    el("semanticToggle").classList.toggle("returning",saved);
     el("clearBranch").hidden=!tree?.branch;
     if(tree?.branch)el("clearBranch").textContent="Within "+tree.branch.name+" ×";
     clearHighlight.hidden=!plot.retained;
@@ -588,35 +585,38 @@ async function main(){
     dismiss();filter(true);
   },api);
   el("clearBranch").onclick=clearBranch;
-  // Keep the search modules and provider controls out of the initial map load.
-  const semanticToggle=el("semanticToggle");
-  semanticToggle.addEventListener("click",async event=>{
-    const saved=trail.findIndex(entry=>entry.search);
-    if(saved>=0){event.stopImmediatePropagation();returnTo(saved);return;}
-    if(semantic||!tree)return;
-    semanticToggle.disabled=true;
+  // Show the form with the hierarchy. Large search assets still require a reader action.
+  let installingSearch=false;
+  async function showSearch(){
+    if(installingSearch||semantic||!tree||!edition.semantic)return;
+    installingSearch=true;
     try{
       const {installSemantic}=await import("./semantic-ui.js");
       if(!tree)return;
       semantic=installSemantic({tree,edition,catalog:api,plot,labels,
         eligible:{includes:metadataMatch,signature:()=>[el("subject").value,year,min,max,...validDates]},
-        activate:show=>showTab(show?"semantic":"tree"),refresh:()=>filter(true),
+        activate:()=>{
+          // A new query in a result's branch supersedes its saved search.
+          for(const entry of trail)if(entry.search){delete entry.search;entry.tab="tree";}
+          showTab("semantic");
+        },refresh:()=>filter(true),
         open:(id,target)=>{
           target.focus({preventScroll:true});
           if(id<tree.n)selectPaper(id,true);else openCluster(id);
         },
         level:k=>hierarchy.manual(k)});
-      semanticToggle.onclick();
+      el("semanticSearch").hidden=false;
     }catch(error){el("cutMessage").textContent="Could not open semantic search. "+error.message;}
-    finally{semanticToggle.disabled=false;}
-  });
+    finally{installingSearch=false;}
+  }
   function changeCut(next,pick){
     const single=next?.k===n;
     topicMenu.close();
     if(tree!==next)trail.length=0;
     if(tree!==next||single)el("topic").value="";
     tree=next;
-    semanticToggle.hidden=!tree||!edition.semantic;
+    el("semanticSearch").hidden=!tree||!semantic;
+    if(tree)showSearch();
     if(!tree){semantic?.reset();if(tab==="semantic")tab="topics";}
     el("modeLabel").textContent=tree?"Multiscale clustering":"Original HDBSCAN topics";
     el("subtitle").textContent=tree?
@@ -646,7 +646,10 @@ async function main(){
     dismiss();tab=next;tabVisual();
     if(switching)filter(true);else renderList();
   }
-  el("semanticTab").onclick=()=>showTab("semantic");
+  el("semanticTab").onclick=()=>{
+    const saved=trail.findIndex(entry=>entry.search);
+    if(saved>=0)returnTo(saved);else showTab("semantic");
+  };
   el("treeTab").onclick=()=>showTab("tree");
   el("paperTab").onclick=()=>showTab("papers");
   el("topicTab").onclick=()=>showTab("topics");

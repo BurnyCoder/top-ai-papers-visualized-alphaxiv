@@ -1,7 +1,7 @@
 # Paper Atlas · Multiscale clustering of alphaXiv papers
 
 **[Find papers and clusters by meaning](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)**.
-Open **Semantic search** above the paper lookup on the All papers hierarchy.
+Enter a question in **Semantic search** below the filters on the All papers hierarchy.
 Try *recovering 3D surfaces from photographs*. Search starts in your current
 branch with your filters. The map highlights matching papers and clusters.
 
