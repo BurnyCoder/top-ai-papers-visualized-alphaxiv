@@ -1,6 +1,6 @@
 # Semantic search connections
 
-Open **Semantic search** on the All papers hierarchy and enter an idea. English search is free by default. Choose multilingual for a question in another language. Both run in your browser and keep your query on the device. Neither needs a login. Availability also depends on the matching paper index. Ordinary keyword search remains usable if an index or model is unavailable.
+Enter an idea in **Semantic search** below the filters on the All papers hierarchy. English search is free by default. Choose multilingual for a question in another language. Both run in your browser and keep your query on the device. Neither needs a login. Availability also depends on the matching paper index. Ordinary keyword search remains usable if an index or model is unavailable.
 
 | Selection | Where the query goes | Who pays for inference |
 | --- | --- | --- |

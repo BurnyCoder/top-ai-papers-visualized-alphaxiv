@@ -100,9 +100,7 @@ def repeat(page, result, public):
 
 
 def inspect(page, args, folder, name):
-    toggle = page.locator("#semanticToggle")
-    expect(toggle).to_be_visible(timeout=180_000)
-    toggle.click()
+    expect(page.locator("#semanticQuery")).to_be_visible(timeout=180_000)
     if args.model != "english":
         page.locator("#semanticModel").select_option(args.model)
     if args.full:

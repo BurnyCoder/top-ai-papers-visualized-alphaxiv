@@ -55,7 +55,9 @@ def _open(page, url, *, setup=None):
     _show(page, url)
     if setup:
         setup(page)
-    page.locator("#semanticToggle").click()
+    expect(page.get_by_role("searchbox", name="Semantic search")).to_be_visible()
+    expect(page.locator("#semanticSubmit")).to_be_enabled()
+    expect(page.locator("#semanticTab")).to_be_hidden()
     page.locator("#semanticQuery").fill("wave propagation")
     expect(page.locator("#semanticSize")).to_contain_text("100 MB")
     assert page.evaluate("window.calls") == []
@@ -98,6 +100,7 @@ def test_semantic_results_and_navigation(hierarchy_url, viewer):
     expect(page.locator("#treePreview")).to_contain_text("Shared name")
     first.locator(".semantic-open").first.click()
     expect(page.locator("#clearBranch")).to_contain_text("Shared name")
+    expect(page.locator("#semanticQuery")).to_be_visible()
     page.locator("#branchBack").click()
     expect(first.locator(".semantic-open").first).to_be_focused()
     expect(page.locator('#semanticPanel [data-result="72"]')).to_be_visible()
@@ -109,8 +112,11 @@ def test_semantic_results_and_navigation(hierarchy_url, viewer):
     expect(paper).to_be_focused()
     assert page.evaluate("window.calls.length") == 1
     page.locator("#topicMode").select_option("original")
-    expect(page.locator("#semanticToggle")).to_be_hidden()
+    expect(page.locator("#semanticSearch")).to_be_hidden()
     expect(page.locator("#semanticPanel")).to_be_hidden()
+    page.locator("#topicMode").select_option("hierarchy")
+    expect(page.locator("#semanticQuery")).to_be_visible()
+    expect(page.locator("#semanticSubmit")).to_be_enabled()
 
 
 def test_semantic_scope_and_stale_response(hierarchy_url, viewer):
@@ -162,6 +168,8 @@ def test_semantic_scope_and_stale_response(hierarchy_url, viewer):
     assert page.evaluate("window.calls.filter(call=>call.model==='openai').length") == 1
     page.locator("#reset").click()
     expect(page.locator("#semanticPanel")).to_be_hidden()
+    expect(page.locator("#semanticQuery")).to_be_visible()
+    expect(page.locator("#semanticSubmit")).to_be_enabled()
     expect(page.locator("#count")).to_have_text(re.compile("48 visible"))
 
 

@@ -89,7 +89,7 @@ def test_real_search_pipeline_with_synthetic_encoder(tmp_path, viewer):
             page.on("request", lambda r: requests.append(r.url))
             root = f"http://127.0.0.1:{server.server_port}/"
             _show(page, root)
-            page.locator("#semanticToggle").click()
+            expect(page.locator("#semanticQuery")).to_be_visible()
             page.locator("#semanticQuery").fill("light scattering")
             expect(page.locator("#semanticSubmit")).to_be_enabled()
             # Empty membership must not load a model, index or lower hierarchy.

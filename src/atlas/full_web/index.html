@@ -36,9 +36,7 @@
     </div><span class="snapshot" id="stamp"></span></div>
     <section class="toolbar" aria-label="Search and filters">
       <div class="search">
-        <div class="lookup-heading"><label for="query">Search papers</label>
-          <button type="button" id="semanticToggle" aria-expanded="false" aria-controls="semanticSearch" hidden>Semantic search</button>
-        </div>
+        <label for="query">Search papers</label>
         <input type="search" id="query" autocomplete="off" placeholder="Title, author or paper ID">
       </div>
       <div id="topicPicker" class="topic-picker">
@@ -61,7 +59,7 @@
     </section>
     <section id="semanticSearch" aria-label="Semantic search" hidden>
       <form id="semanticForm" role="search" aria-label="Search by meaning">
-        <label class="semantic-question">Research question or idea
+        <label class="semantic-question">Semantic search
           <input type="search" id="semanticQuery" autocomplete="off" required placeholder="How do language models remember facts?">
         </label>
         <label>Search model<select id="semanticModel">
