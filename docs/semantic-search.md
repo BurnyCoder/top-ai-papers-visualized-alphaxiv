@@ -26,7 +26,8 @@ an unused index, or open existing full-precision files. Private windows can have
 [different limits](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria).
 In a [temporary Edge test session](../results/2026-11-30-all/posthoc-semantic-viewer-all-english-full.json)
 the full English transfer stopped with a storage error. Some verified blocks may
-remain in that session. Closing a private window can discard them.
+remain in that session. Closing a private window can discard them. The same test
+[completed with a fresh disk-backed profile](../results/2026-11-30-all/posthoc-semantic-viewer-all-english-full-profile.json).
 
 **Full precision** scans all original float32 coordinates for the selected model.
 You can choose an existing ordered matrix or every matching shard under **Open
@@ -99,3 +100,5 @@ keyboard focus or tap the preview control to inspect a result.
 For the methods, see the [retrieval protocol](../reports/posthoc/2026-12-29-semantic-search.md),
 [measured checks](../reports/experiments/2026-11-30-all/semantic/summary.md) and
 [index build and local serving instructions](semantic-indexes.md).
+The [release review](../reports/reviews/semantic-delivery.md) explains the limits
+of these measurements.

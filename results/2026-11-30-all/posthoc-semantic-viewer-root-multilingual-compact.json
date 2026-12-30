@@ -1,0 +1,197 @@
+{
+  "snapshot": "2026-11-30-all",
+  "model": "multilingual",
+  "full": false,
+  "location": "root",
+  "phone_emulation": false,
+  "started": "2026-12-30T02:29:57+00:00",
+  "passed": true,
+  "host": {
+    "os": "Windows",
+    "release": "11",
+    "arch": "AMD64",
+    "cpu": "AMD Ryzen 7 260 w/ Radeon 780M Graphics",
+    "logicalCpus": 16,
+    "memoryBytes": 33617727488
+  },
+  "browser": "159.0.4402.78",
+  "viewport": {
+    "width": 1536,
+    "height": 960
+  },
+  "url": "https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/",
+  "disk_profile": false,
+  "initial_storage": {
+    "quota": 10737418240,
+    "usage": 0,
+    "usageDetails": {}
+  },
+  "size": "701 MB index · ~136 MB model + ~30 MB runtime on first use · Search downloads missing files · Approximate ranking",
+  "queries": [
+    {
+      "text": "rekonstrukce 3D povrchů z fotografií",
+      "papers": [
+        {
+          "id": 636375,
+          "label": "1. SF3D: Stable Fast 3D Mesh Reconstruction with UV-unwrapping and\n  Illumination Disentanglement",
+          "details": "0.863 similarity · 2408.00653"
+        },
+        {
+          "id": 562507,
+          "label": "2. 3DFIRES: Few Image 3D REconstruction for Scenes with Hidden Surface",
+          "details": "0.859 similarity · 2403.08768"
+        },
+        {
+          "id": 180985,
+          "label": "3. Pose Invariant 3D Face Reconstruction",
+          "details": "0.858 similarity · 1811.05295"
+        }
+      ],
+      "clusters": [
+        {
+          "id": 6755696,
+          "label": "1. face · 3d face · reconstruction",
+          "details": "face · 3d face · reconstruction › #6755696\n49 of 49 eligible · 0.026 fusion score\nOverall #6 · Closest papers #32"
+        },
+        {
+          "id": 6902487,
+          "label": "2. mesh · reconstruction · multi view",
+          "details": "mesh · reconstruction · multi view › #6902487\n47 of 47 eligible · 0.026 fusion score\nOverall #4 · Closest papers #38"
+        },
+        {
+          "id": 6884173,
+          "label": "3. face · 3d face · reconstruction",
+          "details": "face · 3d · 3d face › #6884173\n95 of 95 eligible · 0.025 fusion score\nOverall #10 · Closest papers #31"
+        },
+        {
+          "id": 6752331,
+          "label": "4. reconstruction · multi view · view",
+          "details": "reconstruction · rendering · multi view › #6752331\n34 of 34 eligible · 0.025 fusion score\nOverall #7 · Closest papers #38"
+        },
+        {
+          "id": 6936378,
+          "label": "5. face · 3d · reconstruction",
+          "details": "face · 3d · reconstruction › #6936378\n214 of 214 eligible · 0.024 fusion score\nOverall #22 · Closest papers #24"
+        }
+      ],
+      "seconds": 56.71614160000172
+    },
+    {
+      "text": "jak předpovídat počasí",
+      "papers": [
+        {
+          "id": 392791,
+          "label": "1. Predicting Tornadoes days ahead with Machine Learning",
+          "details": "0.850 similarity · 2208.05855"
+        },
+        {
+          "id": 731699,
+          "label": "2. GraphDOP: Towards skilful data-driven medium-range weather forecasts learnt and initialised directly from observations",
+          "details": "0.846 similarity · 2412.15687"
+        },
+        {
+          "id": 3016030,
+          "label": "3. Year-ahead Prediction of Hurricane Season Sea Surface Temperature in the Tropical Atlantic",
+          "details": "0.845 similarity · physics/0606185"
+        }
+      ],
+      "clusters": [
+        {
+          "id": 6993271,
+          "label": "1. precipitation forecasting",
+          "details": "weather and climate modeling › #6993271\n536 of 536 eligible · 0.027 fusion score\nOverall #9 · Closest papers #19"
+        },
+        {
+          "id": 6998744,
+          "label": "2. weather forecasting",
+          "details": "weather forecasting › #6998744\n1,744 of 1,744 eligible · 0.027 fusion score\nOverall #13 · Closest papers #15"
+        },
+        {
+          "id": 6987239,
+          "label": "3. weather forecasting",
+          "details": "weather forecasting › #6987239\n515 of 515 eligible · 0.026 fusion score\nOverall #11 · Closest papers #22"
+        },
+        {
+          "id": 6906337,
+          "label": "4. rainfall · forecasting · prediction",
+          "details": "Monsoon rainfall forecasting › #6906337\n94 of 94 eligible · 0.025 fusion score\nOverall #5 · Closest papers #39"
+        },
+        {
+          "id": 7004059,
+          "label": "5. global precipitation forecasts",
+          "details": "weather forecasting › #7004059\n5,417 of 5,417 eligible · 0.025 fusion score\nOverall #31 · Closest papers #9"
+        }
+      ],
+      "seconds": 23.27097599999979
+    }
+  ],
+  "pause_seconds": 0.21280779999506194,
+  "partial": "701 MB index · 29 MB saved · ~136 MB model + ~30 MB runtime on first use · Search downloads missing files · Approximate ranking",
+  "download_seconds": 98.23327199999767,
+  "back_restored": true,
+  "pagination_seconds": 0.5831800000014482,
+  "filter_seconds": 2.7312546000030125,
+  "filtered": [
+    [
+      {
+        "id": 636375,
+        "label": "1. SF3D: Stable Fast 3D Mesh Reconstruction with UV-unwrapping and\n  Illumination Disentanglement",
+        "details": "0.863 similarity · 2408.00653"
+      },
+      {
+        "id": 2376065,
+        "label": "Paper #2376065",
+        "details": "0.852 similarity"
+      },
+      {
+        "id": 236794,
+        "label": "Paper #236794",
+        "details": "0.852 similarity"
+      }
+    ],
+    [
+      {
+        "id": 7004655,
+        "label": "1. 3D Gaussian Splatting",
+        "details": "3D Gaussian Splatting › #7004655\n2,230 of 9,532 eligible · 0.020 fusion score\nOverall #112 · Closest papers #10"
+      },
+      {
+        "id": 6967032,
+        "label": "2. 3D scene generation",
+        "details": "3D scene reconstruction › #6967032\n62 of 120 eligible · 0.020 fusion score\nOverall #45 · Closest papers #38"
+      },
+      {
+        "id": 6152994,
+        "label": "3. face · 3d face · reconstruction",
+        "details": "face · 3d face · 3d › #6152994\n1 of 6 eligible · 0.020 fusion score\nOverall #27 · Closest papers #63"
+      },
+      {
+        "id": 6968437,
+        "label": "4. 3D face reconstruction",
+        "details": "3D face reconstruction › #6968437\n23 of 309 eligible · 0.020 fusion score\nOverall #18 · Closest papers #88"
+      },
+      {
+        "id": 7002399,
+        "label": "5. 3D object generation",
+        "details": "Neural Radiance Fields › #7002399\n536 of 2,547 eligible · 0.019 fusion score\nOverall #84 · Closest papers #20"
+      }
+    ]
+  ],
+  "warm_seconds": [
+    22.555825799994636,
+    22.564254700002493
+  ],
+  "repeated_offline": true,
+  "storage": {
+    "quota": 11602602270,
+    "usage": 865184030,
+    "usageDetails": {
+      "caches": 164199616,
+      "fileSystem": 700984414
+    }
+  },
+  "sampled_browser_rss_bytes": 3416043520,
+  "finished": "2026-12-30T02:34:23+00:00",
+  "page_errors": [],
+  "blocked_hosts": []
+}
