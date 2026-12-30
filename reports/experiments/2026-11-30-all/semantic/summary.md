@@ -79,8 +79,9 @@ These fixed examples show what each model retrieved. The first result can be nar
 
 The browser receives an archived paper vector in place of a live provider response. The check requires consent and verifies that the selected index retrieves that same row first. Changing cluster ranking should reuse the vector. Full checks use the local matrix and block network requests for NPY files. No live account or billing transaction was tested.
 
-- [local](../../../../results/2026-11-30-all/posthoc-semantic-archive-local.json) · Compressed · Passed · Intercepted requests · 1
-- [root](../../../../results/2026-11-30-all/posthoc-semantic-archive-root.json) · Compressed · Passed · Intercepted requests · 1
+- [local](../../../../results/2026-11-30-all/posthoc-semantic-archive-local.json) · Compressed · Passed · Intercepted requests 1
+- [root](../../../../results/2026-11-30-all/posthoc-semantic-archive-root-full.json) · Full, local NPY · Passed · Intercepted requests 1 · File verification 14.9 min · Query 21.5 min
+- [root](../../../../results/2026-11-30-all/posthoc-semantic-archive-root.json) · Compressed · Passed · Intercepted requests 1
 
 No independent relevance judgments are available. No live paid requests were made in these checks.
 

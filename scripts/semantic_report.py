@@ -194,8 +194,12 @@ def report(folder: Path):
             data = read_json(path)
             outcome = "Passed" if data["passed"] else "Incomplete"
             kind = "Full, local NPY" if data.get("full") else "Compressed"
+            timings = ""
+            if data.get("file_check_seconds") and data.get("query_seconds"):
+                timings = (f" · File verification {data['file_check_seconds']/60:.1f} min"
+                           f" · Query {data['query_seconds']/60:.1f} min")
             text.append(f"- {link(path, data['location'])} · {kind} · {outcome} · "
-                        f"Intercepted requests · {data['mock_requests']}")
+                        f"Intercepted requests {data['mock_requests']}{timings}")
     text += [
         "", "No independent relevance judgments are available. No live paid requests were made in these checks.",
         "",

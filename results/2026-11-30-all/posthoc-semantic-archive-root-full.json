@@ -1,0 +1,60 @@
+{
+  "location": "root",
+  "started": "2026-12-30T02:06:36+00:00",
+  "snapshot": "2026-11-30-all",
+  "query_row": 2951198,
+  "full": true,
+  "provider": "Playwright mock returning an archived vector",
+  "passed": true,
+  "full_offer": "43.07 GB index · Search downloads missing files · Full scan per query",
+  "file_check_seconds": 891.8115992999956,
+  "query_seconds": 1289.4366829000064,
+  "papers": [
+    {
+      "id": 2951198,
+      "label": "1. Leptogenesis and the Small-Angle MSW Solution",
+      "details": "1.000 similarity · hep-ph/9909477"
+    },
+    {
+      "id": 2821263,
+      "label": "2. The Neutrino Mass Window for Baryogenesis",
+      "details": "0.815 similarity · hep-ph/0302092"
+    },
+    {
+      "id": 2829630,
+      "label": "3. Baryon Asymmetry and Neutrino Mixing",
+      "details": "0.794 similarity · hep-ph/9608308"
+    }
+  ],
+  "clusters": [
+    {
+      "id": 4080703,
+      "label": "1. leptogenesis · msw · small angle",
+      "details": "leptogenesis · msw · small angle › #4080703\n2 of 2 eligible · 0.033 fusion score\nOverall #1 · Closest papers #1"
+    },
+    {
+      "id": 6398604,
+      "label": "2. leptogenesis · neutrino · neutrino masses",
+      "details": "leptogenesis · neutrino · neutrino masses › #6398604\n12 of 12 eligible · 0.031 fusion score\nOverall #3 · Closest papers #7"
+    },
+    {
+      "id": 6518449,
+      "label": "3. leptogenesis · neutrino · neutrino masses",
+      "details": "leptogenesis · neutrino · baryogenesis › #6518449\n16 of 16 eligible · 0.031 fusion score\nOverall #4 · Closest papers #7"
+    },
+    {
+      "id": 6864329,
+      "label": "4. leptogenesis · thermal leptogenesis · neutrino",
+      "details": "leptogenesis · resonant · thermal leptogenesis › #6864329\n53 of 53 eligible · 0.030 fusion score\nOverall #6 · Closest papers #7"
+    },
+    {
+      "id": 6742517,
+      "label": "5. leptogenesis · neutrino · baryogenesis",
+      "details": "leptogenesis · thermal leptogenesis · neutrino › #6742517\n33 of 33 eligible · 0.030 fusion score\nOverall #7 · Closest papers #7"
+    }
+  ],
+  "browser": "159.0.4402.78",
+  "finished": "2026-12-30T02:43:26+00:00",
+  "mock_requests": 1,
+  "blocked_hosts": []
+}
