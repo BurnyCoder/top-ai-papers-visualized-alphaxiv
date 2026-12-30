@@ -41,14 +41,15 @@ The index time includes a pause and resume where possible, or verification of a 
 | [all](../../../../results/2026-11-30-all/posthoc-semantic-viewer-all-english-compact-phone.json) | english | Compressed | Phone emulation | 66.5 s | 41.43 s | 22.36 s | 2.92 s | 21.08 (20.96–21.21) s | 2.80 GB |
 | [local](../../../../results/2026-11-30-all/posthoc-semantic-viewer-local-english-compact.json) | english | Compressed | Desktop | 5.9 s | 27.32 s | 20.97 s | 3.09 s | 21.38 (20.95–21.80) s | 2.98 GB |
 | [local](../../../../results/2026-11-30-all/posthoc-semantic-viewer-local-english-full.json) | english | Full | Desktop | 724.8 s | 266.64 s | 135.27 s | 2.91 s | 229.00 (105.19–352.81) s | 2.23 GB |
+| [local](../../../../results/2026-11-30-all/posthoc-semantic-viewer-local-multilingual-compact.json) | multilingual | Compressed | Desktop | 11.0 s | 30.45 s | 22.86 s | 2.94 s | 23.81 (23.19–24.42) s | 3.39 GB |
 | [root](../../../../results/2026-11-30-all/posthoc-semantic-viewer-root-english-compact.json) | english | Compressed | Desktop | 69.2 s | 43.39 s | 21.25 s | 2.83 s | 20.49 (20.36–20.63) s | 2.78 GB |
 
 ## Original model with a simulated connection
 
-The browser receives an archived paper vector in place of a live provider response. The check requires consent and verifies that the compressed index retrieves that same row first. Changing cluster ranking should reuse the vector. The full index is only checked for availability in the selector. No live account or billing transaction was tested.
+The browser receives an archived paper vector in place of a live provider response. The check requires consent and verifies that the selected index retrieves that same row first. Changing cluster ranking should reuse the vector. Full checks use the local matrix and block network requests for NPY files. No live account or billing transaction was tested.
 
-- [local](../../../../results/2026-11-30-all/posthoc-semantic-archive-local.json) · Passed · 1 intercepted request(s)
-- [root](../../../../results/2026-11-30-all/posthoc-semantic-archive-root.json) · Passed · 1 intercepted request(s)
+- [local](../../../../results/2026-11-30-all/posthoc-semantic-archive-local.json) · Compressed · Passed · Intercepted requests · 1
+- [root](../../../../results/2026-11-30-all/posthoc-semantic-archive-root.json) · Compressed · Passed · Intercepted requests · 1
 
 No independent relevance judgments are available. No live paid requests were made in these checks.
 
