@@ -178,6 +178,22 @@ def test_streamed_widths_match_separate_faiss_calls_and_reject_damage(tmp_path, 
         pq_search._encode(*args)
 
 
+def test_compressed_tree_walk_reads_codes_into_ram_without_changing_norms(tmp_path):
+    rows = np.array([[0, 1], [1, 0], [1, 1], [0, 0]], dtype=np.uint8)
+    np.save(tmp_path/"codes.npy", rows)
+    disk = np.load(tmp_path/"codes.npy", mmap_mode="r")
+    books = np.array([[[1., 0.], [0., 1.]], [[2., -1.], [1., 0.]]], np.float32)
+    pairs = np.array([[0, 3], [1, 2], [4, 5]], np.int32)
+    mask = np.array([True, True, False, True])
+    memory = pq_search.tree_rows(disk, books)
+    assert not isinstance(memory, np.memmap)
+    assert not np.shares_memory(memory, disk)
+    np.testing.assert_array_equal(memory, rows)
+    np.testing.assert_array_equal(aggregate_norms(memory, pairs, mask, books=books),
+                                  aggregate_norms(disk, pairs, mask, books=books))
+    assert pq_search.tree_rows(disk, None) is disk
+
+
 def test_optional_gpu_assignment_matches_explicit_l2_and_faiss():
     xp = pq_search._device()
     if xp is np:
