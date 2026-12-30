@@ -96,6 +96,21 @@ def report(folder: Path):
         "See the [independent numerical review](../../../reviews/semantic-numerics.md) for floating-point limits.",
         "",
     ]
+    delivery = folder/"posthoc-semantic-delivery.json"
+    if delivery.is_file():
+        files = read_json(delivery)["files"]
+        text += ["## Published files", "",
+                 f"The {link(delivery,'delivery receipt')} covers {len(files)} binary assets across three models. "
+                 "The check compared the Pages manifest with the release and the public Hub lengths and "
+                 "SHA-256 digests with the expected files. These decimal totals include cluster lengths, "
+                 "codebooks and shard headers. Map data and on-device encoder downloads are additional. "
+                 "A metadata check cannot guarantee transfer speed or future availability.", "",
+                 "| Model | Compressed | Full precision |", "|---|---:|---:|"]
+        for key, label in (("english", "English"), ("multilingual", "Multilingual"), ("openai", "OpenAI")):
+            sizes = [sum(f["bytes"] for f in files if f["model"] == key and f["precision"] == kind)
+                     for kind in ("compressed", "full")]
+            text.append(f"| {label} | {sizes[0]/1e6:,.1f} MB | {sizes[1]/1e9:.2f} GB |")
+        text.append("")
     runs = sorted(folder.glob("posthoc-semantic-viewer-*.json"))
     if runs:
         text += [

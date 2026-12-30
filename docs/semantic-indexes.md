@@ -164,3 +164,10 @@ The existing OpenAI shards remain pinned remotely. Choose the local NPY file in
 the viewer to avoid downloading that matrix. Only the selected model and precision
 are read for each search. Uploading requires dataset write access. Running the
 viewer requires none.
+
+After deploying the complete set of models, use
+`uv run --no-sync python scripts/verify_semantic_release.py` to check the
+live Pages manifest and compare every binary file with public Hub metadata.
+The verifier uses the pinned archive index for the original NPY shards and
+reads the new vector and code files from the local release directories.
+Regenerate the measured report with `uv run --no-sync python scripts/semantic_report.py`.
