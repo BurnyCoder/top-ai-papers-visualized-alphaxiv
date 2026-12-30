@@ -309,6 +309,18 @@ def _scores(output, x, queries, data, books, xp, *, directions=None):
             LOG.info("Scored %d/%d papers against %d queries", end, len(x), len(queries))
 
 
+def tree_rows(data, books):
+    """Keep only one compressed candidate resident during the random-access tree walk.
+
+    Sequential copy avoids a seek per cold page when the mapped file is on a
+    mechanical drive. Never materialize either multi-GB float32 corpus here.
+    https://numpy.org/doc/stable/reference/generated/numpy.array.html
+    """
+    if books is None or not isinstance(data, np.memmap):
+        return data
+    return np.array(data, copy=True, order="C")
+
+
 class _Study:
     """Shared frozen masks, partitions and metadata for both retrieval paths."""
 
@@ -364,7 +376,7 @@ class _Study:
             path = directory / (name+".npz")
             if not path.exists():
                 LOG.info("Accumulating %s in %s", name, directory.name)
-                save_arrays(path, norms=aggregate_norms(data, self.children, mask, books=books))
+                save_arrays(path, norms=aggregate_norms(tree_rows(data, books), self.children, mask, books=books))
             return load_arrays(path)["norms"]
 
         norms = lengths("norms", self.all)
