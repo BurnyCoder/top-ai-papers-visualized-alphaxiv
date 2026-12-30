@@ -41,6 +41,13 @@ does not establish relevance. Review the titles and supporting papers. Open a
 paper for its details or a cluster for its branch. **Back to results** or the
 branch Back button returns to the search.
 
+![A query about reconstructing surfaces from photographs, with paper and cluster results beside the highlighted map](images/semantic-search.png)
+
+This example uses the English model and a full-precision local file. The top
+paper discusses surface reconstruction from noisy camera observations. The
+first cluster groups work on surface reconstruction. Different precision
+settings can return different papers and clusters for the same question.
+
 | Cluster ranking | What it rewards |
 |---|---|
 | Combined, the default | Good ranks on both measures below. The displayed value is a fusion score. |

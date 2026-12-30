@@ -1,10 +1,15 @@
 # Paper Atlas · Multiscale clustering of alphaXiv papers
 
-**Semantic search in development.** The [retrieval plan and test criteria](reports/posthoc/2026-12-29-semantic-search.md)
-cover finding papers and clusters by meaning in the All papers hierarchy. The existing
-map and study remain unchanged while the search indexes are evaluated.
-See the [reader guide](docs/semantic-search.md), [measured checks](reports/experiments/2026-11-30-all/semantic/summary.md)
-and [how to build and resume the indexes](docs/semantic-indexes.md).
+**[Find papers and clusters by meaning](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/)**.
+Open **Semantic search** above the paper lookup on the All papers hierarchy.
+Try *recovering 3D surfaces from photographs*. Search starts in your current
+branch with your filters. The map highlights matching papers and clusters.
+
+Free English search runs in your browser. Check the download size before your
+first search. The compressed index saves space and can change which papers
+appear first. [Read the guide](docs/semantic-search.md) ·
+[See the checks](reports/experiments/2026-11-30-all/semantic/summary.md) ·
+[Run locally](docs/semantic-indexes.md) · [Evaluation plan](reports/posthoc/2026-12-29-semantic-search.md)
 
 <!-- nested-topics:start -->
 
