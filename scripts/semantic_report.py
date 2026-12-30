@@ -6,6 +6,19 @@ from atlas.hierarchy import SNAPSHOT
 from atlas.io import RESULTS, ROOT, read_json, save_bytes
 
 
+def visible_ids(run):
+    """Compare displayed IDs and query text without depending on asynchronous title loading."""
+    def ids(groups):
+        return [[item["id"] for item in group] for group in groups]
+    return ([(q["text"], ids([q["papers"], q["clusters"]])) for q in run["queries"]],
+            ids(run["filtered"]))
+
+
+def example(label):
+    """Keep title wrapping and punctuation inside one Markdown table cell."""
+    return " ".join(label.removeprefix("1. ").split()).replace("|", "&#124;")
+
+
 def report(folder: Path):
     """Only print completed measurements. A missing receipt is never a zero."""
     def link(file, label):
@@ -96,6 +109,21 @@ def report(folder: Path):
         "See the [independent numerical review](../../../reviews/semantic-numerics.md) for floating-point limits.",
         "",
     ]
+    delivery = folder/"posthoc-semantic-delivery.json"
+    if delivery.is_file():
+        files = read_json(delivery)["files"]
+        text += ["## Published files", "",
+                 f"The {link(delivery,'delivery receipt')} covers {len(files)} binary assets across three models. "
+                 "The check compared the Pages manifest with the release and the public Hub lengths and "
+                 "SHA-256 digests with the expected files. These decimal totals include cluster lengths, "
+                 "codebooks and shard headers. Map data and on-device encoder downloads are additional. "
+                 "A metadata check cannot guarantee transfer speed or future availability.", "",
+                 "| Model | Compressed | Full precision |", "|---|---:|---:|"]
+        for key, label in (("english", "English"), ("multilingual", "Multilingual"), ("openai", "OpenAI")):
+            sizes = [sum(f["bytes"] for f in files if f["model"] == key and f["precision"] == kind)
+                     for kind in ("compressed", "full")]
+            text.append(f"| {label} | {sizes[0]/1e6:,.1f} MB | {sizes[1]/1e9:.2f} GB |")
+        text.append("")
     runs = sorted(folder.glob("posthoc-semantic-viewer-*.json"))
     if runs:
         text += [
@@ -127,6 +155,34 @@ def report(folder: Path):
             peak = f"{rss/1e9:.2f} GB" if rss else "—"
             text.append(prefix+f" | {duration:.1f} s | {a['seconds']:.2f} s | {b['seconds']:.2f} s | "
                         f"{r['filter_seconds']:.2f} s | {np.median(warm):.2f} ({min(warm):.2f}–{max(warm):.2f}) s | {peak} |")
+        local, public = {}, []
+        for path in runs:
+            r = read_json(path)
+            if not r["passed"]:
+                continue
+            key = (r["model"], r["full"])
+            if r["location"] == "local":
+                local[key] = r
+            else:
+                public.append((key, path, r))
+        pairs = [(path, visible_ids(local[key]) == visible_ids(r)) for key, path, r in public if key in local]
+        if pairs:
+            text += ["", f"Of {len(pairs)} completed public checks with a corresponding local run, "
+                     f"{sum(equal for _, equal in pairs)} reproduced the displayed paper and cluster IDs "
+                     "in order for both questions and the first question with a minimum likes filter. "
+                     "This comparison excludes incomplete transfers and does not compare the entire ranking."]
+            for path, equal in pairs:
+                if not equal:
+                    text.append(f"- Different visible IDs in {link(path,path.stem)}")
+        if local:
+            text += ["", "### First results in the local viewer", "",
+                     "These fixed examples show what each model retrieved. The first result can be narrower "
+                     "than the question. For example, a weather question can return a specific kind of storm.", "",
+                     "| Question | Model | Precision | First paper | First cluster |", "|---|---|---|---|---|"]
+            for (model, full), r in sorted(local.items()):
+                for q in r["queries"]:
+                    text.append(f"| {example(q['text'])} | {model} | {'Full' if full else 'Compressed'} | "
+                                f"{example(q['papers'][0]['label'])} | {example(q['clusters'][0]['label'])} |")
     archive = sorted(folder.glob("posthoc-semantic-archive-*.json"))
     if archive:
         text += ["", "## Original model with a simulated connection", "",
@@ -138,8 +194,12 @@ def report(folder: Path):
             data = read_json(path)
             outcome = "Passed" if data["passed"] else "Incomplete"
             kind = "Full, local NPY" if data.get("full") else "Compressed"
+            timings = ""
+            if data.get("file_check_seconds") and data.get("query_seconds"):
+                timings = (f" · File verification {data['file_check_seconds']/60:.1f} min"
+                           f" · Query {data['query_seconds']/60:.1f} min")
             text.append(f"- {link(path, data['location'])} · {kind} · {outcome} · "
-                        f"Intercepted requests · {data['mock_requests']}")
+                        f"Intercepted requests {data['mock_requests']}{timings}")
     text += [
         "", "No independent relevance judgments are available. No live paid requests were made in these checks.",
         "",
