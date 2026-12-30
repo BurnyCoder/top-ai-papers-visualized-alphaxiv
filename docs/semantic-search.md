@@ -21,6 +21,13 @@ without sending a query. Pause and resume to keep verified blocks. Browser stora
 can be evicted. **Remove** clears that index for this browser origin. It leaves
 your own files untouched. A local site and the public site have separate storage.
 
+If a download stops at the browser storage limit, try a regular window, remove
+an unused index, or open existing full-precision files. Private windows can have
+[different limits](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria).
+In a [temporary Edge test session](../results/2026-11-30-all/posthoc-semantic-viewer-all-english-full.json)
+the full English transfer stopped with a storage error. Some verified blocks may
+remain in that session. Closing a private window can discard them.
+
 **Full precision** scans all original float32 coordinates for the selected model.
 You can choose an existing ordered matrix or every matching shard under **Open
 local files**. The client also needs the matching cluster lengths. Full precision

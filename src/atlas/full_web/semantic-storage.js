@@ -196,7 +196,7 @@ export async function install(plan,files,signal,onProgress){
     }
     return source;
   }catch(error){
-    if(error.name==="QuotaExceededError")throw Error("Browser storage full. Verified blocks are saved. Free disk space to resume.");
+    if(error.name==="QuotaExceededError")throw Error("Browser storage limit reached. Try a regular window, remove an unused index or open local files in Full precision. Verified blocks can be reused here.");
     throw error;
   }finally{await stream?.close();}
 }

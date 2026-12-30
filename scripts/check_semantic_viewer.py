@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import argparse
 import os
 import re
+from tempfile import TemporaryDirectory
 from threading import Event, Thread
 from time import perf_counter
 from urllib.parse import urlsplit
@@ -172,22 +173,35 @@ def main():
     parser.add_argument("--model", choices=QUERIES, default="english")
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--phone", action="store_true", help="Emulate a narrow touch screen on this computer")
+    parser.add_argument("--profile", action="store_true", help="Use a fresh disk-backed profile for large transfers")
     args = parser.parse_args()
     folder = RESULTS/SNAPSHOT
     name = "posthoc-semantic-viewer-"+args.location+"-"+args.model+("-full" if args.full else "-compact")
     if args.phone:
         name += "-phone"
+    if args.profile:
+        name += "-profile"
     start_log(name)
     result = dict(snapshot=SNAPSHOT, model=args.model, full=args.full, location=args.location,
                   phone_emulation=args.phone, started=now(), passed=False, host=describe_host())
     errors, blocked = [], []
-    with viewer(folder, args.location) as url, sync_playwright() as pw:
-        browser = pw.chromium.launch(channel=os.getenv("ATLAS_BROWSER_CHANNEL", "msedge" if os.name == "nt" else "chromium"))
+    with viewer(folder, args.location) as url, sync_playwright() as pw, TemporaryDirectory(
+            prefix="atlas-test-", ignore_cleanup_errors=True) as profile:
+        channel = os.getenv("ATLAS_BROWSER_CHANNEL", "msedge" if os.name == "nt" else "chromium")
+        options = dict(viewport=dict(width=390, height=844) if args.phone else dict(width=1536, height=960),
+                       has_touch=args.phone, is_mobile=args.phone)
+        # Never reuse a reader's real profile. The context owns the browser in persistent mode.
+        # https://playwright.dev/python/docs/api/class-browsertype#browser-type-launch-persistent-context
+        if args.profile:
+            context = pw.chromium.launch_persistent_context(profile, channel=channel, **options)
+            browser = context.browser
+        else:
+            browser = pw.chromium.launch(channel=channel)
+            context = browser.new_context(**options)
         done, readings = Event(), []
         sampler = None
         try:
-            page = browser.new_page(viewport=dict(width=390, height=844) if args.phone else dict(width=1536, height=960),
-                                    has_touch=args.phone, is_mobile=args.phone)
+            page = context.pages[0] if context.pages else context.new_page()
             page.set_default_timeout(120_000)
             def restrict(route):
                 request = route.request
@@ -198,8 +212,9 @@ def main():
                 return route.continue_()
             page.route("**/*", restrict)
             page.on("pageerror", lambda e: errors.append(str(e)[:250]))
-            result.update(browser=browser.version, viewport=page.viewport_size, url=url)
+            result.update(browser=browser.version, viewport=page.viewport_size, url=url, disk_profile=args.profile)
             page.goto(url, wait_until="domcontentloaded")
+            result["initial_storage"] = page.evaluate("async()=>navigator.storage.estimate()")
             cdp = browser.new_browser_cdp_session()
             pids = [p["id"] for p in cdp.send("SystemInfo.getProcessInfo")["processInfo"]]
             sampler = Thread(target=memory_sample, args=(pids, done, readings), daemon=True)
@@ -209,6 +224,10 @@ def main():
             if errors or blocked:
                 raise RuntimeError("Unexpected browser error or blocked network request")
             result["passed"] = True
+        except Exception:
+            if not page.is_closed() and page.locator("#semanticStatus.semantic-error").count():
+                result["viewer_error"] = page.locator("#semanticStatus").inner_text()
+            raise
         finally:
             done.set()
             if sampler:
@@ -216,7 +235,9 @@ def main():
             result.update(sampled_browser_rss_bytes=max(readings, default=None))
             result.update(finished=now(), page_errors=errors, blocked_hosts=blocked)
             save_json(folder/(name+".json"), result)
-            browser.close()
+            context.close()
+            if not args.profile:
+                browser.close()
 
 
 if __name__ == "__main__":

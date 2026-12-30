@@ -114,6 +114,8 @@ def report(folder: Path):
         for path in runs:
             r = read_json(path)
             screen = "Phone emulation" if r["phone_emulation"] else "Desktop"
+            if r.get("disk_profile"):
+                screen += ", new disk profile"
             prefix = f"| {link(path,r['location'])} | {r['model']} | {'Full' if r['full'] else 'Compressed'} | {screen}"
             if not r["passed"]:
                 text.append(prefix+" | Incomplete | — | — | — | — | — |")

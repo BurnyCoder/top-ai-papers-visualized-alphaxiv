@@ -1,7 +1,7 @@
 // Keep downloads, query encoding and worker lifetime separate from map navigation.
 import {SemanticEngine} from "./semantic-engine.js?v=95f958ec1075";
 import {embed} from "./semantic-providers.js?v=31bfeff5ba14";
-import {plan,cached,discard,install} from "./semantic-storage.js?v=fae36e0638dc";
+import {plan,cached,discard,install} from "./semantic-storage.js?v=5fab71ed2bb6";
 
 async function runtime(edition,model,signal){
   if(model==="openai")return;

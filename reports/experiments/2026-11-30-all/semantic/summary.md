@@ -39,9 +39,11 @@ The index time includes a pause and resume where possible, or verification of a 
 | Viewer | Model | Precision | Screen | Index | First query | Second query | Filter | Warm median (range) | Sampled peak |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|
 | [all](../../../../results/2026-11-30-all/posthoc-semantic-viewer-all-english-compact-phone.json) | english | Compressed | Phone emulation | 66.5 s | 41.43 s | 22.36 s | 2.92 s | 21.08 (20.96–21.21) s | 2.80 GB |
+| [all](../../../../results/2026-11-30-all/posthoc-semantic-viewer-all-english-full.json) | english | Full | Desktop | Incomplete | — | — | — | — | — |
 | [local](../../../../results/2026-11-30-all/posthoc-semantic-viewer-local-english-compact.json) | english | Compressed | Desktop | 5.9 s | 27.32 s | 20.97 s | 3.09 s | 21.38 (20.95–21.80) s | 2.98 GB |
 | [local](../../../../results/2026-11-30-all/posthoc-semantic-viewer-local-english-full.json) | english | Full | Desktop | 724.8 s | 266.64 s | 135.27 s | 2.91 s | 229.00 (105.19–352.81) s | 2.23 GB |
 | [local](../../../../results/2026-11-30-all/posthoc-semantic-viewer-local-multilingual-compact.json) | multilingual | Compressed | Desktop | 11.0 s | 30.45 s | 22.86 s | 2.94 s | 23.81 (23.19–24.42) s | 3.39 GB |
+| [local](../../../../results/2026-11-30-all/posthoc-semantic-viewer-local-multilingual-full.json) | multilingual | Full | Desktop | 17.7 s | 110.58 s | 105.81 s | 2.73 s | 108.78 (108.18–109.37) s | 2.61 GB |
 | [root](../../../../results/2026-11-30-all/posthoc-semantic-viewer-root-english-compact.json) | english | Compressed | Desktop | 69.2 s | 43.39 s | 21.25 s | 2.83 s | 20.49 (20.36–20.63) s | 2.78 GB |
 
 ## Original model with a simulated connection
