@@ -86,6 +86,9 @@ Each fresh browser can download the entire selected index, so check the size fir
 The check pauses a download after a verified block when possible, resumes, then
 compares both ranked lists on repeat queries. Public repeats run offline in the
 same tab. Use the optional psutil dependency to sample browser memory.
+For a large download, add `--profile` to run a fresh disk-backed profile in
+a temporary directory. The regular test context and disk-backed profile
+write separate receipts so failed transfers remain visible.
 
 ```powershell
 uv run --with psutil --no-sync python scripts/check_semantic_viewer.py --model english
@@ -98,7 +101,8 @@ For the optional original-model path, run
 `--location root` to test the public map. The script uses a reserved host
 intercepted by Playwright, blocks outgoing POST requests and supplies one
 archived paper vector. It tests consent, changing the ranking, and disconnect
-with the real compressed index. It does not test a live provider or billing.
+with the real compressed index. Add `--full` to scan the existing original NPY
+matrix instead. No live provider or billing is tested.
 
 For each completed vector build, run its corresponding package stage.
 

@@ -5,9 +5,11 @@ Open **Semantic search** above the paper lookup on the All papers hierarchy.
 Try *recovering 3D surfaces from photographs*. Search starts in your current
 branch with your filters. The map highlights matching papers and clusters.
 
-Free English search runs in your browser. Check the download size before your
-first search. The compressed index saves space and can change which papers
-appear first. [Read the guide](docs/semantic-search.md) ·
+English and multilingual search run free in your browser. The optional
+[OpenAI connection](docs/semantic-connections.md) uses your own account.
+Check the download size before your first search. The compressed index saves
+space and can change which papers appear first.
+[Read the illustrated guide](docs/semantic-search.md) ·
 [See the checks](reports/experiments/2026-11-30-all/semantic/summary.md) ·
 [Run locally](docs/semantic-indexes.md) · [Evaluation plan](reports/posthoc/2026-12-29-semantic-search.md)
 

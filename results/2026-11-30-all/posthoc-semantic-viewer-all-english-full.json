@@ -1,0 +1,27 @@
+{
+  "snapshot": "2026-11-30-all",
+  "model": "english",
+  "full": true,
+  "location": "all",
+  "phone_emulation": false,
+  "started": "2026-12-30T01:58:38+00:00",
+  "passed": false,
+  "host": {
+    "os": "Windows",
+    "release": "11",
+    "arch": "AMD64",
+    "cpu": "AMD Ryzen 7 260 w/ Radeon 780M Graphics",
+    "logicalCpus": 16,
+    "memoryBytes": 33617727488
+  },
+  "browser": "159.0.4402.78",
+  "viewport": {
+    "width": 1536,
+    "height": 960
+  },
+  "url": "https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/",
+  "sampled_browser_rss_bytes": 3189268480,
+  "finished": "2026-12-30T02:03:20+00:00",
+  "page_errors": [],
+  "blocked_hosts": []
+}

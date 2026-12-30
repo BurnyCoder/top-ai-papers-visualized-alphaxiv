@@ -114,6 +114,8 @@ def report(folder: Path):
         for path in runs:
             r = read_json(path)
             screen = "Phone emulation" if r["phone_emulation"] else "Desktop"
+            if r.get("disk_profile"):
+                screen += ", new disk profile"
             prefix = f"| {link(path,r['location'])} | {r['model']} | {'Full' if r['full'] else 'Compressed'} | {screen}"
             if not r["passed"]:
                 text.append(prefix+" | Incomplete | — | — | — | — | — |")
@@ -129,13 +131,15 @@ def report(folder: Path):
     if archive:
         text += ["", "## Original model with a simulated connection", "",
                  "The browser receives an archived paper vector in place of a live provider response. "
-                 "The check requires consent and verifies that the compressed index retrieves that same row "
-                 "first. Changing cluster ranking should reuse the vector. The full index is only checked "
-                 "for availability in the selector. No live account or billing transaction was tested.", ""]
+                 "The check requires consent and verifies that the selected index retrieves that same row "
+                 "first. Changing cluster ranking should reuse the vector. Full checks use the local matrix "
+                 "and block network requests for NPY files. No live account or billing transaction was tested.", ""]
         for path in archive:
             data = read_json(path)
             outcome = "Passed" if data["passed"] else "Incomplete"
-            text.append(f"- {link(path, data['location'])} · {outcome} · {data['mock_requests']} intercepted request(s)")
+            kind = "Full, local NPY" if data.get("full") else "Compressed"
+            text.append(f"- {link(path, data['location'])} · {kind} · {outcome} · "
+                        f"Intercepted requests · {data['mock_requests']}")
     text += [
         "", "No independent relevance judgments are available. No live paid requests were made in these checks.",
         "",
