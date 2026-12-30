@@ -26,7 +26,7 @@ The question here is whether compressed retrieval recovers the first ten IDs fro
 
 | Model | Vector receipt | Bytes per compressed row | Papers | Combined clusters | Grouped | Held-out target |
 |---|---|---:|---:|---:|---:|---|
-| English | [Verified](../../../../results/2026-11-30-all/posthoc-semantic-english.json) | — | — | — | — | Pending |
+| [English](../../../../results/2026-11-30-all/posthoc-semantic-pq-english.json) | [Verified](../../../../results/2026-11-30-all/posthoc-semantic-english.json) | 128 | 84.8% (82.8%–86.8%) | 91.3% (89.4%–93.1%) | 88.3% (86.3%–90.2%) | Passed |
 | Multilingual | Pending | — | — | — | — | Pending |
 | OpenAI | [Verified](../../../../results/2026-11-30-all/posthoc-semantic-openai.json) | — | — | — | — | Pending |
 
