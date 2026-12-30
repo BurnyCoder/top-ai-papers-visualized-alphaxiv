@@ -27,7 +27,7 @@ The question here is whether compressed retrieval recovers the first ten IDs fro
 | Model | Vector receipt | Bytes per compressed row | Papers | Combined clusters | Grouped | Held-out target |
 |---|---|---:|---:|---:|---:|---|
 | [English](../../../../results/2026-11-30-all/posthoc-semantic-pq-english.json) | [Verified](../../../../results/2026-11-30-all/posthoc-semantic-english.json) | 128 | 84.8% (82.8%–86.8%) | 91.3% (89.4%–93.1%) | 88.3% (86.3%–90.2%) | Passed |
-| Multilingual | [Verified](../../../../results/2026-11-30-all/posthoc-semantic-multilingual.json) | — | — | — | — | Pending |
+| [Multilingual](../../../../results/2026-11-30-all/posthoc-semantic-pq-multilingual.json) | [Verified](../../../../results/2026-11-30-all/posthoc-semantic-multilingual.json) | 192 | 90.4% (88.8%–91.9%) | 94.7% (93.2%–96.1%) | 93.9% (92.3%–95.4%) | Passed |
 | [OpenAI](../../../../results/2026-11-30-all/posthoc-semantic-pq-openai.json) | [Verified](../../../../results/2026-11-30-all/posthoc-semantic-openai.json) | 384 | 81.0% (79.0%–83.0%) | 84.3% (82.0%–86.5%) | 81.8% (79.4%–84.0%) | Passed |
 
 Each linked benchmark includes development trials, worst misses, eligible counts, grouped and current-level controls, filtered and branch controls, per-query IDs, subject coverage and both result lists. A model can miss the target even at its widest tested code size. Use full precision for the uncompressed scan. See the [independent numerical review](../../../reviews/semantic-numerics.md) for floating-point limits.
@@ -48,6 +48,7 @@ The index time includes a pause and resume where possible, or verification of a 
 The browser receives an archived paper vector in place of a live provider response. The check requires consent and verifies that the compressed index retrieves that same row first. Changing cluster ranking should reuse the vector. The full index is only checked for availability in the selector. No live account or billing transaction was tested.
 
 - [local](../../../../results/2026-11-30-all/posthoc-semantic-archive-local.json) · Passed · 1 intercepted request(s)
+- [root](../../../../results/2026-11-30-all/posthoc-semantic-archive-root.json) · Passed · 1 intercepted request(s)
 
 No independent relevance judgments are available. No live paid requests were made in these checks.
 
