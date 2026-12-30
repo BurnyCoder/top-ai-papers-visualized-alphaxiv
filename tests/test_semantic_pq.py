@@ -182,7 +182,8 @@ def test_compressed_tree_walk_reads_codes_into_ram_without_changing_norms(tmp_pa
     rows = np.array([[0, 1], [1, 0], [1, 1], [0, 0]], dtype=np.uint8)
     np.save(tmp_path/"codes.npy", rows)
     disk = np.load(tmp_path/"codes.npy", mmap_mode="r")
-    books = np.array([[[1., 0.], [0., 1.]], [[2., -1.], [1., 0.]]], np.float32)
+    books = np.zeros((2, 256, 2), dtype=np.float32)
+    books[:, :2] = [[[1., 0.], [0., 1.]], [[2., -1.], [1., 0.]]]
     pairs = np.array([[0, 3], [1, 2], [4, 5]], np.int32)
     mask = np.array([True, True, False, True])
     memory = pq_search.tree_rows(disk, books)
