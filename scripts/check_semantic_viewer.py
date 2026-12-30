@@ -125,6 +125,10 @@ def inspect(page, args, folder, name):
         submit.click()
         wait(page)
         elapsed = perf_counter()-start
+        # The time above measures first title. Wait for the remaining visible
+        # metadata before saving example rows and capturing the map.
+        expect(page.locator(".semantic-section").first.locator(".semantic-open strong").filter(
+            has_text=re.compile(r"^Paper #"))).to_have_count(0, timeout=90_000)
         papers, clusters = top_rows(page)
         if not papers or not clusters:
             raise ValueError("Expected both result lists")
@@ -132,6 +136,8 @@ def inspect(page, args, folder, name):
         result["queries"].append(dict(text=query, papers=papers, clusters=clusters, seconds=elapsed))
         if i:
             continue
+        if not args.phone:
+            page.locator("#semanticSearch").evaluate("el => el.scrollIntoView({block:'start'})")
         page.screenshot(path=str(ROOT/"tmp"/f"{name}.png"))
         page.locator(".semantic-section").last.locator(".semantic-open").first.click()
         expect(page.locator("#branchBack")).to_be_visible(timeout=30_000)

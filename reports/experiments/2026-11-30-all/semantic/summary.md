@@ -32,6 +32,13 @@ The question here is whether compressed retrieval recovers the first ten IDs fro
 
 Each linked benchmark includes development trials, worst misses, eligible counts, grouped and current-level controls, filtered and branch controls, per-query IDs, subject coverage and both result lists. A model can miss the target even at its widest tested code size. Use full precision for the uncompressed scan. See the [independent numerical review](../../../reviews/semantic-numerics.md) for floating-point limits.
 
+## Browser searches on real data
+
+The index time includes a pause and resume where possible, or verification of a local file. The first query includes model loading and waits for the first title. Warm times summarize the two repeated questions using their cached vectors. Public repeats use an offline browser in the same open tab. Unseen titles can still require a connection. Local checks allow only loopback requests. Sampled resident memory includes the map and may count shared pages more than once or miss new processes. See each receipt for the machine, browser and result lists. These are individual runs, with no speed or relevance guarantee.
+
+| Viewer | Model | Precision | Screen | Index | First query | Second query | Filter | Warm median (range) | Sampled peak |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|
+| [local](../../../../results/2026-11-30-all/posthoc-semantic-viewer-local-english-compact.json) | english | Compressed | Desktop | 5.9 s | 27.32 s | 20.97 s | 3.09 s | 21.38 (20.95–21.80) s | 2.98 GB |
 
 No independent relevance judgments are available. No live paid requests were made in these checks.
 
