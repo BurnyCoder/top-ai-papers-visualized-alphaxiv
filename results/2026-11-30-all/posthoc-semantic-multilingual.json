@@ -1,0 +1,31 @@
+{
+  "plan": "reports/posthoc/2026-12-29-semantic-search.md",
+  "snapshot": "2026-11-30-all",
+  "tree": "2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8",
+  "status": "exploratory post hoc",
+  "model": {
+    "repo": "intfloat/multilingual-e5-small",
+    "prefix": "passage: ",
+    "pooling": "mean",
+    "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+    "weights": "1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477",
+    "tokenizer": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+  },
+  "rows": 3502876,
+  "dim": 384,
+  "batch": 8192,
+  "tokens": 512,
+  "order": "7c45a94653c4b05f714dceee2da0cdac0e06bd39787f7e471ddc7352471008da",
+  "inputs": "fdb4d929b75f6aa88bb26072743afb0acb0d45c5474a606f6570bb8135407029",
+  "torch": "2.14.1+cu130",
+  "transformers": "5.27.1",
+  "tokenizers": "0.23.3",
+  "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "dtype": "torch.float16",
+  "vectors_sha256": "892941cc246a57a105dc6ed3f99b1bc9e0283c0539876369c1df5678576a4b41",
+  "completed": "2026-12-30T01:12:31+00:00",
+  "seconds_for_chunks": 6332.325000000063,
+  "total_tokens": 1018307774,
+  "at_limit": 192773,
+  "peak_device_allocated_this_run": 400198144
+}

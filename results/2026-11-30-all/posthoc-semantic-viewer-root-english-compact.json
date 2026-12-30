@@ -1,0 +1,191 @@
+{
+  "snapshot": "2026-11-30-all",
+  "model": "english",
+  "full": false,
+  "location": "root",
+  "phone_emulation": false,
+  "started": "2026-12-30T00:57:42+00:00",
+  "passed": true,
+  "host": {
+    "os": "Windows",
+    "release": "11",
+    "arch": "AMD64",
+    "cpu": "AMD Ryzen 7 260 w/ Radeon 780M Graphics",
+    "logicalCpus": 16,
+    "memoryBytes": 33617727488
+  },
+  "browser": "159.0.4402.78",
+  "viewport": {
+    "width": 1536,
+    "height": 960
+  },
+  "url": "https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/",
+  "size": "477 MB index · ~35 MB model + ~30 MB runtime on first use · Search downloads missing files · Approximate ranking",
+  "queries": [
+    {
+      "text": "recovering 3D surfaces from photographs",
+      "papers": [
+        {
+          "id": 1077042,
+          "label": "1. Neural Implicit Surface Reconstruction from Noisy Camera Observations",
+          "details": "0.835 similarity · 2210.01548"
+        },
+        {
+          "id": 220472,
+          "label": "2. Surface Reconstruction from 3D Line Segments",
+          "details": "0.831 similarity · 1911.00451"
+        },
+        {
+          "id": 1532998,
+          "label": "3. Learning to Reconstruct Texture-less Deformable Surfaces from a Single View",
+          "details": "0.830 similarity · 1803.08908"
+        }
+      ],
+      "clusters": [
+        {
+          "id": 6752331,
+          "label": "1. reconstruction · multi view · view",
+          "details": "reconstruction · rendering · multi view › #6752331\n34 of 34 eligible · 0.025 fusion score\nOverall #3 · Closest papers #45"
+        },
+        {
+          "id": 6953575,
+          "label": "2. surface reconstruction · reconstruction · surface",
+          "details": "surface reconstruction · reconstruction · surface › #6953575\n116 of 116 eligible · 0.024 fusion score\nOverall #21 · Closest papers #23"
+        },
+        {
+          "id": 6902487,
+          "label": "3. mesh · reconstruction · multi view",
+          "details": "mesh · reconstruction · multi view › #6902487\n47 of 47 eligible · 0.024 fusion score\nOverall #8 · Closest papers #45"
+        },
+        {
+          "id": 6653799,
+          "label": "4. reconstruction · multi view · view",
+          "details": "reconstruction · multi view · view › #6653799\n18 of 18 eligible · 0.024 fusion score\nOverall #2 · Closest papers #64"
+        },
+        {
+          "id": 6442857,
+          "label": "5. surface reconstruction · reconstruction · surface",
+          "details": "surface reconstruction · reconstruction · surface › #6442857\n7 of 7 eligible · 0.024 fusion score\nOverall #1 · Closest papers #69"
+        }
+      ],
+      "seconds": 43.3910928999976
+    },
+    {
+      "text": "how to forecast the weather",
+      "papers": [
+        {
+          "id": 439308,
+          "label": "1. Let's talk about the weather: A cluster-based approach to weather  forecast accuracy",
+          "details": "0.760 similarity · 2303.05484"
+        },
+        {
+          "id": 2586208,
+          "label": "2. Personalized real time weather forecasting",
+          "details": "0.757 similarity · 1312.2808"
+        },
+        {
+          "id": 630673,
+          "label": "3. Data driven weather forecasts trained and initialised directly from observations",
+          "details": "0.751 similarity · 2407.15586"
+        }
+      ],
+      "clusters": [
+        {
+          "id": 6055295,
+          "label": "1. weather · weather forecasting · forecasting",
+          "details": "weather · weather forecasting · forecasting › #6055295\n11 of 11 eligible · 0.025 fusion score\nOverall #4 · Closest papers #45"
+        },
+        {
+          "id": 4322111,
+          "label": "2. precipitation · hour · neural",
+          "details": "precipitation · forecasts · hour › #4322111\n2 of 2 eligible · 0.025 fusion score\nOverall #15 · Closest papers #26"
+        },
+        {
+          "id": 6145211,
+          "label": "3. weather · weather forecasting · forecasting",
+          "details": "weather · weather forecasting · forecasting › #6145211\n14 of 14 eligible · 0.025 fusion score\nOverall #7 · Closest papers #42"
+        },
+        {
+          "id": 6672376,
+          "label": "4. precipitation · forecasts · forecasting",
+          "details": "precipitation · nowcasting · precipitation nowcasting › #6672376\n8 of 8 eligible · 0.025 fusion score\nOverall #2 · Closest papers #57"
+        },
+        {
+          "id": 6275166,
+          "label": "5. rainfall · weather · meteorological",
+          "details": "rainfall · weather · machine › #6275166\n11 of 11 eligible · 0.023 fusion score\nOverall #3 · Closest papers #72"
+        }
+      ],
+      "seconds": 21.253591600005166
+    }
+  ],
+  "pause_seconds": 0.21836359999724664,
+  "partial": "477 MB index · 29 MB saved · ~35 MB model + ~30 MB runtime on first use · Search downloads missing files · Approximate ranking",
+  "download_seconds": 69.18315620000067,
+  "back_restored": true,
+  "pagination_seconds": 0.5481342999992194,
+  "filter_seconds": 2.8273803000047337,
+  "filtered": [
+    [
+      {
+        "id": 579256,
+        "label": "1. A Survey and Benchmark of Automatic Surface Reconstruction from Point  Clouds",
+        "details": "0.822 similarity · 2301.13656"
+      },
+      {
+        "id": 1017112,
+        "label": "2. 3D Gaussian Flats: Hybrid 2D/3D Photometric Scene Reconstruction",
+        "details": "0.816 similarity · 2509.16423"
+      },
+      {
+        "id": 528513,
+        "label": "Paper #528513",
+        "details": "0.811 similarity"
+      }
+    ],
+    [
+      {
+        "id": 6594027,
+        "label": "1. point · surface reconstruction · reconstruction",
+        "details": "surface reconstruction · reconstruction · surface › #6594027\n1 of 12 eligible · 0.025 fusion score\nOverall #58 · Closest papers #1"
+      },
+      {
+        "id": 6653799,
+        "label": "2. reconstruction · multi view · view",
+        "details": "reconstruction · multi view · view › #6653799\n1 of 18 eligible · 0.023 fusion score\nOverall #1 · Closest papers #92"
+      },
+      {
+        "id": 4288368,
+        "label": "3. 3d reconstruction · illumination · reconstruction",
+        "details": "3d reconstruction · reconstruction · illumination › #4288368\n1 of 2 eligible · 0.021 fusion score\nOverall #49 · Closest papers #22"
+      },
+      {
+        "id": 7004655,
+        "label": "4. 3D Gaussian Splatting",
+        "details": "3D Gaussian Splatting › #7004655\n2,230 of 9,532 eligible · 0.019 fusion score\nOverall #189 · Closest papers #6"
+      },
+      {
+        "id": 7002753,
+        "label": "5. Neural rendering of shadows",
+        "details": "texture synthesis › #7002753\n218 of 1,714 eligible · 0.019 fusion score\nOverall #81 · Closest papers #23"
+      }
+    ]
+  ],
+  "warm_seconds": [
+    20.35914899999625,
+    20.630109699995955
+  ],
+  "repeated_offline": true,
+  "storage": {
+    "quota": 11277752591,
+    "usage": 540334351,
+    "usageDetails": {
+      "caches": 63534011,
+      "fileSystem": 476800340
+    }
+  },
+  "sampled_browser_rss_bytes": 2784612352,
+  "finished": "2026-12-30T01:01:21+00:00",
+  "page_errors": [],
+  "blocked_hosts": []
+}
