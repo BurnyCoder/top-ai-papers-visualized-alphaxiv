@@ -141,18 +141,28 @@ def test_xyz_depth_order_camera_filters_and_lazy_loading(fixture_url,touch):
             page.mouse.wheel(0,-320)
             page.mouse.move(2,2)
             assert canvas.screenshot()!=previous_view
-        camera=canvas.screenshot()
+        def camera_shot():
+            # Compare the exact raster and the labels' text and placement separately.
+            # Chromium can round antialiased DOM label corners differently on repaint.
+            raster = canvas.screenshot(style="#mapLabels {visibility:hidden!important}")
+            expect(page.locator("#mapLabels > *").first).to_be_visible()
+            labels = page.locator("#mapLabels > *").evaluate_all(
+                "els => els.map(e => [e.textContent, e.style.left, e.style.top, e.style.transform])"
+            )
+            return raster, sorted(labels)
+
+        camera=camera_shot()
         page.locator("#mode2").click()
         expect(canvas).to_have_attribute("data-view","2d")
         expect(page.locator("#side h2")).to_have_text("Optical fields record 4")
         canvas.press("ArrowRight")
         canvas.press("+")
-        plane_camera=canvas.screenshot()
+        plane_camera=camera_shot()
         page.locator("#mode3").click()
         expect(canvas).to_have_attribute("data-view","3d")
-        assert canvas.screenshot()==camera and len(requests)==2
+        assert camera_shot()==camera and len(requests)==2
         page.locator("#mode2").click()
-        assert canvas.screenshot()==plane_camera
+        assert camera_shot()==plane_camera
         page.locator("#mode3").click()
         page.get_by_role("searchbox").fill("group-004")
         expect(page.locator("#count")).to_have_text("1 visible")

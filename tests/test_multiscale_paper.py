@@ -95,6 +95,8 @@ def test_original_pdf_remains_available_separately():
     """Both old addresses had this exact content before the new primary paper."""
     previous = "6ff0db34a0d0b5e75e8396db3ef4d17b0cca0949631819833959dd73e9533b56"
     for folder in ("reports", "docs"):
-        assert sha256((ROOT / folder / "over-100/paper.pdf").read_bytes()).hexdigest() == previous
+        assert sha256((ROOT / folder / "over-100/original.pdf").read_bytes()).hexdigest() == previous
+        assert sha256((ROOT / folder / "over-100/paper.pdf").read_bytes()).hexdigest() != previous
         assert sha256((ROOT / folder / "paper.pdf").read_bytes()).hexdigest() != previous
+    assert (ROOT / "reports/over-100/paper.pdf").read_bytes() == (ROOT / "docs/over-100/paper.pdf").read_bytes()
     assert "2026-11-26" in (ROOT / "reports/over-100/summary.md").read_text(encoding="utf-8")

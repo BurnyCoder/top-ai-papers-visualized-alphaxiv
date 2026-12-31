@@ -7,7 +7,8 @@ import json
 import numpy as np
 import pyarrow.parquet as pq
 
-from atlas.hierarchy import SNAPSHOT, read_tree, workspace
+from atlas.hierarchy import SNAPSHOT, workspace
+from atlas.hierarchy_tree import Tree
 from atlas.hierarchy_archive import input_root
 from atlas.io import RESULTS, file_hash, now, read_json, save_json
 from atlas.semantic_evidence import verify_benchmark, verify_display
@@ -75,7 +76,11 @@ def verify(folder):
     graph = root / "graph/knn-indices.npy"
     if file_hash(table) != inputs["papers_sha256"] or file_hash(graph) != inputs["indices_sha256"]:
         raise ValueError("Wrong paper table or graph")
-    tree, fit = read_tree(work / "full")
+    # Reconstruct the binary fit from public Parquet without a private fitting checkpoint.
+    merges = pq.read_table(work / "release/merges.parquet", columns=["left", "right", "similarity"])
+    raw = np.column_stack([column.to_numpy() for column in merges.columns]).astype("<f8", copy=False)
+    digest = sha256(raw.tobytes()).hexdigest()
+    tree = Tree(pq.ParquetFile(table).metadata.num_rows, raw)
     # Pointer doubling in Tree.cut is independent of the benchmark's reverse merge scan.
     branches = tree.cut(25_000)
     sizes = np.bincount(branches)[branches]
@@ -90,7 +95,7 @@ def verify(folder):
         data = read_json(folder / f"posthoc-semantic-pq-{model}.json")
         source = read_json(folder / f"posthoc-semantic-{model}.json")
         split = data["protocol"]
-        if (data["model"] != model or data["tree"] != fit["sha256"] or data["n"] != tree.n
+        if (data["model"] != model or data["tree"] != digest or data["n"] != tree.n
                 or source["order"] != inputs["ordered_group_sha256"] or split["tree_sha256"] != children
                 or data["vectors_sha256"] != source["vectors_sha256"] or split["cut"] != 25_000
                 or split["first_year"] != 2020 or split["dev"] + split["held_out"] != rows):
