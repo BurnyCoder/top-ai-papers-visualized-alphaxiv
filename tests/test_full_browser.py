@@ -50,6 +50,27 @@ def fixture_url(tmp_path_factory,request):
         thread.join()
 
 
+def test_nonzero_control_is_visible_after_filtering(fixture_url):
+    """The all-paper shuffle is positive even though it rounds to zero at two decimals."""
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel=os.getenv("ATLAS_BROWSER_CHANNEL", "msedge" if os.name == "nt" else "chromium"))
+        page = browser.new_page()
+
+        def tiny_control(route):
+            response = route.fetch()
+            catalog = response.json()
+            catalog["recall"]["shuffle"] = 0.0000022838376
+            route.fulfill(response=response, json=catalog)
+
+        page.route("**/catalog.json*", tiny_control)
+        page.goto(fixture_url)
+        expect(page.locator("#count")).to_have_text("48 visible", timeout=20000)
+        page.locator("#projection").select_option("shuffle")
+        page.locator("#likes").fill("1")
+        expect(page.locator("#layoutScore")).to_contain_text("Full catalog · Seed 42 · 0.000228%")
+        browser.close()
+
+
 @pytest.mark.parametrize("touch",[False, True])
 def test_xyz_depth_order_camera_filters_and_lazy_loading(fixture_url,touch):
     with sync_playwright() as pw:
@@ -510,6 +531,7 @@ def test_browse_full_population_and_change_projection(fixture_url,mobile):
         for layout,score in (("pca","10.00%"),("shuffle","5.00%"),("umap","20.00%")):
             page.locator("#projection").select_option(layout)
             expect(page.locator("#layoutScore")).to_contain_text(score)
+            expect(page.locator("#layoutScore")).to_contain_text("Full catalog")
         page.get_by_role("button",name="Reset filters").click()
         diameters=[]
         for ordinal in (3,4):

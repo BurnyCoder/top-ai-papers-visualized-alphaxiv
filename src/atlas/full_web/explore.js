@@ -665,8 +665,10 @@ async function main(){
   let xyzPromise,xyz,umapCamera;
   function score(){
     const three=Boolean(plot.spatial),value=three?xyz.manifest.mean_recall:info.recall[layout];
-    el("layoutScore").textContent=(three?"Exploratory 3D UMAP · seed 42":"Seed 42")+" · "+
-      (100*value).toFixed(2)+"% of the original ten neighbors retained"+(three?" in XYZ.":".");
+    // Filtering changes visible points. The stored recall still covers the full release.
+    const percent=100*value,display=percent>0&&percent<1?percent.toPrecision(3):percent.toFixed(2);
+    el("layoutScore").textContent="Full catalog · "+(three?"Exploratory 3D UMAP · seed 42":"Seed 42")+" · "+
+      display+"% of the original ten neighbors retained"+(three?" in XYZ.":".");
   }
   function viewControls(){
     const three=Boolean(plot.spatial);
