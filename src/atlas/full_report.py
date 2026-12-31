@@ -35,6 +35,16 @@ def markdown_table(rows):
     return "\n".join([lines[0],"| "+" | ".join(["---"]*len(rows[0]))+" |",*lines[1:]])
 
 
+def census_note(manifest):
+    """Keep the original group counts visible when a version mapping reconciled the passes."""
+    if not manifest.get("resolved_group_aliases"):
+        return "The two passes agreed on group membership."
+    left, right = manifest["passes"]
+    return (f"The passes yielded {left['raw_group_ids']:,} and {right['raw_group_ids']:,} raw group IDs. "
+            f"Both contained the same {manifest['count']:,} groups after reconciling source versions "
+            "with the archived alphaXiv identity records.")
+
+
 def render_report(folder,out,config,*,display_at=None,input_revision=None):
     m=read_json(folder/"manifest.json")
     if display_at:
@@ -92,7 +102,10 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     interval_note=pending if display_at else "The interval describes seed variation for this frozen corpus."
     agreement_note="" if display_at else "ARI is adjusted Rand agreement with seed 42. Joint ARI includes papers assigned in both runs. "
     sources=f"[Frozen data]({data}) · [Preregistration]({protocol})"
-    summary=(f"# Full alphaXiv paper atlas\n\n{byline}\n\n{first}\n\n{result}\n\n"
+    identity = f"{GITHUB}/blob/main/results/{folder.name}/group-identity-evidence.json"
+    note = census_note(m)
+    evidence = f" [Identity evidence]({identity})" if m.get("resolved_group_aliases") else ""
+    summary=(f"# Full alphaXiv paper atlas\n\n{byline}\n\n{first} {note}{evidence}\n\n{result}\n\n"
              f"{limits}\n\n{spending} {sources}\n\n## Display seed\n\n{markdown_table(display)}\n\n"
              f"## {seed_heading}\n\n{markdown_table(seed_table)}\n\n{agreement_note}"
              f"Shared tag is the fraction of tagged, within-cluster pairs with at least one common arXiv subject. "
@@ -116,7 +129,9 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     table([["Page width","Base rows","Repeated ID/versions","Repair pages","Unique groups"],
            *[[q["page_size"],f"{q['raw_rows']:,}",f"{q['repeated_base_id_versions']:,}",q["supplemental_pages"],f"{q['unique_papers']:,}"] for q in m["passes"]]],
            [23,28,42,31,36])
-    p(f"Both paper sets agreed. The combined chronology had {m['chronological_nodes']:,} distinct dated nodes and {m['unwitnessed_transitions']:,} unwitnessed transitions. Each pass reached an empty page after its oldest observation. A live feed can still add, remove or backdate entries outside this window.")
+    p(note + ((" " + link(identity, "Identity evidence")) if evidence else "") +
+      f" The combined chronology had {m['chronological_nodes']:,} dated nodes and {m['unwitnessed_transitions']:,} "
+      "unwitnessed transitions. Each pass ended on an empty page. The live feed can change.")
     p("Representation and retrieval","Sub")
     p(f"OpenAI text-embedding-3-large encoded the title and abstract into 3,072 dimensions. Oversize inputs were split at 8,000 tokens, averaged by token count and normalized. The input hash included the model. Of {cost['distinct_inputs']:,} distinct inputs, {cost['cached_inputs']:,} matched cached vectors. Exact cosine rankings broke ties by sorted group ID. An independent CPU scan checked {len(audit['query_rows']):,} sampled queries against {audit['candidates_per_query']:,} other papers each and found {audit['mismatched_rows']:,} mismatched rankings. "+refs("OpenAI embeddings"))
     p("Projection and density clustering","Sub")
