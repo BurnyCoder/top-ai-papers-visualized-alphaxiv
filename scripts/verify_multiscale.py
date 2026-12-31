@@ -103,6 +103,58 @@ def heldout(table, trials, outputs):
     return texts, index
 
 
+def check_topics(table, release, cuts, diagnostic, k):
+    """Recount pairs by inclusion-exclusion and check the released citations against ancestry."""
+    from verify_full_catalog import agreement
+
+    names = pq.read_table(release / "names.parquet").to_pylist()
+    needed = {key for row in names for key in row["representatives"]}
+    n = len(cuts[k])
+    expected = set(np.unique(cuts[k])) | set(range(2*n-k, 2*n-1))
+    require(len(names) == len(expected) and {r["node"] for r in names} == expected, "Name coverage")
+    flat = np.empty(n, dtype="i4")
+    codes = np.empty(n, dtype="i4")
+    keys, tags = {}, {(): 0}
+    offset = 0
+    for batch in pq.ParquetFile(table).iter_batches(32768, columns=["id", "cluster", "subjects"]):
+        flat[offset:offset+len(batch)] = batch["cluster"].to_numpy()
+        for key, values in zip(batch["id"].to_pylist(), batch["subjects"].to_pylist(), strict=True):
+            codes[offset] = tags.setdefault(tuple(sorted(set(values))), len(tags))
+            if key in needed:
+                keys[key] = offset
+            offset += 1
+    require(offset == n and len(keys) == len(needed), "Missing representative")
+    parent = np.arange(2*n-1, dtype="i4")
+    children = pq.read_table(release / "merges.parquet", columns=["left", "right"])
+    for side in ("left", "right"):
+        parent[children[side].to_numpy()] = np.arange(n, 2*n-1)
+    for row in names:
+        refs = row["evidence"]
+        require(2 <= len(set(refs)) == len(refs) <= 4 and set(refs) <= set(row["representatives"]),
+                "Invalid production evidence")
+        for key in row["representatives"]:
+            node = int(cuts[k][keys[key]])
+            while node < row["node"]:
+                node = int(parent[node])
+            require(node == row["node"], "Representative from another branch")
+    matched = diagnostic["matched"]
+    assigned = flat >= 0
+    results = {}
+    for name, labels, subjects, saved in (
+        ("endpoint", cuts[k], codes, diagnostic["endpoint"]),
+        ("hierarchy", cuts[matched["cut_k"]][assigned], codes[assigned], matched["hierarchy"]),
+        ("hdbscan", flat[assigned], codes[assigned], matched["hdbscan"]),
+    ):
+        require(len(np.unique(labels)) == saved["groups"] and len(labels) == saved["papers"], name)
+        mask = subjects > 0
+        shuffled = subjects.copy()
+        shuffled[mask] = np.random.default_rng(42).permutation(subjects[mask])
+        results[name] = dict(tag_agreement=agreement(labels, subjects, list(tags)),
+                             shuffled_tag_agreement=agreement(labels, shuffled, list(tags)))
+        require(all(saved[key] == value for key, value in results[name].items()), name)
+    return dict(names=len(names), representatives=len(keys), subjects=results)
+
+
 def verify(work, folder, export):
     pilot = read_json(folder / "posthoc-hierarchy-pilot.json")
     final = read_json(folder / "posthoc-hierarchy-audit.json")
@@ -171,8 +223,10 @@ def verify(work, folder, export):
     require(k == max(g for g, cost in times.items() if cost <= 1.25*min(times.values())), "Choice")
     if export:
         save_json(filename, outputs)
+    print(now(), "Recounting shared subjects and checking the released names", flush=True)
+    topics = check_topics(table, release, cuts, final["diagnostic"], k)
     save_json(folder / "verification-tree.json", dict(rows=n, merges=n-1, paths=fields, auto_k=k,
-              support=hist.tolist(), selection_overlap_rows=0, trials=results, verified=now()))
+              support=hist.tolist(), selection_overlap_rows=0, trials=results, verified=now(), **topics))
     print(now(), "Verified paths, support, choice, disjointness and paired scores", flush=True)
 
 
