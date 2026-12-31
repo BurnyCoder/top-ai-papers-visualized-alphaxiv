@@ -121,6 +121,17 @@ def reference_check(vectors, reference):
     return dict(rows=len(reference), rows_with_a_different_neighbor_set=int(differing))
 
 
+def sign_test(rows):
+    """Only nonzero paired differences contribute. With no signs the null is degenerate.
+
+    https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm
+    """
+    wins = sum(r["umap_recall"] > r["pca_recall"] for r in rows)
+    n = sum(r["umap_recall"] != r["pca_recall"] for r in rows)
+    return dict(umap_wins=wins, seeds=n, ties=len(rows) - n,
+                p_two_sided=float(stats.binomtest(wins, n, .5).pvalue) if n else 1.0)
+
+
 def saved_statistics(folder):
     """A1-A5 from the saved per-seed rows, plus an independent recomputation of the registered numbers."""
     registered = (folder / "evaluation.json").is_file()
@@ -142,9 +153,7 @@ def saved_statistics(folder):
                names=name_compliance(folder))
     if not registered:
         return out
-    wins = sum(r["umap_recall"] > r["pca_recall"] for r in rows)
-    out["sign_test"] = dict(umap_wins=wins, seeds=len(rows),
-                            p_two_sided=float(stats.binomtest(wins, len(rows), .5).pvalue))
+    out["sign_test"] = sign_test(rows)
     interval = seed_interval([r["difference"] for r in rows])
     out["interval_check"] = dict(recomputed=interval, saved=evaluation["primary"]["ci95"],
                                  max_abs_difference=float(np.max(np.abs(np.subtract(interval, evaluation["primary"]["ci95"])))))

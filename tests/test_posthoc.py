@@ -24,6 +24,13 @@ def test_seed_interval_matches_the_registered_student_formula():
     assert posthoc.seed_interval(values) == pytest.approx([values.mean() - radius, values.mean() + radius])
 
 
+def test_paired_sign_test_excludes_ties():
+    rows = [dict(umap_recall=q, pca_recall=.2) for q in [.3, .2, .4]]
+    sign = posthoc.sign_test(rows)
+    assert sign == dict(umap_wins=2, seeds=2, ties=1, p_two_sided=.5)
+    assert posthoc.sign_test(rows[1:2])["p_two_sided"] == 1
+
+
 def test_welch_reading_follows_the_sign_of_the_interval():
     high, low = [.30, .31, .29], [.20, .21, .19]
     result = posthoc.welch(high, low)

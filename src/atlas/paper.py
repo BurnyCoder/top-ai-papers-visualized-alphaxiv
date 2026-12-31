@@ -97,7 +97,7 @@ def posthoc_section(p, table, link, found, n):
                 + link("https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.hypergeom.html", "Sampling without replacement") + ". ")
         if "sign_test" in stats:
             sign, check = stats["sign_test"], stats["recall_check"]
-            text += (f"UMAP retained more than PCA at {sign['umap_wins']} of {sign['seeds']} seeds (two-sided sign test p = {sign['p_two_sided']:.4f}). "
+            text += (f"UMAP retained more than PCA at {sign['umap_wins']} of {sign['seeds']} untied seeds (two-sided sign test p = {sign['p_two_sided']:.4f}). "
                      f"Brute-force scikit-learn search reproduced seed-42 recall ({pct(check['umap']['recomputed'])} for UMAP, {pct(check['pca']['recomputed'])} for PCA), "
                      "and SciPy reproduced the registered interval " + ("exactly. " if stats['interval_check']['max_abs_difference'] == 0
                                                                      else f"to within {stats['interval_check']['max_abs_difference']:.1e}. "))
