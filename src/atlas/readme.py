@@ -15,7 +15,7 @@ from matplotlib.patches import Circle
 from .full_report import pct
 from .geometry import neighbor_recall, screen_neighbors
 from .io import LOG, RESULTS, ROOT, read_json, replace_block, save_bytes
-from .posthoc import chance, load as load_posthoc, rnx, verdict as reading
+from .posthoc import chance, load as load_posthoc, rnx
 
 # README label and Pages folder of each published edition, from the largest corpus to the original one.
 EDITIONS = (("All papers", "all"), ("More than 10 likes", "over-10"), ("More than 20 likes", "over-20"),
@@ -257,9 +257,10 @@ def posthoc_block(rows, found):
     plan = "[post-hoc plan](reports/posthoc/2026-12-18-audit-analyses.md)"
     lines = ["**Exploratory, added after the registered results were public.** An independent audit published the " + plan +
              ", its code and tests before running these CPU-only analyses. They change no registered decision. "
-             "Q_NX(10) is the recall@10 above; chance is 10/(N−1); R_NX(10) rescales Q_NX so that 0 is chance and 1 is perfect "
+             "Q_NX(10) is recall@10. Its expectation under exchangeable random ranks is 10/(N−1). "
+             "R_NX(10) rescales Q_NX so that its chance expectation is 0 and perfect retention scores 1 "
              "([Lee et al. 2013](https://doi.org/10.1016/j.neucom.2012.12.036)).", "",
-             "| Edition | Papers | Chance Q_NX | UMAP R_NX | PCA R_NX | t-SNE R_NX | t-SNE − UMAP Q_NX, Welch 95% | UMAP > PCA (sign test) | Shuffled hits vs chance (binomial p) | Recomputed |",
+             "| Edition | Papers | Chance Q_NX | UMAP R_NX | PCA R_NX | t-SNE R_NX | t-SNE − UMAP Q_NX, nominal Welch 95% | UMAP > PCA (sign test) | Shuffled hits vs expected | Recomputed |",
              "|---|---:|---:|---:|---:|---:|---|---|---|---|"]
     for name, s in rows:
         f = found.get(name, {})
@@ -269,13 +270,18 @@ def posthoc_block(rows, found):
         sign = (f"{st['sign_test']['umap_wins']}/{st['sign_test']['seeds']} (p = {st['sign_test']['p_two_sided']:.3f})"
                 if "sign_test" in st else "1 seed")
         sh = st["shuffled_against_chance"]
-        control = f"{sh['matched']:,} vs {sh['expected']:,.0f} (p = {sh['p_two_sided']:.2g})"
+        control = f"{sh['matched']:,} vs {sh['expected']:,.1f}"
         exact = ("matches" if "recall_check" in st and all(abs(v["recomputed"] - v["saved"]) < 1e-12 for v in st["recall_check"].values())
                  and st["interval_check"]["max_abs_difference"] < 1e-12 else "—")
         tsne = f"{ts['tsne']['mean_r_nx']:.4g} | {welch_text(ts['tsne_minus_umap'])}" if ts else "— | —"
         lines.append(f"| {name} | {s['papers']:,} | {pct(st['chance_q_nx'])} | {st['umap']['mean_r_nx']:.4g} | {st['pca']['mean_r_nx']:.4g} | "
                      f"{tsne} | {sign} | {control} | {exact} |")
-    lines += ["", "\"Recomputed\": seed-42 recall from scikit-learn brute-force search and the registered interval from SciPy both match the saved values.", "",
+    lines += ["", "A match in the last column means seed-42 recall from brute-force search and the registered interval from SciPy agree with the saved values.", "",
+              "The [binomial test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html) "
+              "used for shuffled hits in the original files assumes independent trials. Each list draws neighbors "
+              "without replacement and all queries share a permutation within a seed. We withdraw those p-values. "
+              "The sign test counts seed wins and assumes independent fair signs under its null. These exploratory "
+              "comparisons have no adjustment for multiple testing. The t-SNE comparison assumes independent runs.", "",
               "**Topics at matched granularity.** k-means with k equal to the primary topic count, on 10D UMAP and on 10 principal components, "
               "three restarts, every paper assigned. This removes the cluster-count and coverage differences of the registered ablation.", "",
               "| Edition | k | Shared subject, k-means on 10D UMAP | k-means on 10 PCs | Shuffled tags (10D UMAP fits) | UMAP higher | Registered: primary HDBSCAN vs ablation (topics) |",
@@ -295,18 +301,35 @@ def posthoc_block(rows, found):
         lines += [f"| {int(n):,} | {pct(v['mean_q_nx'])} | {v['mean_r_nx']:.4g} | {pct(v['chance_q_nx'])} |" for n, v in sub["sizes"].items()]
         e, pop = sub["epoch_control"], sub["population_control"]["control_minus_subset"]
         control = next((name for name, f in found.items() if "epochs" in f), e["snapshot"])
-        lines += ["", "Differences are in Q_NX percentage points with Welch 95% intervals over three seeds per arm.", "",
+        lines += ["", "Differences are in Q_NX percentage points. The historical nominal 95% "
+                  "[Welch intervals](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_ind.html) "
+                  "assume independent groups. Subsets nest within seed and the comparisons reuse seeds. "
+                  "Treat the bounds as descriptive only. Each condition used three seeds.", "",
                   "- Smaller minus larger subset: " + "; ".join(f"{a['smaller']:,} → {a['larger']:,} papers: {welch_text(a)}"
-                                                                   for a in sub["size_steps"]) + f". Prediction that retention falls with size: **{sub['d1_reading']}**.",
+                                                                   for a in sub["size_steps"]) + ".",
                   f"- Epoch budget: the {control} edition kept {pct(e['at_200_epochs']['mean_q_nx'])} at 200 epochs against "
                   f"{pct(e['registered_500_epochs']['mean_q_nx'])} at its registered 500 epochs, a difference of {welch_text(e['difference_200_minus_500'])}.",
                   f"- Population at equal size and epochs: the {control} edition minus a random {sub['population_control']['sizes']:,}-paper subset "
-                  f"of this edition, {welch_text(pop)}: **{reading(pop['ci95'])}**."]
+                  f"of this edition, {welch_text(pop)}."]
+    paired = next((f["seed-pairs"] for f in found.values() if "seed-pairs" in f), None)
+    if paired:
+        lines += ["", "**Paired differences (post hoc, 31 December).** Each column follows one draw through "
+                  "the nested subsets or the same seed through two epoch budgets. The last row compares two "
+                  "populations, so the common seed only indexes runs. These are observed differences in "
+                  "percentage points. Three draws cannot establish equivalence or isolate a cause. "
+                  "[Plan](reports/posthoc/2026-12-31-seed-pairs.md)", "",
+                  "| Comparison | " + " | ".join(f"Seed {s}" for s in paired["seeds"]) + " | Mean |",
+                  "|---|" + "---:|" * (len(paired["seeds"]) + 1)]
+        for r in paired["contrasts"]:
+            lines.append(f"| {r['label']} | " + " | ".join(f"{p:+.2f}" for p in [*r["points"], r["mean"]]) + " |")
     names = [(name, f["stats"]["names"]) for name, f in found.items() if "stats" in f]
     lines += ["", "**Topic names.** Names were requested in two to seven words; the code validates only the cited paper IDs and a 100-character limit. "
               + "; ".join(f"{name}: {n['outside_2_to_7_words']} of {n['topics']:,} outside 2–7 words, {n['topics_sharing_a_name']} sharing a name"
                           for name, n in names) + ".", "",
-              "![Neighbor retention by edition and within one population](reports/figures/editions.png)"]
+              "![Neighbor retention by edition and within one population](reports/figures/editions.png)", "",
+              "Bars show two-sided 95% Student intervals across seeds where repeated runs exist. The full catalog "
+              "has one seed and PCA is deterministic. The right panel offsets points horizontally by 6% in each "
+              "direction to show overlapping measurements. Read sample sizes from the ticks."]
     return "\n".join(lines)
 
 
@@ -358,7 +381,7 @@ def editions_figure(rows, found, path):
             zoom.errorbar([e["papers"]], [np.mean(control)], yerr=[half_width(control)], linestyle="none", marker="P",
                           color="#c2185b", capsize=3, markersize=8, label="Smallest edition refitted at 200 epochs (post hoc)")
             zoom.set(xscale="log", xlabel="Papers in the map (log scale)", ylabel="Mean Q_NX(10), % (linear scale)",
-                     title="Corpus size, epochs and population, separated\n(95% t intervals; 10 or 3 seeds)")
+                     title="Nested subsets and the epoch control\n(95% t intervals across 10 or 3 seeds)")
             zoom.set_xticks(ns, [f"{n:,}" for n in ns])
             zoom.minorticks_off()
             zoom.grid(alpha=.2)

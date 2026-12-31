@@ -113,7 +113,7 @@ def main():
     posthoc = commands.add_parser("posthoc", help="Run one exploratory analysis on a frozen snapshot")
     posthoc.add_argument("--snapshot", required=True)
     posthoc.add_argument("--analysis", required=True,
-                         choices=("stats", "tsne", "clusters", "subsample", "hierarchy",
+                         choices=("stats", "tsne", "clusters", "subsample", "seed-pairs", "hierarchy",
                                   "hierarchy-pilot", "hierarchy-names", "hierarchy-audit", "hierarchy-export",
                                   "semantic-check", "semantic-english", "semantic-multilingual", "semantic-openai",
                                   "semantic-package-english", "semantic-package-multilingual", "semantic-package-openai"),

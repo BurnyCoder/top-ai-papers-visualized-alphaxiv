@@ -88,6 +88,10 @@ def test_saved_statistics_reproduce_the_registered_numbers_independently(tmp_pat
     # "One" has a single word; the other names are within 2-7 words and distinct.
     assert out["names"]["outside_2_to_7_words"] == 1 and out["names"]["repeated_names"] == 0
     assert out["shuffled_against_chance"]["slots"] == len(papers) * 10 * 10
+    # Hits share a common permutation and each list contains distinct neighbours.
+    shuffled = out["shuffled_against_chance"]
+    assert shuffled["expected"] == pytest.approx(shuffled["slots"] * 10 / (len(papers) - 1))
+    assert "p_two_sided" not in shuffled and "z" not in shuffled
 
 
 def test_matched_kmeans_recovers_subject_pure_groups_in_the_separated_space(tmp_path):
@@ -122,6 +126,7 @@ def test_corpus_size_uses_nested_subsets_and_a_fixed_epoch_budget(tmp_path, monk
         assert 0 <= out["sizes"][size]["mean_q_nx"] <= 1
     # One seed per arm gives no Welch interval, so the reading must stay inconclusive rather than guess.
     assert out["d1_reading"] == "inconclusive" and out["size_steps"][0]["ci95"] is None
+    assert "nested" in out["interval_limit"].lower()
     assert out["epoch_control"]["papers"] == 45
     json.dumps(out, allow_nan=False)   # The result must be writable by save_json.
     order = np.random.default_rng(42).permutation(90)
@@ -146,7 +151,11 @@ def test_readme_block_figure_index_and_paper_section_read_saved_posthoc_files(tm
     index = (tmp_path / "reports" / "experiments" / "experiments.md").read_text(encoding="utf-8")
     assert "| Toy | 120 | 10 |" in index and "Post-hoc audit (exploratory)" in index and "R_NX(10)" in index
     written = []
+    # A legacy result may still carry the invalid slot-wise p-value. Keep its counts.
+    found["Toy"]["stats"]["shuffled_against_chance"]["p_two_sided"] = 0.321
     posthoc_section(lambda value, style="Copy": written.append(value), lambda rows, widths: written.append(str(rows)),
                     lambda url, title: title, found["Toy"], 120)
     prose = " ".join(written)
     assert "sign test" in prose and "matched granularity" in prose.lower() and "1 of 3 topic names" in prose
+    assert "without replacement" in prose and "0.321" not in prose
+    assert "purer by construction" not in prose
