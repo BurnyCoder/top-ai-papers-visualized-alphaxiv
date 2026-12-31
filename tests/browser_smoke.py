@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 import hashlib
 import json
+import os
 from pathlib import Path
 from urllib.parse import urljoin
 from urllib.request import urlopen
@@ -133,7 +134,11 @@ def run(url,channel,shots):
         with urlopen(urljoin(assets,f"abstracts/{i//size}.json")) as r:abstract=json.load(r)[i%size]
     shots.mkdir(parents=True,exist_ok=True)
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(channel=channel or None,headless=True)
+        # Match the CPU-only mode of the pytest suite for the standalone live-site check.
+        flags = ["--disable-gpu", "--disable-webgpu", "--use-angle=swiftshader",
+                 "--disable-accelerated-video-decode", "--disable-accelerated-video-encode"]
+        browser=pw.chromium.launch(channel=channel or None,headless=True,
+                                   args=flags if os.getenv("ATLAS_CPU_ONLY") == "1" else [])
         page=browser.new_page(viewport={"width":1440,"height":920},device_scale_factor=1)
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))

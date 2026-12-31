@@ -13,7 +13,7 @@ from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import normalize
 from sklearn.preprocessing import MultiLabelBinarizer
 from threadpoolctl import threadpool_limits
-from atlas.io import ROOT, file_hash, papers_at, read_json, save_json
+from atlas.io import RESULTS, ROOT, file_hash, papers_at, read_json, save_json
 from atlas.editions import CAPPED, edition_path
 from atlas.catalog import local_catalog
 
@@ -119,11 +119,13 @@ def independent_credit_check(folder,receipts):
 
 
 def audit(snapshot):
-    folder=ROOT/"results"/snapshot
+    folder=RESULTS/snapshot
     manifest=read_json(folder/"manifest.json"); papers=papers_at(folder)
     threshold=manifest["threshold_exclusive"]
     docs=ROOT/"docs"/edition_path(threshold)
     review=ROOT/"reports"/edition_path(threshold)/"reviews"
+    # Published relative links refer to the Git tree even when local data live on a different volume.
+    links=(ROOT/"results"/snapshot).relative_to(review,walk_up=True).as_posix()
     review.mkdir(parents=True,exist_ok=True)
     ev=read_json(folder/"evaluation.json");labels=read_json(folder/"labels.json")
     with np.load(folder/"geometry.npz",allow_pickle=False) as archive:
@@ -265,12 +267,12 @@ There were {same_names} repeated topic names beyond their first occurrence. The 
 
 API keys are read in the local pipeline. Model instructions and paper text remain outside the static code path. Browser-facing paper text is assigned through textContent. Completed embedding batches and labels survive interruption. Both the raw measurements and the standalone build are versioned. The regression and real-browser checks are documented in the reproduction guide.{credit_note}
 
-[Raw audit]({folder.relative_to(review,walk_up=True).as_posix()}/audit.json) · [Per-seed results]({folder.relative_to(review,walk_up=True).as_posix()}/evaluation.json) · [Preregistration](../preregistration.md)
+[Raw audit]({links}/audit.json) · [Per-seed results]({links}/evaluation.json) · [Preregistration](../preregistration.md)
 """
     (review/"release.md").write_text(report,encoding="utf-8")
     print(json.dumps(result,indent=2))
 
 
 if __name__=="__main__":
-    if "--neighbors-only" in sys.argv[2:]:independent_neighbors(ROOT/"results"/sys.argv[1])
+    if "--neighbors-only" in sys.argv[2:]:independent_neighbors(RESULTS/sys.argv[1])
     else:audit(sys.argv[1])

@@ -5,7 +5,7 @@ import logging
 import numpy as np
 
 from atlas.hierarchy import SNAPSHOT
-from atlas.io import CACHE, RESULTS, ROOT, file_hash, read_json
+from atlas.io import CACHE, RESULTS, file_hash, read_json
 
 
 def check():
@@ -36,7 +36,7 @@ def check():
                          .reshape(-1, 6)[:, :2].copy() for path in tiles])
     if xy.shape != (n, 2):
         raise ValueError("Incomplete viewer tiles")
-    with np.load(ROOT / "results" / SNAPSHOT / "field-maps.npz") as grids:
+    with np.load(snapshot / "field-maps.npz") as grids:
         if sorted(map(int, grids.files)) != np.unique(fields).tolist():
             raise ValueError("Field keys do not match the opening cut")
         side = grids[grids.files[0]].shape[0]

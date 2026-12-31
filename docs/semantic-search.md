@@ -29,7 +29,8 @@ the full English transfer stopped with a storage error. Some verified blocks may
 remain in that session. Closing a private window can discard them. The same test
 [completed with a fresh disk-backed profile](../results/2026-11-30-all/posthoc-semantic-viewer-all-english-full-profile.json).
 
-**Full precision** scans all original float32 coordinates for the selected model.
+**Full precision** scans the original float32 paper vectors for the selected model.
+Both modes use the same [quantized browser encoder](semantic-indexes.md) for free typed queries.
 You can choose an existing ordered matrix or every matching shard under **Open
 local files**. The client also needs the matching cluster lengths. Full precision
 uses more storage and can be slow, especially when recomputing filtered clusters.

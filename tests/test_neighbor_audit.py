@@ -118,7 +118,9 @@ def test_dashboard_shows_independent_cpu_and_gpu_counters(tmp_path, monkeypatch)
     from pathlib import Path
     from runpy import run_path
     mirror = run_path("scripts/publish_progress.py")["mirror"]
-    results = tmp_path/"results"
+    # Keep an unrelated checkout ledger beside the configured results directory.
+    results = tmp_path/"archive"/"results"
+    save_json(tmp_path/"results"/"progress.json", dict(snapshot="stale"))
     local = results/"progress.json"
     save_json(local, dict(stage="Exact original-space cosine neighbors", snapshot="fixture", done=18, total=100))
     save_json(results/"fixture"/"work"/"parallel-audit-status.json",
