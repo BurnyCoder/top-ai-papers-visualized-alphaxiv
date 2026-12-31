@@ -4,6 +4,7 @@ import numpy as np
 
 from atlas.hierarchy import SNAPSHOT
 from atlas.io import RESULTS, ROOT, read_json, save_bytes
+from atlas.semantic_evidence import verify_benchmark
 
 
 def visible_ids(run):
@@ -79,8 +80,11 @@ def report(folder: Path):
         "", "## Compression fidelity", "",
         "The question here is whether compressed retrieval recovers the first ten IDs from exhaustive retrieval "
         "in the same vector space. Each query is an original paper vector excluded from both the candidates "
-        "and the cluster aggregates. The entries show mean overlaps and whole-query bootstrap intervals. "
-        "The target requires at least 80% for both papers and ungrouped combined clusters. "
+        "and the cluster aggregates. Query rows were sampled across year and branch-size strata. "
+        "The entries show mean overlaps and 95% percentile bootstrap intervals from resampling whole queries. "
+        "These intervals describe the sampled mix of paper queries. They do not measure relevance to user questions. "
+        "The target requires observed means of at least 80% for both papers and ungrouped combined clusters. "
+        "The lower confidence bound can fall below the target even when the observed mean passes. "
         "The secondary grouped column measures overlap of representative node IDs.",
         "",
         "| Model | Vector receipt | Bytes per compressed row | Papers | Combined clusters | Grouped | Held-out target |",
@@ -95,7 +99,8 @@ def report(folder: Path):
             text.append(f"| {label} | {ready} | — | — | — | — | Pending |")
             continue
         evidence = read_json(file)
-        if read_json(source)["vectors_sha256"] != evidence["vectors_sha256"]:
+        verify_benchmark(evidence)
+        if evidence["model"] != model or read_json(source)["vectors_sha256"] != evidence["vectors_sha256"]:
             raise ValueError("Different vectors were measured")
         result = evidence["held_out"]["metrics"]
         status = "Passed" if evidence["passed"] else "Missed"
@@ -105,7 +110,11 @@ def report(folder: Path):
         "",
         "Each linked benchmark includes development trials, worst misses, eligible counts, grouped and "
         "current-level controls, filtered and branch controls, per-query IDs, subject coverage and both result lists. "
-        "A model can miss the target even at its widest tested code size. Use full precision for the uncompressed scan. "
+        "The [receipt checks](../../../../src/atlas/semantic_evidence.py) reconstruct the codebook training draw, "
+        "the first passing development width or widest fallback, and overlaps from archived lists. "
+        "With [hierarchy inputs](../../../../docs/hierarchy.md) and the frozen tree, run "
+        "`uv run --frozen python scripts/verify_retrieval.py` to replay the split and check original-space "
+        "paper ranks against the archived neighbor graph. Use full precision for the uncompressed scan. "
         "See the [independent numerical review](../../../reviews/semantic-numerics.md) for floating-point limits.",
         "",
     ]
