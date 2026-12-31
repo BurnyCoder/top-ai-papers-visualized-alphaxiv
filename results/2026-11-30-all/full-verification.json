@@ -1,0 +1,84 @@
+{
+  "started_at": "2026-12-31T21:59:15+00:00",
+  "snapshot": "2026-11-30-all",
+  "seed": 42,
+  "sample_seed": 20261130,
+  "graph": {
+    "structural_rows": 3502876,
+    "sampled_rows": 128,
+    "candidates_per_query": 3502875,
+    "ranks_checked_per_query": 29,
+    "mismatch_rows": [],
+    "vectors_sha256": "f0f9e47ca0ce4cfc7d0a9b04d12d13b7aad2b2abc232b2437963e2fc481cec99",
+    "reference_sha256": "e6bbffc18b519998c595839c5799a2e7ae7109007f684ccbf4ec011f7ce6f151"
+  },
+  "umap": {
+    "matched_neighbors": 811543,
+    "possible_matches": 35028760,
+    "mean_recall": 0.02316790545825773,
+    "mismatch_rows": [],
+    "ranked_ids_sha256": "0ae0d276d2e8c3425ca1d625c5bac04347d6f7b555a35314a8d4d493a775deb6"
+  },
+  "shuffled": {
+    "matched_neighbors": 80,
+    "possible_matches": 35028760,
+    "mean_recall": 2.2838376237126294e-06,
+    "mismatch_rows": [],
+    "ranked_ids_sha256": "93ebc6d91144c792d076cd22b52d817bfd38265f89a1c6d112fa7dc31bd922b7"
+  },
+  "pca": {
+    "matched_neighbors": 5628,
+    "possible_matches": 35028760,
+    "mean_recall": 0.00016066797682818347,
+    "mismatch_rows": [],
+    "ranked_ids_sha256": "dc265e07a66f86f9d2823ad1e1d0e8bdb1834b55e4ce178d2298f68f7e211b69"
+  },
+  "xyz": {
+    "matched_neighbors": 3211820,
+    "possible_matches": 35028760,
+    "mean_recall": 0.0916909419574087,
+    "mismatch_rows": [],
+    "ranked_ids_sha256": "da0905489a24ddf3fe9f6b54e9ad7dbfb43e3511fc37e3f9e08e31659b226688"
+  },
+  "difference": 0.023007237481429545,
+  "tagged": 3006663,
+  "metrics": {
+    "clusters": 16711,
+    "unassigned": 2103792,
+    "unassigned_fraction": 0.6005899152582049,
+    "jointly_assigned_fraction": 0.399410084741795,
+    "ari_all": 1.0,
+    "ari_joint": 1.0,
+    "tag_agreement": {
+      "shared": 212934786,
+      "pairs": 272974361,
+      "fraction": 0.7800541604711367
+    },
+    "shuffled_tag_agreement": {
+      "shared": 13195094,
+      "pairs": 272974361,
+      "fraction": 0.04833821737566042
+    }
+  },
+  "pca_ablation": {
+    "clusters": 2,
+    "unassigned": 182060,
+    "unassigned_fraction": 0.051974434721640164,
+    "jointly_assigned_fraction": 0.3811388127926881,
+    "ari_all": -0.008698808694786522,
+    "ari_joint": 1.5984495842897612e-08,
+    "tag_agreement": {
+      "shared": 197325431199,
+      "pairs": 4034465832244,
+      "fraction": 0.048909927461015607
+    },
+    "shuffled_tag_agreement": {
+      "shared": 195276340144,
+      "pairs": 4034465832244,
+      "fraction": 0.048402030966113264
+    }
+  },
+  "disagreements": [],
+  "finished_at": "2026-12-31T22:25:50+00:00",
+  "seconds": 1595.3289999999997
+}

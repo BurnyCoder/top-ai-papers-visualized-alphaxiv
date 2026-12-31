@@ -1,7 +1,7 @@
 """Replay the released tree and the existing post hoc name experiment, without fitting any model.
 
-The local ledgers are read-only. Export only validated predictions, their cited IDs, keywords and
-missingness. A second reader can recompute the scores using that file and the public paper table.
+The local ledgers are read-only. Export validated predictions, cited IDs, keywords, missingness
+and accepted prompts' representative IDs. No prompts or raw responses are published.
 """
 import argparse
 from collections import defaultdict, deque
@@ -79,7 +79,11 @@ def predictions(work, trials):
                 row = json.loads(result) if result else {}
                 if row:
                     require(set(row["evidence"]) <= set(row["representatives"]), "Foreign example")
-                by_node[node].append([row.get("name"), " ".join(prompt["phrases"]), row.get("evidence", [])])
+                examples = row.get("representatives", [])
+                if row:
+                    require(len(prompt["papers"]) == len(examples), "Missing example ID")
+                by_node[node].append([row.get("name"), " ".join(prompt["phrases"]),
+                                      row.get("evidence", []), examples])
         for trial in group:
             out.append([by_node[node].popleft() for node in trial["nodes"]])
     return out
@@ -88,7 +92,7 @@ def predictions(work, trials):
 def heldout(table, trials, outputs):
     """Stream texts for scoring and check evidence IDs against the reserved examples."""
     needed = {i for t in trials for i in t["heldout"]}
-    cited = {key for group in outputs for _, _, ids in group for key in ids}
+    cited = {key for group in outputs for _, _, _, examples in group for key in examples}
     ids, texts, index = {}, {}, {}
     offset = 0
     wanted = np.array(sorted(needed))
@@ -206,14 +210,16 @@ def verify(work, folder, export):
         used |= mask
         x = [texts[i] for i in test]
         excluded = set(x)
-        for node, (name, _, ids) in zip(nodes, labels, strict=True):
+        for node, (name, _, ids, examples) in zip(nodes, labels, strict=True):
             require(2 <= len(set(ids)) == len(ids) <= 4 if name else not ids, "Invalid citations")
-            for key in ids:
+            require(set(ids) <= set(examples), "Foreign citation")
+            for key in examples:
                 require(texts[index[key]] not in excluded and cuts[level][index[key]] == node,
-                        "Held-out or nonmember citation")
-        names, keywords, _ = zip(*labels, strict=True)
+                        "Held-out or nonmember example")
+        names, keywords, _, examples = zip(*labels, strict=True)
         shuffled = np.random.default_rng(t["seed"]).permutation(names)
-        result = dict(groups=level, pairs=t["pairs"], seed=t["seed"])
+        result = dict(groups=level, pairs=t["pairs"], seed=t["seed"],
+                      accepted_prompt_examples=sum(map(len, examples)))
         for key, values in (("qwen", names), ("keywords", keywords), ("permuted", shuffled)):
             result[key] = score(x, values, t["seed"])
             require(result[key] == t[key], f"{level} {key} {result[key]} vs {t[key]}")

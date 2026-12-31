@@ -30,6 +30,7 @@
       "groups": 100000,
       "pairs": 200,
       "seed": 42,
+      "accepted_prompt_examples": 2701,
       "qwen": {
         "mean": 0.7575,
         "ci95": [
@@ -62,6 +63,7 @@
       "groups": 50000,
       "pairs": 200,
       "seed": 42,
+      "accepted_prompt_examples": 2768,
       "qwen": {
         "mean": 0.75875,
         "ci95": [
@@ -94,6 +96,7 @@
       "groups": 25000,
       "pairs": 200,
       "seed": 42,
+      "accepted_prompt_examples": 2762,
       "qwen": {
         "mean": 0.72,
         "ci95": [
@@ -126,6 +129,7 @@
       "groups": 10000,
       "pairs": 200,
       "seed": 42,
+      "accepted_prompt_examples": 2776,
       "qwen": {
         "mean": 0.74375,
         "ci95": [
@@ -158,6 +162,7 @@
       "groups": 25000,
       "pairs": 200,
       "seed": 43,
+      "accepted_prompt_examples": 2779,
       "qwen": {
         "mean": 0.77,
         "ci95": [
@@ -187,7 +192,7 @@
       }
     }
   ],
-  "verified": "2026-12-31T22:03:53+00:00",
+  "verified": "2026-12-31T22:26:07+00:00",
   "names": 49999,
   "representatives": 269887,
   "subjects": {
