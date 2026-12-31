@@ -81,6 +81,18 @@ uv run --with psutil --no-sync python scripts/check_semantic_worker.py --save
 uv run --no-sync python -m pytest -q tests -k semantic
 ```
 
+For a bounded CPU check, install the runtime above and Playwright Chromium.
+For each free model, place `compact-books.bin` and `codes-0000.bin` from the
+[pinned search manifest](all/semantic.json) in the snapshot's
+`work/semantic/<model>/release/` directory. Keep the saved
+`posthoc-semantic-queries-<model>.json` receipts in that snapshot.
+Run `uv run --offline --no-sync python scripts/verify_query_ranks_cpu.py --save`.
+The [script](../scripts/verify_query_ranks_cpu.py) compares the browser's top ten
+paper IDs and scores with a direct NumPy calculation on the first 4,096 compressed
+rows for an English and a Czech question. It records the difference from each
+saved query vector in `query-replay.json`. This checks the search code on a subset.
+It does not measure relevance or test cluster rankings.
+
 After installing a complete index, exercise the visible viewer. The default
 uses the local archive. `--location root` and `--location all` test the two
 published entry points. `--full` selects original float32 coordinates and

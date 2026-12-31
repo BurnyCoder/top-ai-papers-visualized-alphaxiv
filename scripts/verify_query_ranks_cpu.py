@@ -134,8 +134,6 @@ if __name__ == "__main__":
     manifest = read_json(path)
     if manifest["snapshot"] != qs.SNAPSHOT:
         raise ValueError("Expected the pinned catalog")
-    # Keep local asset transfers on persistent connections during concurrent CPU scans.
-    qs.BaseHTTPRequestHandler.protocol_version = "HTTP/1.1"
     checks = [verify(model, manifest, root) for model in runtime.MODELS]
     receipt = dict(snapshot=qs.SNAPSHOT, checked=now(), backend="wasm", hardware_gpu=False,
                    scope="First catalog rows only. Compressed paper rankings, no relevance judgments.",
