@@ -1,0 +1,82 @@
+{
+  "snapshot": "2026-11-30-all",
+  "checked": "2026-12-31T22:19:36+00:00",
+  "source": "scripts/verify_retrieval.py",
+  "checks": "Archived lists, bootstrap intervals, width selection, training and query draws, metadata and original paper ranks against frozen graph. No fits or inference.",
+  "inputs": {
+    "posthoc-semantic-pq-english.json": "c14537f8bd02af0e12ae2ae146860e78a96519b9be708c0b93d49ff77d4db911",
+    "posthoc-semantic-pq-multilingual.json": "a69834e31bd644f5e7ca3e463e26f02d6e94dab40133b6565a1450380eb06992",
+    "posthoc-semantic-pq-openai.json": "ec7f959ca05d601669539763b7696760618ff1bdf73571aae8c0cbc0f6a498ba",
+    "posthoc-semantic-public-queries-english.json": "34ba9fcd5462b445ceda4ccf484c8c319244fe6e8deafd761c1e2ecc728bb456",
+    "posthoc-semantic-public-queries-multilingual.json": "d6a7c49b90a7971718d469206f2fc3f8137c40d5f57aefebf0db44123915bf1a",
+    "posthoc-semantic-queries-english.json": "556c16d3abaec0af906df705d87a3ab2eef2550c885483e40faac0d3658cba7a",
+    "posthoc-semantic-queries-multilingual.json": "0d5854a50e4040b3984e9abc883f2b99b2c7e3a66329443f2d6f117af3826291",
+    "posthoc-semantic-viewer-all-english-compact-phone.json": "de12ae156141c82a36663f1b9522484f3be10acb36c47c5ddde51c06457f8fa2",
+    "posthoc-semantic-viewer-all-english-full-profile.json": "2ae14e5a4f8b1a07fce2bb8f0ad7e4c1048c16f8fe6df45d5e30662428ab5710",
+    "posthoc-semantic-viewer-all-english-full.json": "a3c34c39dffed06943a06f3ec6242a863ec3af976d170253e0106094dce773fb",
+    "posthoc-semantic-viewer-local-english-compact.json": "d9913b8d746ed1f22f242c1565703cd3eff2f4e690e67212dd4f3a89effc3d9f",
+    "posthoc-semantic-viewer-local-english-full.json": "dab099f0997f0ad30a8a81d1b77535a5c87610ca7cb2463d9c0441f37d4d31e1",
+    "posthoc-semantic-viewer-local-multilingual-compact.json": "ae0d4e76430313b0453267e893738cfd4e5bacd9ef690e29cab350df5bba6b3b",
+    "posthoc-semantic-viewer-local-multilingual-full.json": "4c81e85b399bf24b89051a05f962d1a11f73eb0240d502c9943933e2c4cce546",
+    "posthoc-semantic-viewer-root-english-compact.json": "e97ee399be875af70c3c2aa4f85b9651d740d1c0e39decf76e7222010dbde860",
+    "posthoc-semantic-viewer-root-multilingual-compact.json": "bfc16cfc123cceed551eaf9a69f7203f5f099babc2534efcb36cb5c84079a1f0"
+  },
+  "results": {
+    "english": {
+      "width": 128,
+      "passed": true,
+      "queries": 100,
+      "papers": 0.848,
+      "combined": 0.9129999999999999
+    },
+    "multilingual": {
+      "width": 192,
+      "passed": true,
+      "queries": 100,
+      "papers": 0.904,
+      "combined": 0.9470000000000001
+    },
+    "openai": {
+      "width": 384,
+      "passed": true,
+      "queries": 100,
+      "papers": 0.81,
+      "combined": 0.843
+    }
+  },
+  "displayed_values": {
+    "posthoc-semantic-viewer-all-english-compact-phone.json": {
+      "paper_scores": 9,
+      "fusion_scores": 15
+    },
+    "posthoc-semantic-viewer-all-english-full-profile.json": {
+      "paper_scores": 9,
+      "fusion_scores": 15
+    },
+    "posthoc-semantic-viewer-all-english-full.json": "incomplete",
+    "posthoc-semantic-viewer-local-english-compact.json": {
+      "paper_scores": 9,
+      "fusion_scores": 15
+    },
+    "posthoc-semantic-viewer-local-english-full.json": {
+      "paper_scores": 9,
+      "fusion_scores": 15
+    },
+    "posthoc-semantic-viewer-local-multilingual-compact.json": {
+      "paper_scores": 9,
+      "fusion_scores": 15
+    },
+    "posthoc-semantic-viewer-local-multilingual-full.json": {
+      "paper_scores": 9,
+      "fusion_scores": 15
+    },
+    "posthoc-semantic-viewer-root-english-compact.json": {
+      "paper_scores": 9,
+      "fusion_scores": 15
+    },
+    "posthoc-semantic-viewer-root-multilingual-compact.json": {
+      "paper_scores": 9,
+      "fusion_scores": 15
+    }
+  }
+}

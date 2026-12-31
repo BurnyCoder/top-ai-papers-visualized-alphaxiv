@@ -1,0 +1,231 @@
+{
+  "rows": 3502876,
+  "merges": 3502875,
+  "paths": [
+    "node_10",
+    "node_50",
+    "node_250",
+    "node_1000",
+    "node_5000",
+    "node_10000",
+    "node_25000"
+  ],
+  "auto_k": 25000,
+  "support": [
+    91011,
+    221512,
+    258078,
+    274467,
+    288011,
+    302747,
+    322829,
+    348886,
+    386487,
+    446905,
+    561943
+  ],
+  "selection_overlap_rows": 0,
+  "trials": [
+    {
+      "groups": 100000,
+      "pairs": 200,
+      "seed": 42,
+      "qwen": {
+        "mean": 0.7575,
+        "ci95": [
+          0.71621875,
+          0.79875
+        ],
+        "ties": 28,
+        "missing": 2
+      },
+      "keywords": {
+        "mean": 0.76,
+        "ci95": [
+          0.72125,
+          0.7962812499999998
+        ],
+        "ties": 32,
+        "missing": 0
+      },
+      "permuted": {
+        "mean": 0.5075,
+        "ci95": [
+          0.4875,
+          0.52875
+        ],
+        "ties": 214,
+        "missing": 2
+      }
+    },
+    {
+      "groups": 50000,
+      "pairs": 200,
+      "seed": 42,
+      "qwen": {
+        "mean": 0.75875,
+        "ci95": [
+          0.71875,
+          0.8
+        ],
+        "ties": 51,
+        "missing": 3
+      },
+      "keywords": {
+        "mean": 0.7625,
+        "ci95": [
+          0.7225,
+          0.79875
+        ],
+        "ties": 54,
+        "missing": 0
+      },
+      "permuted": {
+        "mean": 0.4825,
+        "ci95": [
+          0.465,
+          0.49878124999999984
+        ],
+        "ties": 236,
+        "missing": 3
+      }
+    },
+    {
+      "groups": 25000,
+      "pairs": 200,
+      "seed": 42,
+      "qwen": {
+        "mean": 0.72,
+        "ci95": [
+          0.67875,
+          0.76125
+        ],
+        "ties": 52,
+        "missing": 5
+      },
+      "keywords": {
+        "mean": 0.76,
+        "ci95": [
+          0.71875,
+          0.80125
+        ],
+        "ties": 52,
+        "missing": 0
+      },
+      "permuted": {
+        "mean": 0.5025,
+        "ci95": [
+          0.4825,
+          0.525
+        ],
+        "ties": 240,
+        "missing": 5
+      }
+    },
+    {
+      "groups": 10000,
+      "pairs": 200,
+      "seed": 42,
+      "qwen": {
+        "mean": 0.74375,
+        "ci95": [
+          0.71,
+          0.78
+        ],
+        "ties": 61,
+        "missing": 3
+      },
+      "keywords": {
+        "mean": 0.795,
+        "ci95": [
+          0.75625,
+          0.83125
+        ],
+        "ties": 60,
+        "missing": 0
+      },
+      "permuted": {
+        "mean": 0.49,
+        "ci95": [
+          0.46875,
+          0.50875
+        ],
+        "ties": 250,
+        "missing": 3
+      }
+    },
+    {
+      "groups": 25000,
+      "pairs": 200,
+      "seed": 43,
+      "qwen": {
+        "mean": 0.77,
+        "ci95": [
+          0.735,
+          0.80625
+        ],
+        "ties": 60,
+        "missing": 3
+      },
+      "keywords": {
+        "mean": 0.78375,
+        "ci95": [
+          0.74625,
+          0.81875
+        ],
+        "ties": 67,
+        "missing": 0
+      },
+      "permuted": {
+        "mean": 0.49375,
+        "ci95": [
+          0.47375,
+          0.515
+        ],
+        "ties": 229,
+        "missing": 3
+      }
+    }
+  ],
+  "verified": "2026-12-31T22:03:53+00:00",
+  "names": 49999,
+  "representatives": 269887,
+  "subjects": {
+    "endpoint": {
+      "tag_agreement": {
+        "shared": 244543341,
+        "pairs": 339707264,
+        "fraction": 0.7198649158117502
+      },
+      "shuffled_tag_agreement": {
+        "shared": 16445803,
+        "pairs": 339707264,
+        "fraction": 0.04841169071968976
+      }
+    },
+    "hierarchy": {
+      "tag_agreement": {
+        "shared": 91326702,
+        "pairs": 120748518,
+        "fraction": 0.7563380777890789
+      },
+      "shuffled_tag_agreement": {
+        "shared": 6005991,
+        "pairs": 120748518,
+        "fraction": 0.04973966637006675
+      }
+    },
+    "hdbscan": {
+      "tag_agreement": {
+        "shared": 212934786,
+        "pairs": 272974361,
+        "fraction": 0.7800541604711367
+      },
+      "shuffled_tag_agreement": {
+        "shared": 13593661,
+        "pairs": 272974361,
+        "fraction": 0.0497983068820152
+      }
+    }
+  }
+}
