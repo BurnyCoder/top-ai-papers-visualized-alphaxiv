@@ -148,12 +148,13 @@ def reports(folder,manifest,evaluation,clusters,embedding,new_above=None):
     data_url=(ROOT/"results"/folder.name).relative_to(publication,walk_up=True).as_posix()
     change=f"{pp(pri['mean_difference'])} percentage points (95% seed interval {pp(pri['ci95'][0])} to {pp(pri['ci95'][1])})"
     def scoretable():
-        header="| Display / assignments | Recall at 10 | Clusters | Unassigned | Shared subject within a cluster |\n|---|---:|---:|---:|---:|"
+        header=(f"| Display / assignments (seed {r['seed']}) | Recall at 10 | Clusters | Unassigned | "
+                "Tagged within-cluster pairs sharing a subject |\n|---|---:|---:|---:|---:|")
         entries=[("UMAP / primary",r["umap_recall"],r),("PCA / primary",r["pca_recall"],r),
                  ("Shuffled positions / primary",r["shuffled_recall"],r),("PCA / PCA-clustering ablation",r["pca_recall"],a)]
         return header+"\n"+"\n".join(f"| {name} | {pct(score)} | {c['clusters']} | {pct(c['unassigned_fraction'])} | {pct(c['tag_agreement']['fraction'])} |" for name,score,c in entries)
     desc=(f"The {manifest['ended_at'][:10]} snapshot contains **{n:,} unique papers** above {threshold} likes and **{r['clusters']} named clusters**. "
-          f"The two accepted passes found the same papers. Of {sum(map(above_threshold,first['pages'])):,} entries above the threshold, "
+          f"The two final reconstructions agreed on membership. Of {sum(map(above_threshold,first['pages'])):,} entries above the threshold, "
           f"{first['excluded_blogs']} were marked as external posts. The public map shows all {r['unassigned']:,} unassigned papers in gray.\n\n"
           f"Across {len(rows)} seeds, UMAP retained **{pct(mean('umap_recall'))}** of the original ten nearest neighbors, "
           f"compared with **{pct(r['pca_recall'])}** under PCA. The gain was {change}. "
@@ -170,7 +171,7 @@ def reports(folder,manifest,evaluation,clusters,embedding,new_above=None):
                f"{comparison['prior_only']:,} appear only in the earlier one.")
         if new_above:
             desc+=(f" {new_above:,} of the new groups had more than {comparison.get('previous_threshold',100)} likes "
-                   "when this edition was collected, so their like counts or feed membership changed between the two collection windows.")
+                   "when this edition was collected. The snapshots alone cannot distinguish changes in votes from changes in feed coverage.")
         method_note=(f"UMAP's default optimization budget was {comparison['current_layout_epochs']} epochs here and "
                      f"{comparison['previous_layout_epochs']} in the earlier edition. The rule depends on corpus size. "
                      "Each edition has an independently fitted coordinate system. Cross-edition differences in recall "
@@ -210,7 +211,8 @@ def reports(folder,manifest,evaluation,clusters,embedding,new_above=None):
     # Exploratory audit results are only pointed to here; their numbers are generated in the README and paper sections.
     analyses=[label for key,label in (("stats","chance-rescaled R_NX(10) with independent recomputation"),("tsne","a t-SNE baseline"),
                                       ("clusters","topic agreement at matched granularity"),("epochs","a 200-epoch UMAP control"),
-                                      ("subsample","corpus size within one population")) if key in found]
+                                      ("subsample","corpus size within one population"),
+                                      ("seed-pairs","paired differences by seed")) if key in found]
     posthoc_note=("## Post-hoc audit (exploratory)\n\nAn independent audit added analyses after these results were public: "
                   +(", ".join(analyses[:-1])+" and " if len(analyses)>1 else "")+analyses[-1]
                   +f". They change no registered decision. [Results]({readme_url}#post-hoc-audit-analyses-exploratory) · [Paper, post-hoc section](paper.pdf)\n\n") if found else ""
@@ -224,7 +226,7 @@ def reports(folder,manifest,evaluation,clusters,embedding,new_above=None):
 
 {scoretable()}
 
-The table describes seed {r['seed']}. The PCA and shuffled projections retain the primary assignments in their corresponding rows. Across other seeds, adjusted Rand agreement including unassigned papers ranged from {min(s['ari_all'] for s in rows[1:]):.3f} to {max(s['ari_all'] for s in rows[1:]):.3f}. {evaluation['tagged']:,} papers had recognized arXiv subject tags. Shuffled tag sets yielded {pct(r['shuffled_tag_agreement']['fraction'])} agreement at the display seed.
+The PCA and shuffled projections retain the primary assignments in their corresponding rows. Across other seeds, adjusted Rand agreement with seed {r['seed']} ranged from {min(s['ari_all'] for s in rows[1:]):.3f} to {max(s['ari_all'] for s in rows[1:]):.3f} when unassigned papers counted as one group. {evaluation['tagged']:,} papers had recognized arXiv subject tags. Shuffled tag sets yielded {pct(r['shuffled_tag_agreement']['fraction'])} agreement for the primary assignments and {pct(a['shuffled_tag_agreement']['fraction'])} for the ablation. The clusterings cover different pairs.
 
 ## Example topics
 
@@ -232,7 +234,7 @@ The table describes seed {r['seed']}. The PCA and shuffled projections retain th
 
 {posthoc_note}## Coverage and provenance
 
-The collection window was {manifest['started_at']} to {manifest['ended_at']}. The independent page sizes were {first['page_size']} and {last['page_size']}, taking {len(first['pages'])} and {len(last['pages'])} pages. The embedding matrix has {embedding['rows']:,} rows and {embedding['dimensions']:,} columns. The inputs contained {embedding['input_tokens']:,} tokens. {manifest['title_only']} papers used title-only input.{cache_note}
+The collection window was {manifest['started_at']} to {manifest['ended_at']}. The two global passes used page sizes {first['page_size']} and {last['page_size']}, taking {len(first['pages'])} and {len(last['pages'])} pages. The [embedding matrix]({data_url}/embedding-info.json) has {embedding['rows']:,} rows and {embedding['dimensions']:,} columns. Counting each paper once, including cached inputs, gives {embedding['input_tokens']:,} tokens. {manifest['title_only']} papers used title-only input.{cache_note}
 
 {"".join(note+"\n\n" for note in (coverage_note,method_note) if note)}[Coverage audit]({data_url}/manifest.json) · [Per-seed results]({data_url}/evaluation.json) · [Research protocol]({protocol.relative_to(publication,walk_up=True).as_posix()}) · [Published dataset]({HUB})
 """
@@ -240,12 +242,12 @@ The collection window was {manifest['started_at']} to {manifest['ended_at']}. Th
     save_bytes(publication/"summary.md",full.encode())
     save_bytes(exp/"experiment.md",(f"# Experiment · {folder.name}\n\n"+desc+"\n\n"+scoretable()+
         f"\n\n[Methods and parameter choices]({protocol.relative_to(exp,walk_up=True).as_posix()}) · [Per-seed records](../../../results/"+folder.name+"/evaluation.json)\n").encode())
-    learning=(f"# Learnings · {folder.name}\n\nThe strict cutoff by rank included {first['excluded_blogs']} externally marked posts. "
-             "Checking each record’s type reconciled the feed rank and the paper count.\n\n"
+    learning=(f"# Learnings · {folder.name}\n\nThe [feed ranks](../../../results/{folder.name}/manifest.json) above the cutoff included {first['excluded_blogs']} externally marked posts. "
+             "The final count excludes these entries and counts each eligible paper group once.\n\n"
              f"UMAP’s {change} gain measures local neighborhood fidelity. The lost-neighbor fraction motivates the separate recommendation list. "
              f"At seed 42 the ten-PC ablation assigned {pct(1-a['unassigned_fraction'])} of papers, compared with {pct(1-r['unassigned_fraction'])} for ten-dimensional UMAP. "
              f"Shared subject agreement among assigned and tagged pairs was {pct(a['tag_agreement']['fraction'])} and {pct(r['tag_agreement']['fraction'])}, respectively. "
-             "These are conditional comparisons because the assigned sets can differ. The evaluation uses the frozen corpus and held-out tags.\n")
+             f"These are conditional comparisons because the assigned sets can differ. The [evaluation](../../../results/{folder.name}/evaluation.json) uses the frozen corpus and held-out tags.\n")
     boundary=folder/"precision-check"/"boundary.json"
     if boundary.exists():
         count=len(read_json(boundary))
@@ -255,8 +257,8 @@ The collection window was {manifest['started_at']} to {manifest['ended_at']}. Th
     if method_note:learning+="\n"+method_note+"\n"
     if "rank_certificate" in first:
         counts=[sum(read_json(folder/p["rank_certificate"])["initial_missing"].values()) for p in (first,last)]
-        learning+=(f"\nThe unfiltered passes skipped {counts[0]:,} and {counts[1]:,} distinct qualifying groups, "
-                   "including external entries, through overlap within tied vote scores. Checking the cutoff rank alone "
+        learning+=(f"\nThe unfiltered passes initially left {counts[0]:,} and {counts[1]:,} qualifying ranks unaccounted for "
+                   "before excluding external entries. Pages overlapped within tied vote scores. Checking the cutoff rank alone "
                    "would have missed them. Supplementary public queries and group-level rank accounting recovered "
                    f"the same final paper membership twice. [Coverage amendment](../../{edition.as_posix()}/collection-amendment.md)\n")
     save_bytes(exp/"learnings.md",learning.encode())

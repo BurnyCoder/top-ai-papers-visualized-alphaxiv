@@ -27,7 +27,7 @@ Can a reader zoom from a field to a paper without losing the path back? This **p
 
 The first partition has **{s.tree['first']['groups']:,} clusters**. All candidate cuts passed the size and name-matching criteria. The two finest exceeded the pilot's time limit per accepted name, so automatic zoom stops at **{s.k:,} clusters**. The manual slider continues to individual papers.
 
-Local Qwen3.5 generated {s.names['count']:,} validated names across the automatic range. The table shows how often a withheld paper matched its own label more closely than a neighboring label in the fresh audit of {s.audit['pairs']:,} pairs. A tie earns half credit. The intervals resample complete pairs.
+Local Qwen3.5 generated {s.names['count']:,} names that passed format and citation checks across the automatic range. The table compares each withheld paper with its own label and the neighboring label in {s.audit['pairs']:,} fresh pairs. A tie earns half credit. A missing own label scores zero. A missing alternative has zero similarity. The intervals resample whole pairs with a fixed vocabulary, tree and predictions. [Replay the calculations](../docs/reproduce.md#independent-cpu-verification)
 
 | Label source | Lexical matching score (95% interval) |
 |---|---:|

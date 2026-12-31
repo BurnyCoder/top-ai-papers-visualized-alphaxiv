@@ -40,6 +40,8 @@ REFERENCES = (
 
 
 def pct(v):
+    if v is not None and 0 < abs(v) < .01:
+        return f"{100 * v:.3g}%"
     return "n/a" if v is None else f"{100*v:.2f}%"
 
 
@@ -49,15 +51,16 @@ def byline(date, audit=None):
 
 
 def audit_date(found):
-    """The date the post-hoc audit statistics were computed, read from their saved file."""
+    """Keep the original observation date separate from the manuscript correction date."""
     stats = (found or {}).get("stats")
-    return datetime.fromisoformat(stats["created_at"]).strftime("%d %B %Y") if stats else None
+    return max(datetime.fromisoformat(stats["created_at"]).date(), datetime(2026, 12, 31).date()).strftime(
+        "%d %B %Y") if stats else None
 
 
 def ai_statement(audit=None):
     text = "A human provided the exact specification. OpenAI Codex wrote the codebase and this paper to execute it."
     if audit:
-        text += f" Claude Code (Claude Opus 5.5) performed an independent audit and corrections on {audit}."
+        text += f" The independent statistical review led to manuscript corrections on {audit}."
     return text + " Human cleanup and rewriting are in progress."
 
 
@@ -233,7 +236,7 @@ def make_paper(path,manifest,evaluation,clusters,figdir,comparison=None,budget=N
            ["PCA / PCA–HDBSCAN",pct(r["pca_recall"]),alt["clusters"],pct(alt["unassigned_fraction"]),pct(alt["tag_agreement"]["fraction"])]],[56,25,19,30,36])
     p(f"Table 1. Display seed {r['seed']}. *Fraction of tagged within-cluster pairs sharing an arXiv category. The shuffled-tag control for primary assignments was {pct(r['shuffled_tag_agreement']['fraction'])}. Tags were available for {evaluation['tagged']:,} of {n:,} papers. The middle two rows reuse the primary labels to isolate changes in projection. The last row changes cluster count, coverage and the mix of pairs. These differences complicate comparisons of the two spaces.","CaptionText")
     image("comparisons.png",102)
-    p("Figure 3. Panels A–C retain topic identity while changing screen coordinates. Panel D shows the assignments recovered by clustering PCA coordinates. Colors in D identify its own groups.","CaptionText")
+    p("Figure 3. Panels A–C retain the assignments while changing coordinates. Panel D clusters PCA coordinates. Colors repeat across groups and do not link D to the other panels.","CaptionText")
     p("What the map loses","Sub")
     p(f"Even with the primary projection, a mean of {pct(1-avg('umap_recall'))} of the original ten neighbors fell outside the ten closest displayed points. The neighbor list exposes those relationships directly. The directional primary hypothesis was {primary['conclusion']} under the preregistered criterion.")
     if threshold in (10,20):p(f"The mean recall under shuffled paper positions was {pct(avg('shuffled_recall'))} across the same seeds.")

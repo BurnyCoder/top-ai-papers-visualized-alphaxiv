@@ -13,7 +13,7 @@ from .io import PAGES
 from .multiscale_figures import CLOUD, TITLE
 from .paper import AFFILIATION, AUTHOR, EMAIL
 
-REVISION = date(2026, 12, 29)
+REVISION = date(2026, 12, 31)
 DATE = REVISION.strftime("%d %B %Y")
 STUDY = WEB + f"reports/experiments/{SNAPSHOT}/"
 SUPPLEMENT = WEB + REPORT.replace("summary.md", "paper.pdf")
@@ -200,8 +200,8 @@ def naming(p, s):
             "zero similarity. We averaged the two scores per pair, then across pairs. This adapts topic intrusion "
             "[7], where an evaluator identifies a topic that does not belong.")
     p.intervals(a)
-    p.caption("Figure 5. Means and 95% percentile intervals from 2,000 resamples of whole pairs. The darker "
-              "vertical line marks 50%. Extracted terms and randomly permuted names used the same withheld texts.")
+    p.caption("Figure 5. Means and 95% percentile intervals from 2,000 resamples of whole pairs with a fixed vocabulary, "
+              "tree and predictions. The line marks 50%. All methods used the same withheld texts.")
     p.prose(f"Qwen scored {a['qwen']['mean']:.2%}, above the shuffled mean of {a['permuted']['mean']:.2%}. "
             f"Extracted terms scored {a['keywords']['mean']:.2%}. Across {2*a['pairs']} Qwen decisions there "
             f"were {a['qwen']['ties']} ties and {a['qwen']['missing']} missing own names. Word matching rewards "
