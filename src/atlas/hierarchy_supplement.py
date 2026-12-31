@@ -255,8 +255,9 @@ def _naming(page, pilot, names, audit, date, pages):
                                       for key in ("qwen", "permuted", "keywords"))) for label, r in rows], height=17)
     page.paragraph("95% percentile intervals use 2,000 whole-pair resamples with fixed TF-IDF weights. Selection "
                    "requires 90% of papers in groups of ten or more and a lower bound above 50%. Take the finest "
-                   "such cut within 25% of the fastest time per accepted name. The audit excludes all papers in "
-                   "sampled selection branches. Lexical matching cannot establish human preference.", 9, color=MUTED)
+                   "such cut within 25% of the fastest time per accepted name. Audit pairs exclude selection "
+                   "branches. Background vocabularies can share texts across trials. Lexical matching cannot "
+                   "establish human preference.", 9, color=MUTED)
     page.heading("Timing and failures")
     timings = [(label, r) for label, r in rows if r["pairs"]]
     if pilot.get("intermediate"):
@@ -298,6 +299,7 @@ def _naming(page, pilot, names, audit, date, pages):
         links.append(("Production", EVIDENCE+"posthoc-hierarchy-names.json"))
     if audit:
         links.append(("Audit", EVIDENCE+"posthoc-hierarchy-audit.json"))
+        links.append(("Holdouts", WEB+"docs/hierarchy-naming.md#what-the-naming-check-holds-out"))
     page.finish(links)
 
 

@@ -54,4 +54,6 @@ uv run --frozen atlas posthoc --snapshot 2026-11-30-all --analysis hierarchy-nam
 uv run --frozen atlas posthoc --snapshot 2026-11-30-all --analysis hierarchy-audit
 ```
 
-The pilot saves each completed comparison and times incomplete comparisons again on restart. The cutoff in `posthoc-hierarchy-pilot.json` follows the [frozen score, size and timing rules](../reports/posthoc/2026-12-27-hierarchy.md). A null cutoff stops production. The separate production ledger reuses validated results after an interruption. The audit excludes all members of all previously sampled candidate pairs, reruns the naming test with new withheld texts and then scores shared subjects. An empty audit blocks release. Keep private prompts and runtime logs outside publication folders.
+The pilot saves each completed comparison and times incomplete comparisons again on restart. The cutoff in `posthoc-hierarchy-pilot.json` follows the [frozen score, size and timing rules](../reports/posthoc/2026-12-27-hierarchy.md). A null cutoff stops production. The separate production ledger reuses validated results after an interruption.
+
+The final evaluation pairs exclude all members of previously sampled selection branches. [Background texts for term weighting can overlap across trials](hierarchy-naming.md#what-the-naming-check-holds-out). The audit reruns the naming test with new withheld texts and then scores shared subjects. An empty audit blocks release. Keep private prompts and runtime logs outside publication folders.

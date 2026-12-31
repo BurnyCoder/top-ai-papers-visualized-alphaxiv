@@ -9,7 +9,9 @@ splits and explains how the automatic zoom limit was selected. The
 [summary](../reports/summary.md) gives the main results and limitations.
 The [conference poster](poster.pdf) and [X/Twitter image](images/multiscale-social.png)
 label every **Fields** cluster around the circle. Follow a short line from a name
-to its arc. Each tip inside that arc represents one cluster at the **Topics** preset.
+to its arc. Each tip represents one cluster at the **Disciplines** preset.
+The [renderer](../src/atlas/multiscale_tree.py) stops at that
+[resolution](../src/atlas/hierarchy_export.py) before the finer **Topics** preset.
 The [clockwise list of names, total likes and paper counts](../README.md#broad-clusters-on-the-circular-tree)
 starts at **Large Language Models** on the right. Paste a name into
 [tree search](#search-cluster-names) to explore its branch. Names can repeat, so

@@ -1,0 +1,82 @@
+{
+  "snapshot": "2026-11-30-all",
+  "papers_sha256": "82ed1c327ba7ac0d195ed0057815cca336d9b58aa3cd96956cbf85c5101562fd",
+  "evidence_code_sha256": "10abcf3c57ce227083aba0e31ff3245a868fa10946eb871d5f3d132357fed22c",
+  "receipts": {
+    "posthoc-hierarchy-pilot.json": "a6d9fe16a9ed5714508b2659e692781ea0488b9045e77b82791d47acc82eda05",
+    "posthoc-hierarchy-audit.json": "be956eb0c53b4543a4683b14261500832a45f3514a6ac41610511b3ba1a19928"
+  },
+  "numpy": "2.5.5",
+  "samples": [
+    {
+      "stage": "selection",
+      "groups": 100000,
+      "heldout": 400,
+      "excluded_rows": 400,
+      "sample_size": 50000,
+      "heldout_rows_in_sample": [
+        0,
+        9,
+        5,
+        3,
+        6
+      ]
+    },
+    {
+      "stage": "selection",
+      "groups": 50000,
+      "heldout": 400,
+      "excluded_rows": 400,
+      "sample_size": 50000,
+      "heldout_rows_in_sample": [
+        7,
+        0,
+        4,
+        6,
+        9
+      ]
+    },
+    {
+      "stage": "selection",
+      "groups": 25000,
+      "heldout": 400,
+      "excluded_rows": 400,
+      "sample_size": 50000,
+      "heldout_rows_in_sample": [
+        3,
+        5,
+        0,
+        4,
+        5
+      ]
+    },
+    {
+      "stage": "selection",
+      "groups": 10000,
+      "heldout": 400,
+      "excluded_rows": 400,
+      "sample_size": 50000,
+      "heldout_rows_in_sample": [
+        3,
+        5,
+        8,
+        0,
+        4
+      ]
+    },
+    {
+      "stage": "audit",
+      "groups": 25000,
+      "heldout": 400,
+      "excluded_rows": 400,
+      "sample_size": 50000,
+      "heldout_rows_in_sample": [
+        7,
+        8,
+        7,
+        12,
+        0
+      ]
+    }
+  ]
+}

@@ -110,9 +110,9 @@ def cuts(p, s):
     ancestor, _, parent, children = s.branch
     p.heading("2.1   A resolution is a cut through the tree")
     p.prose(f"ParHAC [2] processes similar edge weights in randomized parallel rounds. We used the Google "
-            f"implementation [4] with ε = {fit['epsilon']} and no positive stopping threshold. Its documented "
-            f"merge factor (1 + ε)² is {(1+fit['epsilon'])**2:.2f} on this graph. That bound concerns the "
-            "similarity of a merge at the time it is chosen. It gives no bound on agreement with a dense graph, "
+            f"implementation [4] with ε = {fit['epsilon']} and no positive stopping threshold. It documents "
+            f"a factor (1 + ε)² = {(1+fit['epsilon'])**2:.2f} between the best available similarity and that of a "
+            "chosen merge. We did not measure this ratio. It gives no bound on agreement with a dense graph, "
             "with another run or with a human classification.")
     p.prose(f"Start with N individual papers. Each valid merge replaces two active groups by their union. "
             f"Since the groups are disjoint, this preserves coverage and reduces the number of groups by one. "
@@ -183,16 +183,16 @@ def resolution(p, s):
 def naming(p, s):
     a = s.audit
     p.heading("4.1   Separating membership from naming")
-    p.prose(f"Our local Qwen3.5-4B model [5] received three leading phrases and up to {MAX_EXAMPLES} "
-            f"representative titles per cluster. We sampled up to {MEMBER_SAMPLE} members, ranked examples by "
-            "similarity to their mean term vector and ranked phrases by frequency weighted for rarity. We "
-            "required a two- to seven-word title and two to four distinct example references. Valid references "
-            "show which papers were supplied. They cannot certify the interpretation.")
+    p.prose(f"Local Qwen3.5-4B [5] received up to three phrases and {MAX_EXAMPLES} titles per cluster. A retry "
+            f"added abstract excerpts. From up to {MEMBER_SAMPLE} members we ranked examples by similarity to the "
+            "mean term vector and phrases by frequency weighted for rarity. We required two to seven words "
+            "and two to four distinct references to supplied examples. These checks cannot certify meaning.")
     p.prose(f"We paired consecutive clusters in a left-to-right tree traversal. A pair need not share an immediate "
             f"parent. The audit at {s.k:,} excluded {a['sampling']['overlap']:,} pairs overlapping any sampled "
             f"selection branch. With seed {a['seed']}, we drew {a['pairs']} of {a['sampling']['eligible']:,} "
-            "eligible pairs. We withheld one text per group and all exact duplicates from the examples, "
-            "vocabulary and phrase counts used for naming. All papers had already influenced the graph.")
+            "eligible pairs. Each trial excluded one text per group and its exact duplicates from its naming "
+            "examples, vocabulary and phrase counts. Some final audit texts entered earlier vocabulary samples. "
+            "All papers contributed to the graph.")
     p.heading("4.2   Matching labels on fresh pairs")
     p.prose("We fit term frequency and inverse document frequency (TF–IDF) weights [6] on withheld titles "
             "and abstracts. A text earned one point if its own label had higher cosine similarity than the "
@@ -216,6 +216,7 @@ def naming(p, s):
     p.caption("Examples follow the saved sample order. Terms retain repetitions from overlapping phrases. "
               "Matching used the complete title and abstract.")
     p.finish([("Audit and examples", AUDIT), ("Naming evidence", WEB+"src/atlas/hierarchy_evidence.py"),
+              ("Vocabulary replay", EVIDENCE+"verification-holdouts.json"),
               ("Model and prompts", WEB+"docs/hierarchy-naming.md"), ("Selection scores", TRIALS)])
 
 
@@ -360,7 +361,7 @@ def references(p, s):
         ("OpenAI. Text embedding model, text-embedding-3-large. Model documentation.",
          "https://developers.openai.com/api/docs/models/text-embedding-3-large"),
         (f"Google Graph Mining. ParHAC implementation, revision {fit['graph_mining'][:12]}. Approximation and stopping rules.",
-         f"https://github.com/google/graph-mining/blob/{fit['graph_mining']}/in_memory/clustering/hac/parhac.h#L54-L71"),
+         f"https://github.com/google/graph-mining/blob/{fit['graph_mining']}/in_memory/clustering/hac/parhac.h#L50-L69"),
         (f"Qwen team. Qwen3.5-4B. Local quantized weights from Unsloth, revision {weights['revision'][:12]}.",
          f"https://huggingface.co/{weights['model']}/tree/{weights['revision']}"),
         ("Scikit-learn. TfidfVectorizer. Default word tokenization, inverse document frequencies and normalization.",
