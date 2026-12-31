@@ -6,6 +6,8 @@ from tempfile import TemporaryDirectory
 from atlas.editions import PREVIOUS, edition_path, threshold_route
 from atlas.full_report import render_report
 from atlas.hierarchy import SNAPSHOT
+from atlas.hierarchy_report import render as hierarchy_report
+from atlas.hierarchy_supplement import supplement
 from atlas.io import LOG, RESULTS, ROOT, papers_at, read_json, save_bytes, start_log
 from atlas.multiscale_paper import build
 from atlas.paper import make_paper
@@ -13,6 +15,7 @@ from atlas.posthoc import load
 from atlas.publish import reports
 from atlas.readme import EDITIONS, snapshot_of, write_readme
 from semantic_report import report as semantic_report
+from review_table import build as review_table
 
 
 def threshold_reports(folder):
@@ -56,6 +59,9 @@ def catalog_reports(folder):
         for item in ("paper.pdf", "summary.md"):
             copyfile(out / item, destination / "seed-42" / item)
     save_bytes(destination / "semantic/summary.md", semantic_report(folder).encode())
+    hierarchy_report(folder, ROOT, first_url=read_json(folder / "public-hierarchy-first.json")["download"],
+                     download_url=read_json(folder / "posthoc-hierarchy-release.json")["download"])
+    supplement(folder, ROOT)
     build(folder, ROOT)
 
 
@@ -70,3 +76,4 @@ if __name__ == "__main__":
         else:
             threshold_reports(RESULTS / snapshot)
     write_readme(ROOT, RESULTS)
+    review_table()

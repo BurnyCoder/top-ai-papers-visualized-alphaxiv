@@ -245,7 +245,7 @@ def _naming(page, pilot, names, audit, date, pages):
     page.paragraph("Local Qwen3.5-4B used 4-bit weights and representative papers. From each sampled branch "
                    "pair within a component, one text per side was withheld along with exact duplicates. Word "
                    "TF-IDF cosine compares each text against both names. A win scores one, a tie half and a "
-                   "missing own name zero. The controls reuse the same withheld texts.")
+                   "missing own name zero. A missing rival has zero cosine. The controls reuse those texts.")
     rows = [(f"{r['groups']:,}", r) for r in pilot["trials"]]
     if audit:
         rows.append(("Audit", audit["audit"]))
@@ -253,7 +253,7 @@ def _naming(page, pilot, names, audit, date, pages):
     page.table(("Groups", "Pairs", "Qwen", "Permuted names", "Extracted terms"),
                [(label, r["pairs"], *(_match(r.get(key)) if r["pairs"] else "n/a"
                                       for key in ("qwen", "permuted", "keywords"))) for label, r in rows], height=17)
-    page.paragraph("Intervals use the 2.5th and 97.5th percentiles of 2,000 whole-pair resamples. Selection "
+    page.paragraph("95% percentile intervals use 2,000 whole-pair resamples with fixed TF-IDF weights. Selection "
                    "requires 90% of papers in groups of ten or more and a lower bound above 50%. Take the finest "
                    "such cut within 25% of the fastest time per accepted name. The audit excludes all papers in "
                    "sampled selection branches. Lexical matching cannot establish human preference.", 9, color=MUTED)

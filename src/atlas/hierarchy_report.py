@@ -196,8 +196,9 @@ def _naming(pilot, names, audit):
         "This reading can include other processes and does not measure peak model memory.",
         "Each withheld text competes against its group's name and a neighboring group's name using word "
         "TF–IDF cosine similarity. Both texts and their exact duplicates are excluded from naming evidence. "
-        "A tie earns half credit and a missing own name earns zero. The controls use the same texts. "
-        "The 95% percentile intervals resample complete pairs. These lexical comparisons cannot establish human "
+        "A tie earns half credit. A missing own name earns zero and a missing alternative has zero cosine. "
+        "The controls use the same texts. The 95% percentile intervals resample complete pairs with "
+        "vocabulary and inverse document frequencies fixed. These lexical comparisons cannot establish human "
         "preference. Membership already used the full graph. Selection across cuts is exploratory.",
         _table("Sample | Groups | Pairs | Qwen | Permuted names | Extracted terms | Qwen ties | Failed names",
                [(stage, f"{r['groups']:,}", r["pairs"], _match(r["qwen"]), _match(r.get("permuted")),
@@ -398,7 +399,8 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
             "levels. Finer manual levels use extracted terms. Names can repeat or describe just part of a cluster.\n\n"
             f"The [exploratory naming check]({REPORT}#local-naming-and-held-out-comparisons) asked whether a "
             "held-out paper shared more vocabulary with its own cluster label than with a neighboring label. "
-            "Ties earned half credit. This measures word overlap and leaves reader preference open.\n\n"
+            "Ties earned half credit. Intervals resample pairs with a fixed vocabulary. Extracted terms had "
+            "the higher observed score on fresh pairs. This measures word overlap and leaves reader preference open.\n\n"
             f"{comparison}\n\n"
             f"[First partition]({first_url}) · [Technical supplement]({Path(REPORT).with_name('paper.pdf').as_posix()}) · "
             f"[Results and limitations]({REPORT}) · [Protocol]({PROTOCOL}) · [Offline pipeline](docs/hierarchy.md)")

@@ -4,7 +4,7 @@ Recorded 2026-12-06T00:51:32+00:00.
 
 The frozen feed contains **3,502,876 unique papers**, including 2,503,236 with zero likes and 0 without an abstract. The two chronological passes agree after resolving 1 changed group ID. [Census](../../results/2026-11-30-all/manifest.json) · [Identity evidence](../../results/2026-11-30-all/group-identity-evidence.json)
 
-The current worker reports **Display map published with sensitivity seeds deferred** at 2026-12-06T00:44:11+00:00. It has processed 1 of 1 units in that stage. [Live progress](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
+The archived worker reported **Display map published with sensitivity seeds deferred** at 2026-12-06T00:44:11+00:00. It had processed 1 of 1 units in that stage. [Stage record](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/progress.html)
 
 The public atlas is ready. All 22,622 files matched the published revision. The desktop and mobile browsers loaded all 3,502,876 points and verified exact-ID selection and ordered original-space neighbors at 2026-12-06T00:43:55+00:00. [Open the atlas](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/all/) · [Browser receipt](../../results/2026-11-30-all/public-display-browser-verification.json) · [Download the data](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/c43535fc61499da090ef65c9308b5ed3a9eba37d/snapshots/2026-11-30-all)
 
