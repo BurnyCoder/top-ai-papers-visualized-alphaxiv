@@ -2,7 +2,7 @@
 
 Libor “Burny” Burian · Hypercurious Lab · burian.lib@gmail.com · 05 December 2026 · revised after an independent audit, 31 December 2026
 
-The verified feed contained 3,502,876 distinct paper groups, including 2,503,236 with zero public likes and 0 represented by their titles alone.
+The verified feed contained 3,502,876 distinct paper groups, including 2,503,236 with zero public likes and 0 represented by their titles alone. The passes yielded 3,502,877 and 3,502,876 raw group IDs. Both contained the same 3,502,876 groups after reconciling source versions with the archived alphaXiv identity records. [Identity evidence](https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv/blob/main/results/2026-11-30-all/group-identity-evidence.json)
 
 At seed 42, two-dimensional UMAP retained 2.32% of each paper’s ten original neighbors on average. Two-dimensional PCA retained 0.0161%. The observed UMAP minus PCA difference was 2.30 percentage points. Seeds 43–51 are deferred. The registered cross-seed interval and cluster stability are pending.
 

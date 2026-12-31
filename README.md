@@ -13,6 +13,13 @@ space and can change which papers appear first.
 [See the checks](reports/experiments/2026-11-30-all/semantic/summary.md) ·
 [Run locally](docs/semantic-indexes.md) · [Evaluation plan](reports/posthoc/2026-12-29-semantic-search.md)
 
+**[CPU reproduction and corrections](reports/reviews/2026-12-31-cpu-reproduction.md).**
+The two feed passes agree after [reconciling one group ID](results/2026-11-30-all/census-replay.json).
+The naming test kept branches separate, but some test papers contributed to
+[earlier vocabulary samples](docs/hierarchy-naming.md#what-the-naming-check-holds-out).
+The [browser check](results/2026-11-30-all/query-replay.json) reproduced the English
+and Czech query rankings on a small sample. Reader relevance remains untested.
+
 **[Independent review · 31 December 2026](reports/reviews/2026-12-31-independent.md).**
 Across the four likes-based editions, UMAP put more of the model's nearest neighbors
 close together than PCA did. Most neighbors still fell outside the ten closest dots.
@@ -48,7 +55,7 @@ With **Follow zoom** on, the map splits into up to **25,000 clusters**. Choose *
 
 Local [Qwen3.5](docs/hierarchy-naming.md) named **49,999 clusters** across the automatic levels. Finer manual levels use extracted terms. Names can repeat or describe just part of a cluster.
 
-The [exploratory naming check](reports/experiments/2026-11-30-all/hierarchy/summary.md#local-naming-and-held-out-comparisons) asked whether a held-out paper shared more vocabulary with its own cluster label than with a neighboring label. Ties earned half credit. Intervals resample pairs with a fixed vocabulary. Extracted terms had the higher observed score on fresh pairs. This measures word overlap and leaves reader preference open.
+The [exploratory naming check](reports/experiments/2026-11-30-all/hierarchy/summary.md#local-naming-and-held-out-comparisons) asked whether a held-out paper shared more vocabulary with its own cluster label than with a neighboring label. Ties earned half credit. Missing own labels scored zero. Intervals resample pairs with a fixed vocabulary. Extracted terms scored slightly higher on fresh pairs. The groups were separate from selection, but [background texts used for term weights overlapped across trials](docs/hierarchy-naming.md#what-the-naming-check-holds-out). This measures word overlap and leaves reader preference open.
 
 | Label source | Matching score (95% interval) |
 |---|---|
@@ -116,7 +123,9 @@ The next two tables report the original projection and flat clustering study. Th
 - UMAP recall fell at every step from the smallest edition, More than 100 likes (3,703 papers, 26.34%), to the largest, All papers (3,502,876 papers, 2.32%). The editions differ in corpus, UMAP epoch budget and coordinate system, so this is an observational trend, not a controlled scaling experiment.
 - The primary topics left fewer papers unassigned and shared subjects more often than the PCA ablation in More than 10 likes, More than 20 likes, More than 50 likes, More than 100 likes. The two clusterings assign different papers, so the agreement comparison is conditional.
 - In All papers, the ablation formed 2 topics and left 5.20% unassigned, against 60.06% for the primary topics.
-- Within primary topics, tagged pairs shared an arXiv subject 1.46 to 16.14 times as often as their shuffled-tag control. For the ablation the ratio was 0.68 to 1.40; below 1 means less often than random pairing.
+- Within primary topics, tagged pairs shared an arXiv subject 1.46 to 16.14 times as often as their shuffled-tag control. For the ablation the ratio was 0.68 to 1.40. Below 1 means less often than in that shuffle of the tags.
+
+**Projection and clustering results** [All papers](results/2026-11-30-all/display-seed.json) · [More than 10 likes](results/2026-11-26-over-10/evaluation.json) · [More than 20 likes](results/2026-11-26-over-20/evaluation.json) · [More than 50 likes](results/2026-11-26-over-50/evaluation.json) · [More than 100 likes](results/2026-11-26/evaluation.json)
 
 <!-- overview:end -->
 
@@ -224,16 +233,16 @@ for UMAP (method), centered PCA (baseline) and a per-seed random permutation of 
 | HDBSCAN and "unassigned" | Groups papers that sit in dense regions; papers in sparse regions get no topic | Hierarchical density clustering with minimum cluster size 20, minimum samples 5 and excess-of-mass selection; label −1 is noise. Minimum samples follows the scikit-learn convention, which counts the point itself; the full catalog's `hdbscan`-library call passes 4 for the same neighborhood, because that library excludes the point ([parameters](https://hdbscan.readthedocs.io/en/latest/parameter_selection.html)) |
 | Ablation | Swap out one component to see whether it matters | HDBSCAN on the first ten PCA components in place of 10D UMAP, all other settings equal |
 | Shared subject and shuffled-tag control | Do grouped papers carry the same arXiv category more often than chance? | Share of tagged within-cluster pairs with at least one common arXiv category, pooled over all pairs, so large clusters weigh more; the control shuffles whole tag sets among tagged papers and keeps cluster sizes. Finer partitions tend to score higher, so comparisons between clusterings of different granularity are confounded |
-| Seed and 95% seed interval | UMAP involves randomness, so it is rerun with different random starts | Seeds 42–51; two-sided Student t interval over the ten paired UMAP − PCA differences |
+| Seed and 95% seed interval | How precisely do the reruns estimate the average advantage on this fixed set of papers? | The four threshold editions use a two-sided [Student t interval for the mean paired difference](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_rel.html) in UMAP and PCA recall over seeds 42–51. The [full catalog](results/2026-11-30-all/display-seed.json) has one seed and no such interval. |
 | Adjusted Rand index | How similar two groupings are: 0 is chance, 1 is identical | Each seed's clustering against seed 42, over all papers and over jointly assigned papers. In the all-row calculation for any edition, label −1 groups all unassigned papers together. Shared nonassignment can affect the score. Seed 42 compared with itself is a reference, not a repeat ([scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.adjusted_rand_score.html)) |
-| Two-pass census | Read the whole feed twice in different page sizes and require both to agree | Independent page sizes, group deduplication, rank certificates at tied vote counts, external posts excluded |
+| Two-pass census | Read the feed twice with different page sizes and compare the groups found | Exclude external entries, reconcile ties or chronological overlaps, then compare group membership. The full catalog needed a [documented change of group ID](reports/all/group-identity-amendment.md). |
 | Preregistration | Write down the hypothesis and test before seeing any results | Dated protocols in `reports/**/preregistration.md`, published before inference |
 | Topic naming | A language model reads typical papers of a topic and proposes a short name | GPT-6 Luna with structured output reads distinctive terms and the papers nearest the topic centroid (title and abstract excerpt). The terms come from a cluster-level TF–IDF: 1–2-word counts summed per topic and weighted with scikit-learn's smoothed IDF, which resembles but is not BERTopic's c-TF-IDF ([scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.feature_extraction.text.TfidfTransformer.html), [BERTopic](https://arxiv.org/abs/2203.05794)). The model is asked for a two-to-seven-word name and two to four cited paper IDs. The code checks that the cited IDs were among those shown and that the name has at most 100 characters; it does not check the word count or whether names repeat |
 | Batch API | Send many model requests as one job that finishes later at a lower price | OpenAI's asynchronous batch endpoint: requests are uploaded as a JSONL file with a 24-hour completion window and billed at a discount; the full catalog used it for embeddings and topic names ([guide](https://developers.openai.com/api/docs/guides/batch), [`batch_jobs.py`](src/atlas/batch_jobs.py)) |
 | pp | Percentage points | The difference between two percentages |
 | t-SNE (post-hoc baseline) | Another method that flattens points while keeping neighbors together, the main alternative to UMAP | t-distributed stochastic neighbor embedding ([van der Maaten & Hinton 2008](https://jmlr.org/papers/v9/vandermaaten08a.html)), run with [openTSNE](https://github.com/pavlin-policar/openTSNE): perplexity 30, cosine affinities, PCA initialization, seeds 42–51 |
-| k-means at matched k (post hoc) | Cut both spaces into the same number of groups and give every paper a group, so the comparison is fair | Lloyd k-means with k equal to the primary topic count on 10D UMAP and on 10 principal components, ten initializations per restart, restarts 42–44 ([scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html)) |
-| Welch interval and sign test (post hoc) | Ways to compare two sets of runs without assuming they are paired or equally noisy | Welch's unequal-variance t interval for a difference of means; the sign test counts seeds where UMAP beat PCA and asks how likely that count is under a fair coin ([SciPy](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html)) |
+| k-means at matched k (post hoc) | Both methods assign every paper to a group and use the same number of groups. Group sizes and the pairs being scored can still differ. | [Lloyd k-means](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html) on 10D UMAP and ten principal components, with k set to the primary topic count and ten initializations for each [restart](src/atlas/posthoc.py) |
+| Welch interval and sign test (post hoc) | The interval compares averages. The sign test counts wins within paired runs. | The [Welch interval](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_ind.html) assumes independent groups and allows unequal variances. The [sign test](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm) drops tied seeds and tests whether positive and negative UMAP − PCA differences are equally likely, assuming independent signs. [Implementation](src/atlas/posthoc.py) |
 
 ## Concrete examples: inputs, outputs and reference neighbors
 
@@ -350,11 +359,11 @@ Explore all alphaXiv papers with **more than 10 likes**. Each dot’s area is pr
 
 <!-- results-over-10:start -->
 
-The 2026-11-26 snapshot contains **100,942 unique papers** above 10 likes and **725 named clusters**. The two final reconstructions agreed on membership. Of 101,003 entries above the threshold, 61 were marked as external posts. The public map shows all 42,441 unassigned papers in gray.
+The 2026-11-26 snapshot contains **100,942 distinct paper groups** above 10 likes and **725 named clusters**. The two final reconstructions agreed on membership. Of 101,003 entries above the threshold, 61 were marked as external posts. The public map shows all 42,441 unassigned papers in gray.
 
 Across 10 seeds, UMAP retained **8.99%** of the original ten nearest neighbors, compared with **0.207%** under PCA. The gain was 8.78 percentage points (95% seed interval 8.70 to 8.86). Even with UMAP, 91.01% of those neighbors fell outside a paper’s ten closest screen points. Select a paper to recover its original-space recommendations. Shuffling the paper-to-position assignment retained 0.00983% across the same seeds.
 
-Of these papers, **64,662** had 11–20 likes. The two dated editions share 36,276 paper groups. 64,666 groups appear only in the expanded edition and 0 appear only in the earlier one. 4 of the new groups had more than 20 likes when this edition was collected. The snapshots alone cannot distinguish changes in votes from changes in feed coverage.
+Of these papers, **64,662** had 11–20 likes. The two dated editions share 36,276 paper groups. 64,666 groups appear only in the expanded edition and 0 appear only in the earlier one. [Group comparison](https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv/blob/main/results/2026-11-26-over-10/comparison.json) 4 of the new groups had more than 20 likes when this edition was collected. The snapshots alone cannot distinguish changes in votes from changes in feed coverage.
 
 OpenAI usage receipts priced at standard rates total **USD 2.3227** for this edition. The ledger reserved USD 8.7512 against the USD 50.00 ceiling. Attempts without a usage receipt: 0. [Credit ledger](https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv/blob/main/results/2026-11-26-over-10/budget.json)
 
@@ -377,11 +386,11 @@ Explore all subjects in the **more than 20 likes** edition. Search by title, aut
 
 <!-- results-over-20:start -->
 
-The 2026-11-26 snapshot contains **36,276 unique papers** above 20 likes and **313 named clusters**. The two final reconstructions agreed on membership. Of 36,329 entries above the threshold, 53 were marked as external posts. The public map shows all 13,787 unassigned papers in gray.
+The 2026-11-26 snapshot contains **36,276 distinct paper groups** above 20 likes and **313 named clusters**. The two final reconstructions agreed on membership. Of 36,329 entries above the threshold, 53 were marked as external posts. The public map shows all 13,787 unassigned papers in gray.
 
 Across 10 seeds, UMAP retained **12.81%** of the original ten nearest neighbors, compared with **0.492%** under PCA. The gain was 12.32 percentage points (95% seed interval 12.27 to 12.37). Even with UMAP, 87.19% of those neighbors fell outside a paper’s ten closest screen points. Select a paper to recover its original-space recommendations. Shuffling the paper-to-position assignment retained 0.0288% across the same seeds.
 
-Of these papers, **26,136** had 21–50 likes. The two dated editions share 10,140 paper groups. 26,136 groups appear only in the expanded edition and 0 appear only in the earlier one.
+Of these papers, **26,136** had 21–50 likes. The two dated editions share 10,140 paper groups. 26,136 groups appear only in the expanded edition and 0 appear only in the earlier one. [Group comparison](https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv/blob/main/results/2026-11-26-over-20/comparison.json)
 
 OpenAI usage receipts priced at standard rates total **USD 0.9687** for this edition. The ledger reserved USD 14.4372 against the USD 50.00 ceiling. Attempts without a usage receipt: 0. [Credit ledger](https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv/blob/main/results/2026-11-26-over-20/budget.json)
 
@@ -406,11 +415,11 @@ Explore the independently fitted editions for **more than 50** and **more than 1
 
 <!-- results-over-50:start -->
 
-The 2026-11-26 snapshot contains **10,140 unique papers** above 50 likes and **115 named clusters**. The two final reconstructions agreed on membership. Of 10,181 entries above the threshold, 41 were marked as external posts. The public map shows all 3,262 unassigned papers in gray.
+The 2026-11-26 snapshot contains **10,140 distinct paper groups** above 50 likes and **115 named clusters**. The two final reconstructions agreed on membership. Of 10,181 entries above the threshold, 41 were marked as external posts. The public map shows all 3,262 unassigned papers in gray.
 
 Across 10 seeds, UMAP retained **18.69%** of the original ten nearest neighbors, compared with **1.42%** under PCA. The gain was 17.28 percentage points (95% seed interval 17.23 to 17.33). Even with UMAP, 81.31% of those neighbors fell outside a paper’s ten closest screen points. Select a paper to recover its original-space recommendations.
 
-Of these papers, **6,437** had 51–100 likes. The two dated editions share 3,703 paper groups. 6,437 groups appear only in the expanded edition and 0 appear only in the earlier one.
+Of these papers, **6,437** had 51–100 likes. The two dated editions share 3,703 paper groups. 6,437 groups appear only in the expanded edition and 0 appear only in the earlier one. [Group comparison](https://github.com/BurnyCoder/top-ai-papers-visualized-alphaxiv/blob/main/results/2026-11-26-over-50/comparison.json)
 
 ![Map and largest topics](reports/over-50/figures/atlas.png)
 
@@ -435,7 +444,7 @@ The collection uses the public vote count and verifies the boundary in two indep
 
 <!-- results:start -->
 
-The 2026-11-26 snapshot contains **3,703 unique papers** above 100 likes and **56 named clusters**. The two final reconstructions agreed on membership. Of 3,723 entries above the threshold, 20 were marked as external posts. The public map shows all 1,242 unassigned papers in gray.
+The 2026-11-26 snapshot contains **3,703 distinct paper groups** above 100 likes and **56 named clusters**. The two final reconstructions agreed on membership. Of 3,723 entries above the threshold, 20 were marked as external posts. The public map shows all 1,242 unassigned papers in gray.
 
 Across 10 seeds, UMAP retained **26.34%** of the original ten nearest neighbors, compared with **2.86%** under PCA. The gain was 23.49 percentage points (95% seed interval 23.36 to 23.61). Even with UMAP, 73.66% of those neighbors fell outside a paper’s ten closest screen points. Select a paper to recover its original-space recommendations.
 
@@ -480,9 +489,9 @@ An independent audit on 18–19 December 2026 checked the registered results and
 
 A match in the last column means seed-42 recall from brute-force search and the registered interval from SciPy agree with the saved values.
 
-The [binomial test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html) used for shuffled hits in the original files assumes independent trials. Each list draws neighbors without replacement and all queries share a permutation within a seed. We withdraw those p-values. The sign test counts seed wins and assumes independent fair signs under its null. These exploratory comparisons have no adjustment for multiple testing. The t-SNE comparison assumes independent runs.
+The [binomial test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html) used for shuffled hits in the original files assumes independent trials. Each list draws neighbors without replacement and all queries share a permutation within a seed. We withdraw those p-values. The [sign test](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm) counts wins among untied seed pairs and assumes independent fair signs under the null. These exploratory comparisons have no adjustment for multiple testing. The t-SNE and UMAP runs reuse seed numbers. Their nominal Welch intervals assume independence, which is unverified.
 
-**Topics at matched granularity.** k-means with k equal to the primary topic count, on 10D UMAP and on 10 principal components, three restarts, every paper assigned. This removes the cluster-count and coverage differences of the registered ablation.
+**Topics at matched granularity.** [k-means](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html) assigns every paper to one of k groups, where k equals the primary topic count. We fit it separately on the display seed’s 10D UMAP coordinates and on ten principal components. We average across runs in each space. Equal counts and coverage still allow different cluster sizes and different pairs.
 
 | Edition | k | Shared subject, k-means on 10D UMAP | k-means on 10 PCs | Shuffled tags (10D UMAP fits) | UMAP higher | Registered: primary HDBSCAN vs ablation (topics) |
 |---|---:|---:|---:|---:|---|---|
@@ -503,7 +512,7 @@ Differences are in Q_NX percentage points. The historical nominal 95% [Welch int
 
 - Smaller minus larger subset: 3,703 → 10,140 papers: +5.23 pp (+3.75 to +6.72); 10,140 → 36,276 papers: +5.73 pp (+5.44 to +6.01).
 - Epoch budget: the More than 100 likes edition kept 24.46% at 200 epochs against 26.37% at its registered 500 epochs, a difference of -1.91 pp (-2.25 to -1.58).
-- Population at equal size and epochs: the More than 100 likes edition minus a random 3,703-paper subset of this edition, +0.76 pp (-0.77 to +2.28).
+- Population at equal size and epochs: the More than 100 likes edition minus a random 3,703-paper subset of this edition, +0.76 pp (-0.77 to +2.28). The earlier edition used a single-precision UMAP graph and the subset used double-precision ranking. This comparison therefore also changes the graph calculation. [Graph code](src/atlas/geometry.py) · [Subset code](src/atlas/posthoc.py)
 
 **Paired differences (post hoc, 31 December).** Each column follows one draw through the nested subsets or the same seed through two epoch budgets. The last row compares two populations, so the common seed only indexes runs. These are observed differences in percentage points. Three draws cannot establish equivalence or isolate a cause. [Plan](reports/posthoc/2026-12-31-seed-pairs.md)
 
@@ -514,11 +523,19 @@ Differences are in Q_NX percentage points. The historical nominal 95% [Welch int
 | 200 minus 500 epochs | -1.86 | -2.18 | -1.70 | -1.91 |
 | Over 100 likes minus equal-size subset | +1.41 | +0.11 | +0.75 | +0.76 |
 
-**Topic names.** Names were requested in two to seven words; the code validates only the cited paper IDs and a 100-character limit. All papers: 267 of 16,711 outside 2–7 words, 107 sharing a name; More than 10 likes: 7 of 725 outside 2–7 words, 0 sharing a name; More than 20 likes: 8 of 313 outside 2–7 words, 0 sharing a name; More than 50 likes: 1 of 115 outside 2–7 words, 0 sharing a name; More than 100 likes: 2 of 56 outside 2–7 words, 2 sharing a name.
+**Topic names.** The prompt requested two to seven words. The [threshold validator](src/atlas/inference.py) and [full-catalog validator](src/atlas/batch_label_evidence.py) check evidence IDs and limit names to 100 characters. The check below counts words by splitting on whitespace and compares trimmed names in lowercase within each edition. The counts refer to the original projection clusters, separate from the multiscale hierarchy. All papers: 267 of 16,711 outside 2–7 words, 107 sharing a name; More than 10 likes: 7 of 725 outside 2–7 words, 0 sharing a name; More than 20 likes: 8 of 313 outside 2–7 words, 0 sharing a name; More than 50 likes: 1 of 115 outside 2–7 words, 0 sharing a name; More than 100 likes: 2 of 56 outside 2–7 words, 2 sharing a name.
 
 ![Neighbor retention by edition and within one population](reports/figures/editions.png)
 
 Bars show two-sided 95% Student intervals across seeds where repeated runs exist. The full catalog has one seed and PCA is deterministic. The right panel offsets points horizontally by 6% in each direction to show overlapping measurements. Read sample sizes from the ticks.
+
+**Source files for the exploratory comparisons**
+
+- **All papers** [Scores](results/2026-11-30-all/posthoc-stats.json)
+- **More than 10 likes** [Scores](results/2026-11-26-over-10/posthoc-stats.json) · [k-means](results/2026-11-26-over-10/posthoc-clusters.json)
+- **More than 20 likes** [Scores](results/2026-11-26-over-20/posthoc-stats.json) · [t-SNE](results/2026-11-26-over-20/posthoc-tsne.json) · [k-means](results/2026-11-26-over-20/posthoc-clusters.json) · [Subsets and epochs](results/2026-11-26-over-20/posthoc-subsample.json) · [Paired differences](results/2026-11-26-over-20/posthoc-seed-pairs.json)
+- **More than 50 likes** [Scores](results/2026-11-26-over-50/posthoc-stats.json) · [t-SNE](results/2026-11-26-over-50/posthoc-tsne.json) · [k-means](results/2026-11-26-over-50/posthoc-clusters.json)
+- **More than 100 likes** [Scores](results/2026-11-26/posthoc-stats.json) · [t-SNE](results/2026-11-26/posthoc-tsne.json) · [k-means](results/2026-11-26/posthoc-clusters.json)
 
 <!-- posthoc:end -->
 
@@ -526,7 +543,9 @@ Bars show two-sided 95% Student intervals across seeds where repeated runs exist
 
 **Multiscale clustering (exploratory).** The [hierarchy pipeline](docs/hierarchy.md) uses the original cosine neighbor graph. It retains positive similarities and uses the larger value when an edge appears in both directions. [ParHAC](https://github.com/google/graph-mining/tree/dca52ed1c35ca530d11ea7f76b0bf74634cdeb5c) merges clusters using approximate average linkage. Missing edges contribute zero, so a sparse graph can miss relationships. The [method review](reports/posthoc/2026-12-27-hierarchy-methods.md) describes the approximation and [pilot](reports/posthoc/2026-12-27-hierarchy.md) for choosing the automatic zoom limit.
 
-**Data.** The unit is one alphaXiv paper group. The threshold editions read the all-time likes feed (`public_total_votes` above the cutoff). The full catalog reads the chronological feed across all like counts. Every edition is collected in two independent passes with different page sizes and requires identical eligible group IDs. Where tied vote counts made pages overlap (the more-than-10 and more-than-20 editions), supplementary queries recovered skipped groups and rank certificates record the accounting. The full catalog certifies overlapping chronological pages instead. External blog posts are excluded. Each snapshot is frozen with a content hash. [alphaXiv API](https://api-dev.alphaxiv.org/api.json) · [Collection amendments](reports/over-20/collection-amendment.md) · [Full-catalog amendment](reports/all/collection-amendment.md)
+**Data.** The unit is one alphaXiv paper group. Each edition compares two passes through a moving feed with different page sizes. External posts are excluded. The threshold editions use all-time likes (`public_total_votes` above the cutoff). Supplementary queries and rank certificates account for tied scores in the [over-10](reports/over-10/collection-amendment.md) and [over-20](reports/over-20/collection-amendment.md) editions.
+
+The full catalog covers all like counts. It checks [adjacent entries on chronological pages](reports/all/collection-amendment.md). The [raw group lists differed](results/2026-11-30-all/raw-group-discrepancy.json). They agreed after alphaXiv's [version records](results/2026-11-30-all/group-identity-evidence.json) linked a disputed bioRxiv entry to an arXiv group already present in both passes. This establishes agreement for the [recorded window](results/2026-11-30-all/manifest.json) under the [identity rule](reports/all/group-identity-amendment.md). Different groups can still contain the same text.
 
 **Models.** The text encoders and naming models use pretrained weights. The project fits projections, clusters and [search codebooks](docs/semantic-indexes.md) to the corpus. Embeddings come from OpenAI `text-embedding-3-large` on title and abstract, with a title-only fallback flagged in the manifest. The original HDBSCAN topic names come from GPT-6 Luna, called after cluster membership is fixed, with structured JSON output. The cited evidence IDs must belong to the topic. Prompts, responses and usage receipts are logged with timestamps. Spending runs under fixed credit ceilings with per-request reservations: USD 50 for the more-than-10 and more-than-20 editions, and USD 65 via the Batch API for the full catalog. [OpenAI embeddings](https://developers.openai.com/api/docs/guides/embeddings) · [Batch-priced full run](reports/all/planned-runs.md)
 
@@ -557,8 +576,8 @@ The [multiscale pipeline](docs/hierarchy.md) starts from the saved graph, fits t
 1. **Collect** (`collect.py`, `full_catalog.py`). The census reads the feed in two passes, checks the boundary and ties, and freezes `manifest.json` and the paper table.
 2. **Embed** (`inference.py`, `batch_*.py`, `budget.py`). Uncached title-and-abstract inputs are priced, reserved against the credit ceiling and embedded. Vectors are checksummed.
 3. **Neighbors and layouts** (`geometry.py`, `full_geometry.py`, `pca_baseline.py`). The exact kNN graph gives the ten original neighbors. UMAP runs in 2D and 10D, PCA in 2 and 10 components, and HDBSCAN on both 10D spaces.
-4. **Name topics** (`inference.py`, `full_labels.py`). Luna names each topic from its terms and centroid-nearest papers. Every prompt and response goes to `logs/` and `label-traces.jsonl`.
-5. **Evaluate** (`geometry.py`, `full_recall.py`). Recall@10, the shuffled control, adjusted Rand, tag agreement and the paired seed interval go into `evaluation.json`.
+4. **Name topics.** Luna reads distinctive terms and examples from each assigned cluster. The [threshold pipeline](src/atlas/inference.py) saves `label-traces.jsonl`. The [full-catalog export](src/atlas/full_archive.py) writes compressed `label-traces.jsonl.gz` and separate usage receipts.
+5. **Evaluate.** The [threshold pipeline](src/atlas/geometry.py) saves recall, controls, subject agreement, clustering stability and the paired interval in each edition's [evaluation file](results/2026-11-26-over-10/evaluation.json). The [full-catalog pipeline](src/atlas/full_geometry.py) scores the display seed before naming. Its [saved results](results/2026-11-30-all/display-seed.json) support comparisons at that seed. Stability across seeds and the interval await the deferred runs.
 6. **Publish** (`publish.py`, `full_build.py`, `figures.py`, `paper.py`). The build writes the static explorer under `docs/`, the figures, the PDF paper, the per-edition README block, `summary.md` and checksums. It then refreshes the README comparison tables (`readme.py`).
 
 `uv run atlas monitor --port 0` serves a live loopback dashboard of the current stage, its progress and the counters it reports while a run is active. Every invocation writes a timestamped log under `logs/`.
@@ -630,7 +649,7 @@ A paper can belong to several arXiv subjects. UMAP, scikit-learn, SciPy and NumP
 
 ## Related work and sources
 
-- Murray et al., embedding, clustering and language-model labels for scientific abstracts: the closest precedent. [Paper](https://arxiv.org/html/2511.02601v1)
+- Murray et al. studied language-model labels for clusters of scientific documents. [Paper](https://arxiv.org/html/2511.02601v1)
 - McInnes, Healy and Melville, UMAP. [Paper](https://arxiv.org/pdf/1802.03426) · [Clustering guide](https://umap-learn.readthedocs.io/en/latest/clustering.html) · [Precomputed neighbors](https://umap-learn.readthedocs.io/en/latest/precomputed_k-nn.html)
 - McInnes, Healy and Astels, HDBSCAN. [Paper](https://joss.theoj.org/papers/10.21105/joss.00205) · [Parameter guide](https://hdbscan.readthedocs.io/en/latest/parameter_selection.html)
 - Huang, Wang, Rudin and Browne, neighborhood-preservation benchmark for projections. [Paper](https://www.nature.com/articles/s42003-022-03628-x)
