@@ -2,11 +2,38 @@
 from collections import Counter
 from hashlib import sha256
 from math import fsum
+import re
 
 import numpy as np
 
 
 PRIMARY = {"papers", "combined"}
+
+
+def verify_display(query, papers, clusters, read_vector):
+    """Recalculate displayed values and order within one captured page, before rounding."""
+    # Browser scores have three decimal places. Ranks can include thousands separators.
+    direction = np.asarray(query, dtype=float)
+    direction /= np.linalg.norm(direction)
+    previous = np.inf
+    for paper in papers:
+        vector = np.asarray(read_vector(paper["id"]), dtype=float)
+        cosine = direction @ vector / np.linalg.norm(vector)
+        if cosine > previous + 1e-12 or not paper["details"].startswith(f"{cosine:.3f} similarity"):
+            raise ValueError(f"Incorrect similarity or order for {paper['id']}")
+        previous = cosine
+    previous = np.inf
+    for cluster in clusters:
+        text = cluster["details"].replace(",", "")
+        match = re.search(r"([0-9.]+) fusion score\s+Overall #(\d+) · Closest papers #(\d+)", text)
+        if not match:
+            raise ValueError("Missing fusion score or component ranks")
+        # https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf
+        a, b = map(int, match.groups()[1:])
+        fused = 1/(60+a) + 1/(60+b)
+        if min(a, b) < 1 or fused > previous or match[1] != f"{fused:.3f}":
+            raise ValueError(f"Incorrect fusion score or order for {cluster['id']}")
+        previous = fused
 
 
 def _metric(rows, key, n):

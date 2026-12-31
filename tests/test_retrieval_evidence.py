@@ -4,7 +4,7 @@ from hashlib import sha256
 import numpy as np
 import pytest
 
-from atlas.semantic_evidence import verify_benchmark
+from atlas.semantic_evidence import verify_benchmark, verify_display
 from atlas.semantic_pq import _report
 
 
@@ -28,6 +28,18 @@ def benchmark():
 
 def test_observed_means_are_inclusive(benchmark):
     verify_benchmark(benchmark)
+
+
+def test_display_uses_normalized_similarity_and_one_based_fusion():
+    papers = [dict(id=1, details="0.600 similarity")]
+    clusters = [dict(id=9, details="0.025 fusion score\nOverall #3 · Closest papers #45")]
+    vectors = {1: np.array([3., 4.])}
+    verify_display([2., 0.], papers, clusters, vectors.get)
+    with pytest.raises(ValueError, match="similarity"):
+        verify_display([0., 2.], papers, clusters, vectors.get)
+    clusters[0]["details"] = "0.025 fusion score\nOverall #3 · Closest papers #1"
+    with pytest.raises(ValueError, match="fusion"):
+        verify_display([2., 0.], papers, clusters, vectors.get)
 
 
 @pytest.mark.parametrize("error", ["repeat", "self", "overlap", "leak", "train", "interval",
