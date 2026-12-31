@@ -431,12 +431,12 @@ def make_report(folder):
              f"with zero likes and {manifest['title_only']:,} without an abstract. The two chronological passes "
              f"agree after resolving {manifest['resolved_group_aliases']} changed group ID. "
              f"[Census]({files}/manifest.json) · [Identity evidence]({files}/group-identity-evidence.json)",
-             "", f"The current worker reports **{stage}** at {progress['updated_at']}."
+             "", f"The archived worker reported **{stage}** at {progress['updated_at']}."
              if progress.get("snapshot") == folder.name else "See the dashboard for the current stage."]
     if (progress.get("snapshot") == folder.name and progress.get("total")
             and not (stage == "UMAP in 10 dimensions" and (folder/"layout-timing.json").is_file())):
-        lines[-1] += f" It has processed {progress['done']:,} of {progress['total']:,} units in that stage."
-    lines[-1] += f" [Live progress]({PAGES}all/progress.html)"
+        lines[-1] += f" It had processed {progress['done']:,} of {progress['total']:,} units in that stage."
+    lines[-1] += f" [Stage record]({PAGES}all/progress.html)"
     browser_file=folder/"public-display-browser-verification.json"
     if browser_file.is_file():
         browser=read_json(browser_file)

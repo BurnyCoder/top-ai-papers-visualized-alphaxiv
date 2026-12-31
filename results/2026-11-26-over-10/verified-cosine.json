@@ -1,0 +1,28 @@
+{
+  "evaluation_sha256": "1572da0216e7c60a0e32de4c3ae8448fb987d81f9b39f1d2498b252fa1b47062",
+  "reference_sha256": "1fc225d82ee79865e2939eebba02ce9348709825ab48ee41436930bfb7c2f7a5",
+  "primary": {
+    "mean_difference": 0.0878128033920469,
+    "ci95": [
+      0.08700483900900234,
+      0.08862076777509147
+    ],
+    "conclusion": "supported"
+  },
+  "n": 100942,
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51
+  ],
+  "all_fields_match": true,
+  "absolute_tolerance": 1e-12,
+  "verified_cosine_ranks": 1009420
+}

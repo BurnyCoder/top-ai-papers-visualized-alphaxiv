@@ -1,6 +1,13 @@
 # Progress
 
-An independent audit ran on 18–19 December 2026, CPU-only with no API calls. It reproduced every registered number from the frozen files and found no implementation error. It corrected the metric name to Q_NX(10), the "ground truth" wording, the topic-name and TF–IDF claims, the seed figures and the paper format. It then ran four exploratory analyses that were published before they ran. t-SNE kept more embedding-space neighbors than UMAP in every edition tested. Topics in 10D UMAP space matched arXiv subjects better than PCA space at equal numbers of topics. Within one population, retention fell as the map grew. The full catalog's seeds 43–51 remain deferred. [Audit review](reviews/2026-12-18-independent-audit.md) · [Post-hoc results](experiments/2026-12-18-posthoc/experiment.md) · [Learnings](experiments/2026-12-18-posthoc/learnings.md)
+**31 December 2026.** The [independent review](reviews/2026-12-31-independent.md)
+reproduced the registered threshold decisions, the full-catalog display metrics and the
+exploratory naming and retrieval scores. The earlier binomial p-values for shuffled
+neighbors are withdrawn. [Paired results](../results/2026-11-26-over-20/posthoc-seed-pairs.json)
+now show individual draws. The [run status](runs.md) keeps full-catalog sensitivity deferred.
+[Revised reports and evidence](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/commit/066b481fb9073443547f730e3e8337039c61d90d)
+
+An independent audit ran on 18–19 December 2026, CPU-only with no API calls. It examined the registered projection results available at the time. It corrected the metric name to Q_NX(10), the "ground truth" wording, the topic-name and TF–IDF claims, the seed figures and the paper format. It then ran four exploratory analyses after publishing their plan. t-SNE kept more embedding-space neighbors than UMAP on the editions with a t-SNE baseline. Topics in 10D UMAP space matched arXiv subjects better than PCA space at equal numbers of topics. Within one population, retention fell as the map grew. The full catalog's seeds 43–51 remain deferred. [Audit review](reviews/2026-12-18-independent-audit.md) · [Post-hoc results](experiments/2026-12-18-posthoc/experiment.md) · [Learnings](experiments/2026-12-18-posthoc/learnings.md)
 
 The first-publication date filter is implemented across the five viewers. The full-catalog index matched the frozen date column row by row. [Verification and browser cases](reviews/2026-12-09-publication-dates.md)
 

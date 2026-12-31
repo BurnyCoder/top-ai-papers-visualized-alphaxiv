@@ -47,7 +47,7 @@ The pilots repeated the same induced subgraph with sampling seed 42. [Adjusted R
 
 [Local Qwen3.5](../../../../docs/hierarchy-naming.md) used 4 concurrent slots with 2,048 tokens per slot. Pilot startup took 323.01 seconds. The device reading at startup was name, memory.used &#91;MiB&#93;, memory.total &#91;MiB&#93;, utilization.gpu &#91;%&#93; NVIDIA GeForce RTX 5070 Laptop GPU, 4451 MiB, 8151 MiB, 1 %. This reading can include other processes and does not measure peak model memory.
 
-Each withheld text competes against its group's name and a neighboring group's name using word TF–IDF cosine similarity. Both texts and their exact duplicates are excluded from naming evidence. A tie earns half credit and a missing own name earns zero. The controls use the same texts. The 95% percentile intervals resample complete pairs. These lexical comparisons cannot establish human preference. Membership already used the full graph. Selection across cuts is exploratory.
+Each withheld text competes against its group's name and a neighboring group's name using word TF–IDF cosine similarity. Both texts and their exact duplicates are excluded from naming evidence. A tie earns half credit. A missing own name earns zero and a missing alternative has zero cosine. The controls use the same texts. The 95% percentile intervals resample complete pairs with vocabulary and inverse document frequencies fixed. These lexical comparisons cannot establish human preference. Membership already used the full graph. Selection across cuts is exploratory.
 
 | Sample | Groups | Pairs | Qwen | Permuted names | Extracted terms | Qwen ties | Failed names |
 |---|---|---|---|---|---|---|---|

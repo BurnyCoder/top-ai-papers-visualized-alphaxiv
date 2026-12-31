@@ -6,7 +6,7 @@ from xml.sax.saxutils import escape
 from reportlab.platypus import PageBreak
 
 from .io import GITHUB, HUB, read_json
-from .paper import (ai_statement, audit_date, byline as author_line, paper_layout, pct as standard_pct, posthoc_section,
+from .paper import (ai_statement, audit_date, byline as author_line, paper_layout, pct, posthoc_section,
                     references, related_work, write_document)
 from .posthoc import load as load_posthoc
 
@@ -21,13 +21,6 @@ METHODS={
     "Cluster naming":"https://arxiv.org/abs/2511.02601",
     "GPT-6 Luna":"https://developers.openai.com/api/docs/models/gpt-6-luna",
 }
-
-
-def pct(value):
-    """Keep small, nonzero full-catalog control scores visible in print."""
-    if value is not None and 0 < abs(value) < .01:
-        return f"{100 * value:.3g}%"
-    return standard_pct(value)
 
 
 def display_scores(metrics):
@@ -113,7 +106,8 @@ def render_report(folder,out,config,*,display_at=None,input_revision=None):
     p("Motivation and contribution","Sub")
     p("A popularity ranking makes frequently liked papers easy to find. The full-feed atlas also locates papers that have received no likes. This work contributes a dated, independently checked collection, original-space recommendations and an evaluation of what survives projection to a screen. "+link(data,"Frozen observations")+" · "+link(protocol,"Registered analysis"))
     related_work(p,link)
-    image("atlas.png",85)
+    # Reserve room for the caption on the same page as the figure.
+    image("atlas.png",70)
     p("Figure 1. Every paper contributes to a spatial bin. Color averages the colors of its topic assignments. Opacity increases with the log of the bin count. The interactive map draws individual papers with area proportional to positive likes and a hollow mark for zero.","CaptionText")
     story.append(PageBreak())
     p("Methods and provenance","SectionTitle")

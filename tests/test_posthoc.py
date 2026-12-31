@@ -160,9 +160,16 @@ def test_readme_block_figure_index_and_paper_section_read_saved_posthoc_files(tm
     written = []
     # A legacy result may still carry the invalid slot-wise p-value. Keep its counts.
     found["Toy"]["stats"]["shuffled_against_chance"]["p_two_sided"] = 0.321
+    assert "0.321" not in posthoc_block(rows, found)
     posthoc_section(lambda value, style="Copy": written.append(value), lambda rows, widths: written.append(str(rows)),
                     lambda url, title: title, found["Toy"], 120)
     prose = " ".join(written)
     assert "sign test" in prose and "matched granularity" in prose.lower() and "1 of 3 topic names" in prose
     assert "without replacement" in prose and "0.321" not in prose
     assert "purer by construction" not in prose
+
+
+def test_positive_chance_is_visible_in_the_catalog_report():
+    from atlas.paper import pct
+    assert pct(10 / (3502876 - 1)) == "0.000285%"
+    assert pct(.25) == "25.00%"

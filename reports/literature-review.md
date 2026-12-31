@@ -1,5 +1,12 @@
 # Mapping scientific papers by topic
 
+The [independent review](reviews/2026-12-31-independent.md) relates the published results
+to [neighborhood preservation](https://doi.org/10.1016/j.patrec.2010.04.013),
+[average linkage on graphs](https://arxiv.org/abs/2206.11654) and
+[retrieval with fused ranks](https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf).
+The studies ask different questions. Recovering a model's rankings and matching labels
+by words each need an external relevance check before making claims about readers.
+
 The scientific question is whether a two-dimensional view of highly liked papers preserves their semantic neighborhoods. alphaXiv supplies the selection signal. An embedding supplies a separate definition of relatedness. A direct precedent is Murray et al., who embedded scientific titles and abstracts, clustered documents, and compared descriptive language-model labels with labels made from characteristic terms. Their results motivate showing representative papers with each generated name. They do not establish how any particular grouping will perform on this collection. [Murray et al., full paper](https://arxiv.org/html/2511.02601v1)
 
 McInnes, Healy and Melville construct a weighted neighborhood graph and optimize its low-dimensional representation. Local structure can change during projection. The reference implementation's clustering guide specifically describes artificial separations and density distortion. We will therefore calculate paper recommendations from the original vectors, fit clusters in a separate ten-dimensional space, and measure how many neighbors survive in the screen coordinates. [UMAP paper](https://arxiv.org/pdf/1802.03426) · [Clustering guide](https://umap-learn.readthedocs.io/en/latest/clustering.html)

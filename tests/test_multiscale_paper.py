@@ -39,7 +39,7 @@ def test_catalog_paper_replays_receipts_and_preserves_every_edition(paper_repo):
     assert original[0] == (repo / "docs/paper.pdf").read_bytes()
     pdf = PdfReader(report)
     assert "Multiscale clustering" in pdf.metadata.title and "Burian" in pdf.metadata.author
-    assert pdf.metadata.creation_date.date().isoformat() == "2026-12-29"
+    assert pdf.metadata.creation_date.date().isoformat() == "2026-12-31"
     # A two-word phrase can wrap within one page. Keep page boundaries for abstract and disclosure checks.
     pages = [" ".join(page.extract_text().split()) for page in pdf.pages]
     text = " ".join(pages)
@@ -47,6 +47,7 @@ def test_catalog_paper_replays_receipts_and_preserves_every_edition(paper_repo):
     assert "post hoc" in pages[0].lower() and "3,502,876" in pages[0]
     assert "OpenAI Codex" in pages[-1] and text.count("OpenAI Codex") == 1
     assert "missing own label" in text and "missing alternative" in text
+    assert "fixed vocabulary" in text and "fixed vocabulary" in summary.read_text(encoding="utf-8")
     for term in ("100,000", "25,000", "49,999", "77.00%", "78.38%", "49.38%", "75.63%", "78.01%"):
         assert term in text and term in summary.read_text(encoding="utf-8")
     for term in ("ParHAC", "HDBSCAN", "Qwen3.5", "2,103,792", "91,326,702", "272,974,361",
@@ -94,6 +95,8 @@ def test_original_pdf_remains_available_separately():
     """Both old addresses had this exact content before the new primary paper."""
     previous = "6ff0db34a0d0b5e75e8396db3ef4d17b0cca0949631819833959dd73e9533b56"
     for folder in ("reports", "docs"):
-        assert sha256((ROOT / folder / "over-100/paper.pdf").read_bytes()).hexdigest() == previous
+        assert sha256((ROOT / folder / "over-100/original.pdf").read_bytes()).hexdigest() == previous
+        assert sha256((ROOT / folder / "over-100/paper.pdf").read_bytes()).hexdigest() != previous
         assert sha256((ROOT / folder / "paper.pdf").read_bytes()).hexdigest() != previous
+    assert (ROOT / "reports/over-100/paper.pdf").read_bytes() == (ROOT / "docs/over-100/paper.pdf").read_bytes()
     assert "2026-11-26" in (ROOT / "reports/over-100/summary.md").read_text(encoding="utf-8")

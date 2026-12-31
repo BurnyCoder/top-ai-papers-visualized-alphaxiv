@@ -87,16 +87,18 @@ Run `uv run python scripts/naming_status.py <id> --verify-accepted-citations` on
 
 `uv run atlas refresh` starts a fresh all-paper snapshot. Supply `--snapshot <id>` to name it or resume after interruption. For a filtered edition, pass an explicit `--threshold`. The full build generates one record per frozen group, two-dimensional positions, an independently fitted ten-dimensional clustering, original-space neighbors, the public paper, figures, CSV and Parquet. A desktop with several million records needs a work disk with room for intermediate databases, temporary Batch outputs, the vector matrix and a sharded release. On this workstation the named snapshot's `work` directory is on the extra volume. [Run matrix](../reports/all/planned-runs.md)
 
-After a dated release is published, reproduce it with the Hugging Face CLI on PATH. Restore to the same named snapshot used in the published dataset.
+Use the Hugging Face CLI on PATH. The [available display release](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/bc50349a42e007fe05f4c5b7852d71b67b3398da/snapshots/2026-11-30-all)
+contains the first map. The restore script's default tag is for a completed multi-seed study.
+The [remaining fits are deferred](../reports/all/planned-runs.md).
 
 ```sh
 uv sync --frozen
-uv run python scripts/restore_full.py 2026-11-30-all
+uv run python scripts/restore_full.py 2026-11-30-all --display-revision bc50349a42e007fe05f4c5b7852d71b67b3398da
 uv run atlas build --snapshot 2026-11-30-all
 uv run python -m http.server 8000 --directory results/2026-11-30-all/work/artifacts/release
 ```
 
-Open [the local explorer](http://127.0.0.1:8000/). Its map, both control layouts, search and paper-detail indices are served locally. The sibling Pages shell in `docs/all` points to the exact Hub release tag. The rebuild needs no inference credentials. Add `--without-vectors` to the restore command for just the saved data needed to regenerate figures, the paper, tables and site. A complete restore also reconstructs the original embedding file byte for byte and supplies its model/input-hash index for a future refresh. If you already have a local copy of the Hub snapshot, pass `--source <directory>`. [Hugging Face downloads](https://huggingface.co/docs/huggingface_hub/guides/download)
+Open [the local explorer](http://127.0.0.1:8000/). Its map, both control layouts, search and paper-detail indices are served locally. The Pages shell points to pinned Hub files. The rebuild needs no inference credentials. Add `--without-vectors` to omit the embedding shards. Otherwise the [restore script](../scripts/restore_full.py) reconstructs the original embedding matrix and checks its digest. For a local copy, keep `--display-revision` and add `--source <directory>` pointing at the snapshot itself. The [display manifest](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/blob/bc50349a42e007fe05f4c5b7852d71b67b3398da/snapshots/2026-11-30-all/display-checksums.json) predates the 3D extension. See [CPU verification](reproduce.md#independent-cpu-verification) for the additional arrays and [hierarchy guide](hierarchy.md) for the later tree. [Hugging Face downloads](https://huggingface.co/docs/huggingface_hub/guides/download)
 
 The application streams every paper's coordinates and loads public paper details, supporting examples and prefix-search postings as needed. Positive-like marker area is proportional to votes, and zero-like papers have hollow markers. The download, light metadata, full records and original census must have the same ordered group-ID SHA-256. The runtime verifies every coordinate tile length. [WebGL point drawing](https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/drawElements) · [SQLite full-text indices](https://www.sqlite.org/fts5.html)
 

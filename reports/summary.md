@@ -1,6 +1,6 @@
 # Multiscale clustering of 3,502,876 alphaXiv papers
 
-Libor “Burny” Burian · 29 December 2026 · [Research paper](paper.pdf) · [Interactive map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [Download the tree](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release)
+Libor “Burny” Burian · 31 December 2026 · [Research paper](paper.pdf) · [Interactive map](https://burnycoder.github.io/top-ai-papers-visualized-alphaxiv/) · [Download the tree](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release)
 
 Can a reader zoom from a field to a paper without losing the path back? This **post hoc** extension of the [full-catalog projection study](experiments/2026-11-30-all/seed-42/paper.pdf) builds one hierarchy on the archived text-similarity graph. Every paper has a cluster at every resolution. The map uses the original coordinates and colors papers by the current cut.
 
@@ -8,7 +8,7 @@ Can a reader zoom from a field to a paper without losing the path back? This **p
 
 The first partition has **100,000 clusters**. All candidate cuts passed the size and name-matching criteria. The two finest exceeded the pilot's time limit per accepted name, so automatic zoom stops at **25,000 clusters**. The manual slider continues to individual papers.
 
-Local Qwen3.5 generated 49,999 validated names across the automatic range. The table shows how often a withheld paper matched its own label more closely than a neighboring label in the fresh audit of 200 pairs. A tie earns half credit. The intervals resample complete pairs.
+Local Qwen3.5 generated 49,999 names that passed format and citation checks across the automatic range. The table compares each withheld paper with its own label and the neighboring label in 200 fresh pairs. A tie earns half credit. A missing own label scores zero. A missing alternative has zero similarity. The intervals resample whole pairs with a fixed vocabulary, tree and predictions. [Replay the calculations](../docs/reproduce.md#independent-cpu-verification)
 
 | Label source | Lexical matching score (95% interval) |
 |---|---:|

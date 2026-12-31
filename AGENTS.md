@@ -1,5 +1,10 @@
 # Paper Atlas research workflow
 
+For CPU-only verification use the [replay commands](docs/reproduce.md#independent-cpu-verification).
+The [seed-42 restore instructions](docs/full-catalog.md) pin the published display revision.
+Do not treat the display map as a completed cross-seed study. Preserve the archived
+[original paper](reports/over-100/original.pdf) when rebuilding corrected reports.
+
 The local project data directory is `D:\AI\top-ai-papers-visualized-alphaxiv`.
 
 The working copy of the frozen results is `D:\AI\top-ai-papers-visualized-alphaxiv\results`. `ATLAS_RESULTS` in the ignored `.env` points every command there (`atlas.io.results_root`). The full-catalog numerical archive `D:\AI\top-ai-papers-visualized-alphaxiv\alphaxiv-atlas-all-20261130` is linked as `results/2026-11-30-all/work` inside that folder. GitHub keeps the tracked evidence files under `results/`, and README links depend on them, so their absence from this checkout must never be committed. Stage explicit paths only, never `git add -A` or `git commit -a`. After a run writes a new small evidence file to `ATLAS_RESULTS`, copy it to `results/<snapshot>/` in the checkout before committing it. Large arrays stay on the data disk and in the Hugging Face dataset.

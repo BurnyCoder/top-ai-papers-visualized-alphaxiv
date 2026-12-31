@@ -1,5 +1,12 @@
 # Existing implementations and design choices
 
+The [December comparison](experiments/2026-12-18-posthoc/experiment.md) includes
+[openTSNE](https://opentsne.readthedocs.io/en/stable/api/index.html) as an exploratory
+nonlinear baseline. It retained more neighbors at the tested thresholds. The
+[search comparison](experiments/2026-11-30-all/semantic/summary.md#compression-fidelity)
+instead evaluates compression separately for each representation. Neither comparison
+identifies an overall best method for exploring scientific papers.
+
 For the full feed, account for IDs on disk in transactions. A completed page and its observations must survive an interruption together. Large public files belong in a versioned dataset because GitHub Pages limits the size of a published site to 1 GB. A full-catalog explorer should retrieve the visible region and the selected papers on demand. [SQLite transactions](https://www.sqlite.org/lang_transaction.html) · [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) · [Hugging Face dataset uploads](https://huggingface.co/docs/huggingface_hub/guides/upload)
 
 | Component | Existing work | Choice for this atlas |
