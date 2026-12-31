@@ -157,7 +157,16 @@ The same files are available by direct HTTPS. Save them under `results/2026-11-2
 
 ## Post-hoc audit analyses
 
-The exploratory audit analyses run on the CPU from the frozen files and call no API. Each writes `posthoc-<analysis>.json` into the snapshot folder and keeps per-seed checkpoints in `work/posthoc/`, so an interrupted run resumes. `stats` needs only the evaluation files. The other three need the snapshot's `embeddings.npy` and `geometry.npz`, and `subsample` also needs the more-than-100-likes edition for its epoch control. Afterwards, `uv run atlas readme` regenerates the README section, the cross-edition figure and the experiment page. [Plan](../reports/posthoc/2026-12-18-audit-analyses.md)
+The [exploratory analyses](../src/atlas/posthoc.py) use frozen files and call no API. Each writes `posthoc-<analysis>.json` into the snapshot folder. The t-SNE and fixed-epoch fits save per-seed checkpoints in `work/posthoc/`. Keep the census, labels, manifest and saved scores for the edition being checked. [Plan](../reports/posthoc/2026-12-18-audit-analyses.md)
+
+| Analysis | Additional inputs |
+|---|---|
+| `stats` | On threshold editions, `geometry.npz` for the display and `embeddings.npy` for the original-rank check at up to 40,000 rows. Include `seed-layouts.npz` to recheck adjusted Rand scores. The full catalog uses `display-seed.json` and `labels.json`. |
+| `tsne` | The embedding matrix and the reference neighbors in `geometry.npz`. |
+| `clusters` | The saved 10D and PCA coordinates and labels in `geometry.npz`. The census supplies subject tags. |
+| `subsample` | The over-20 matrix and scores plus the over-100 edition's arrays for the epoch comparison. |
+
+Afterwards, `uv run atlas readme` regenerates the README section, cross-edition figure and experiment page. The separate [paired comparisons](../src/atlas/seed_pairs.py) read the over-20 subsampling results and over-100 evaluation.
 
 ```powershell
 uv run atlas posthoc --snapshot 2026-11-26-over-20 --analysis stats
@@ -181,13 +190,15 @@ Copy `.env.example` to an ignored `.env` and set `OPENAI_API_KEY` and `ALPHAXIV_
 
 In a second terminal run `uv run atlas monitor --port 0` and open the loopback URL it prints. Port zero selects an available port. Use `--port 8765` for a fixed address. The dashboard displays stage, counts, elapsed time, API usage during embedding, and measured recall as seeds finish. The site’s Run details link displays the final release status. Full timestamped Luna prompts and responses go to the terminal and local `logs/`. Numeric embedding outputs are preserved losslessly in the published array. The static site never needs keys.
 
-## Frozen files
+## Frozen files for threshold editions
 
 The JSONL row order, sorted by group UUID, is the index of both numerical archives. `embeddings.npy` contains normalized float32 vectors. `geometry.npz` contains display coordinates, the ten-dimensional clustering space, labels, membership strength and PCA outputs. Its `neighbors` array contains ten original-space recommendations per paper, ranked in float64 with self excluded. The separate `knn` and `knn_dist` arrays are the float32 graph used by UMAP, with self in column zero. `papers.parquet` includes stable public IDs for all recommendations. `labels.json` links generated names to representative paper IDs. `evaluation.json` contains every seed and the primary interval. `checksums.json` records SHA-256 digests.
 
 The archive `seed-layouts.npz` contains the separate two- and ten-dimensional coordinates, assignments and membership strengths for every registered seed. Array keys follow `seed_42_xy`, `seed_42_z10`, `seed_42_labels` and `seed_42_strength`. Each uses the frozen JSONL row order.
 
-The official subject-code list is frozen from the [arXiv taxonomy](https://arxiv.org/category_taxonomy). Category metadata is used for filters and external descriptive checks. All embedding inputs are title and abstract text. Cluster names are generated after membership is fixed. [Protocol](../reports/preregistration.md) · [Run matrix](../reports/planned-runs.md)
+The [subject-code list](../src/atlas/categories.txt) is frozen from the [arXiv taxonomy](https://arxiv.org/category_taxonomy). Category metadata is used for filters and external descriptive checks. The [embedding input](../src/atlas/inference.py) is title and abstract, or just the title when the abstract is absent. Cluster names are generated after membership is fixed. [Protocol](../reports/preregistration.md) · [Run matrix](../reports/planned-runs.md)
+
+The [full catalog](full-catalog.md) has a different archive layout. Its original display results are in [display-seed.json](../results/2026-11-30-all/display-seed.json). The [seed schedule](../results/2026-11-30-all/seed-schedule.json) defers the remaining fits.
 
 ## Independent CPU verification
 
@@ -212,6 +223,15 @@ uv run --frozen python scripts/verify_thresholds.py --cosine
 uv run --frozen atlas posthoc --snapshot 2026-11-26-over-20 --analysis seed-pairs
 ```
 
+To check the census without any model or projection files, copy the [archived rank pages](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/resolve/8ba9e6ec463433fbf610b7854f56c02f401511a5/snapshots/2026-11-30-all/numeric/raw-ranks.jsonl.gz)
+to `results/2026-11-30-all/work/artifacts/raw-ranks.jsonl.gz`. Keep the small tracked JSON
+files in the same snapshot directory. Run `uv run --frozen python scripts/verify_census.py`.
+The [replay](../scripts/verify_census.py) checks the page digests, chronological transitions,
+empty tails and archived version evidence before comparing the ordered ID digest with the
+[display export](../results/2026-11-30-all/display-map-audit.json).
+[Recorded counts](../results/2026-11-30-all/census-replay.json) describe agreement between
+the two observed traversals. Both could miss an entry absent from all responses.
+
 For the [full catalog](full-catalog.md), restore the display release **with** vectors.
 From the [same revision](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/bc50349a42e007fe05f4c5b7852d71b67b3398da/snapshots/2026-11-30-all/numeric)
 place `graph/knn-distances.npy` and `seed-42/xyz.npy` under `results/2026-11-30-all/work/artifacts/`,
@@ -230,8 +250,13 @@ the [free search shards](semantic-indexes.md) available locally.
 ```powershell
 uv run --frozen python scripts/verify_full_catalog.py
 uv run --frozen python scripts/verify_multiscale.py
+uv run --frozen python -m atlas.hierarchy_holdouts
 uv run --frozen python scripts/verify_retrieval.py
 ```
+
+The [naming replay](hierarchy-naming.md) checks which texts could contribute to the background
+vocabularies. The [browser query replay](semantic-indexes.md) additionally needs both free models
+and their local compressed index files.
 
 To rebuild the corrected reports together, run `uv run --frozen python scripts/rebuild_publications.py`.
 Keep the tracked threshold figures, site data and measured results. This step also needs
@@ -243,4 +268,6 @@ reuses the saved maps and recomputes comparison panels and report text. Use the 
 
 ## Verification
 
-Run `uv run pytest -q`. After restoring the numeric artifacts, `uv run python scripts/audit_release.py 2026-11-26` independently recomputes original-space neighbors, projection scores and the interval, checks all release checksums and validates every piece of label evidence. With the local site running, use `uv run python tests/browser_smoke.py http://127.0.0.1:8000` for desktop and mobile interaction checks. By default this uses installed Chrome. With Playwright Chromium installed, pass `--channel chromium`. The checks exercise search by ID, title and author, combined filters, empty results, topic evidence, nearest neighbors, link sharing, zoom, CSV download and responsive layout.
+Run `uv run pytest -q`. After restoring the numeric artifacts, [the release check](../scripts/audit_release.py) (`uv run python scripts/audit_release.py 2026-11-26`) recomputes original-space neighbors, projection scores and the interval, checks the release checksums and checks label evidence against the saved records. For CPU-only verification use the [commands above](#independent-cpu-verification).
+
+With the local site serving `docs/`, use `uv run python tests/browser_smoke.py http://127.0.0.1:8000/over-100/` for desktop and mobile interaction checks of the original edition. Substitute the corresponding edition path for each lower threshold. By default this uses installed Chrome. With Playwright Chromium installed, pass `--channel chromium`. Set `ATLAS_CPU_ONLY=1` for software rendering. The [checks](../tests/browser_smoke.py) exercise search by ID, title and author, combined filters, empty results, topic evidence, nearest neighbors, link sharing, zoom, CSV download and responsive layout.

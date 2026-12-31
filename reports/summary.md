@@ -18,6 +18,8 @@ Local Qwen3.5 generated 49,999 names that passed format and citation checks acro
 
 Extracted terms scored slightly higher than Qwen. This diagnostic rewards word overlap. We did not measure reader preference or evaluate every production label. The extra retries that recovered 422 production names stayed outside all comparisons.
 
+The final evaluation used different groups from the selection trials. Each trial withheld its test papers from its own naming inputs. Some final test papers had contributed to [background term weights in earlier trials](../docs/hierarchy-naming.md#what-the-naming-check-holds-out). The graph already included all papers.
+
 ## Coverage and subject agreement
 
 The original HDBSCAN partition left 2,103,792 papers unassigned. On its 1,399,084 assigned papers, both methods represented 16,711 groups. The hierarchy reached **75.63%** shared-subject agreement against **78.01%** for HDBSCAN. These are pair-weighted comparisons with different cluster sizes and different pairs.

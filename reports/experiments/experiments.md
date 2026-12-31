@@ -11,18 +11,30 @@ The projection studies fit maps and clusters to frozen OpenAI `text-embedding-3-
 | More than 20 likes | 36,276 | 10 | 2D UMAP; 10D UMAP + HDBSCAN topics; GPT-6 Luna names | 2D PCA | Shuffled positions; shuffled tags | HDBSCAN on 10 PCs | 12.81% | 0.492% | 0.0288% | supported | [Experiment](2026-11-26-over-20/experiment.md) · [Learnings](2026-11-26-over-20/learnings.md) |
 | More than 50 likes | 10,140 | 10 | 2D UMAP; 10D UMAP + HDBSCAN topics; GPT-6 Luna names | 2D PCA | Shuffled positions; shuffled tags | HDBSCAN on 10 PCs | 18.69% | 1.42% | 0.0971% | supported | [Experiment](2026-11-26-over-50/experiment.md) · [Learnings](2026-11-26-over-50/learnings.md) |
 | More than 100 likes | 3,703 | 10 | 2D UMAP; 10D UMAP + HDBSCAN topics; GPT-6 Luna names | 2D PCA | Shuffled positions; shuffled tags | HDBSCAN on 10 PCs | 26.34% | 2.86% | 0.27% | supported | [Experiment](2026-11-26/experiment.md) · [Learnings](2026-11-26/learnings.md) |
-| Post-hoc audit (exploratory) | 3,703–36,276 (stats: all) | 3–10 | t-SNE baseline; k-means at matched k; nested subsets at 200 epochs | — | — | — | see README | | | not registered | [Experiment](2026-12-18-posthoc/experiment.md) · [Learnings](2026-12-18-posthoc/learnings.md) |
+
+## Post-hoc audit (exploratory)
+
+[Experiment](2026-12-18-posthoc/experiment.md) · [Learnings](2026-12-18-posthoc/learnings.md)
+
+| Analysis | Papers per corpus | Seeds or runs per condition |
+|---|---:|---:|
+| Saved scores | 3,703, 10,140, 36,276, 100,942, 3,502,876 | 1 or 10 |
+| t-SNE | 3,703, 10,140, 36,276 | 10 |
+| k-means at matched k | 3,703, 10,140, 36,276, 100,942 | 3 |
+| Nested subsets and epoch control | 3,703, 10,140, 36,276 | 3 |
+
+Each row lists the corpus sizes used in that analysis. The nested subsets use a fixed epoch budget. See the [experiment](2026-12-18-posthoc/experiment.md) for scores, controls and the [paired follow-up](../posthoc/2026-12-31-seed-pairs.md).
 
 ## What the terms mean
 
 | Term | Plain meaning | Technical meaning |
 |---|---|---|
 | Q_NX(10), recall@10 | Of a paper's ten most similar papers, the share that stay among its ten closest dots | Lee & Verleysen's rank-based quality measure at K = 10 ([2009](https://doi.org/10.1016/j.neucom.2008.12.017)); chance is 10/(N−1) |
-| R_NX(10) | The same score rescaled so random placement is 0 | ((N−1)·Q_NX − 10)/(N−11) ([Lee et al. 2013](https://doi.org/10.1016/j.neucom.2012.12.036)) |
+| R_NX(10) | Random placement scores zero on average | ((N−1)·Q_NX − 10)/(N−11) ([Lee et al. 2013](https://doi.org/10.1016/j.neucom.2012.12.036)) |
 | Method, baseline, control, ablation | The approach tested, a simple competitor, a chance reference, and a version with one part swapped out | 2D UMAP; 2D PCA; UMAP positions permuted across papers; HDBSCAN on 10 PCs instead of 10D UMAP |
-| Seed interval | How much the result moves when UMAP's randomness changes | Two-sided Student t interval of the ten paired UMAP − PCA differences; PCA is deterministic, so it reflects UMAP seed variance only |
+| Seed interval | Uncertainty in the mean UMAP advantage across random seeds | [Two-sided Student t interval](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_rel.html) for the mean of ten paired UMAP − PCA differences in each threshold edition. The full catalog has one display seed and no interval. |
 | Shared subject | How often two papers in one topic carry a common arXiv category | Pooled over tagged within-topic pairs, against shuffled tags |
-| Post hoc | Analyses added after the results were known | Exploratory; labeled as such and published before running |
+| Post hoc | Analyses added after the results were known | Exploratory, with the [analysis plan](../posthoc/2026-12-18-audit-analyses.md) published before the additional runs |
 
 ## In plain words
 

@@ -591,7 +591,7 @@ async function main(){
     if(installingSearch||semantic||!tree||!edition.semantic)return;
     installingSearch=true;
     try{
-      const {installSemantic}=await import("./semantic-ui.js?v=221a4de1be0a");
+      const {installSemantic}=await import("./semantic-ui.js?v=2ceb357fbf41");
       if(!tree)return;
       semantic=installSemantic({tree,edition,catalog:api,plot,labels,
         eligible:{includes:metadataMatch,signature:()=>[el("subject").value,year,min,max,...validDates]},

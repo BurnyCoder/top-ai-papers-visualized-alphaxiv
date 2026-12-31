@@ -47,7 +47,7 @@ The pilots repeated the same induced subgraph with sampling seed 42. [Adjusted R
 
 [Local Qwen3.5](../../../../docs/hierarchy-naming.md) used 4 concurrent slots with 2,048 tokens per slot. Pilot startup took 323.01 seconds. The device reading at startup was name, memory.used &#91;MiB&#93;, memory.total &#91;MiB&#93;, utilization.gpu &#91;%&#93; NVIDIA GeForce RTX 5070 Laptop GPU, 4451 MiB, 8151 MiB, 1 %. This reading can include other processes and does not measure peak model memory.
 
-Each withheld text competes against its group's name and a neighboring group's name using word TF–IDF cosine similarity. Both texts and their exact duplicates are excluded from naming evidence. A tie earns half credit. A missing own name earns zero and a missing alternative has zero cosine. The controls use the same texts. The 95% percentile intervals resample complete pairs with vocabulary and inverse document frequencies fixed. These lexical comparisons cannot establish human preference. Membership already used the full graph. Selection across cuts is exploratory.
+Each withheld text competes against its group's name and a neighboring group's name using word TF–IDF cosine similarity. Each trial excludes its withheld texts and exact duplicates from its own naming evidence. A tie earns half credit. A missing own name earns zero and a missing alternative has zero cosine. The controls use the same texts. The 95% percentile intervals resample complete pairs with vocabulary and inverse document frequencies fixed. These lexical comparisons cannot establish human preference. Membership already used the full graph. Selection across cuts is exploratory.
 
 | Sample | Groups | Pairs | Qwen | Permuted names | Extracted terms | Qwen ties | Failed names |
 |---|---|---|---|---|---|---|---|
@@ -65,7 +65,7 @@ Each withheld text competes against its group's name and a neighboring group's n
 | Selection | 42 | 10,000 | 0 | 0 | 0 | 5000 | 0 |
 | Audit | 43 | 25,000 | 0 | 0 | 1202 | 11298 | 0 |
 
-The selection rule requires 90% of papers in groups of ten or more and a matching lower bound above 50%. Among those cuts, take the finest within 25% of the fastest seconds per accepted name. The audit excludes every branch sharing a paper with sampled selection branches.
+The selection rule requires 90% of papers in groups of ten or more and a matching lower bound above 50%. Among those cuts, take the finest within 25% of the fastest seconds per accepted name. The final evaluation pairs exclude every branch sharing a paper with sampled selection branches. The [vocabulary replay](../../../../results/2026-11-30-all/verification-holdouts.json) shows that some final test papers contributed text to earlier selection trials’ background vocabularies. The effect on scores is unknown. [What the naming check holds out](../../../../docs/hierarchy-naming.md#what-the-naming-check-holds-out)
 
 ### Timing
 

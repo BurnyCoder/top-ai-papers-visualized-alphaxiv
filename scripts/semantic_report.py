@@ -138,8 +138,11 @@ def report(folder: Path):
         text += [
             "## Browser searches on real data", "",
             "The index time includes a pause and resume where possible, or verification of a local file. "
-            "The first query includes model loading and waits for the first title. Warm times summarize "
-            "the two repeated questions using their cached vectors. Public repeats use an offline browser "
+            "The first query includes model loading and waits for the first title. "
+            "The [viewer test](../../../../scripts/check_semantic_viewer.py) alternates two questions. "
+            "The [free encoder](../../../../src/atlas/full_web/semantic-providers.js) keeps only the last "
+            "query vector per model, so warm trials re-encode each question with the model already loaded. "
+            "Public repeats use an offline browser "
             "in the same open tab. Unseen titles can still require a connection. Local checks allow only "
             "loopback requests. Sampled resident memory includes the map and may count shared pages more "
             "than once or miss new processes. See each receipt for the machine, browser and result lists. "

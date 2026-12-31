@@ -10,7 +10,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from atlas.editions import edition_path, threshold_route
-from atlas.io import HUB, PAGES, ROOT, read_json
+from atlas.io import HUB, PAGES, RESULTS, ROOT, read_json
 from atlas.web_assets import THRESHOLD_VIEWER
 
 
@@ -43,14 +43,14 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot")
     parser.add_argument("--hub-revision",help="Defaults to the immutable atlas tag for this snapshot")
-    parser.add_argument("--restore-arrays",type=Path,help="Also write verified numerical files to this checkout's dated results folder")
+    parser.add_argument("--restore-arrays",type=Path,help="Write verified arrays under DIR/results/<snapshot>. A dot selects the configured results root.")
     args=parser.parse_args()
-    folder=ROOT/"results"/args.snapshot
+    folder=RESULTS/args.snapshot
     manifest=read_json(folder/"manifest.json")
     edition=edition_path(manifest["threshold_exclusive"])
     public=read_json(ROOT/"docs"/edition/"atlas.json")
     assets=[*THRESHOLD_VIEWER,"atlas.json",public.get("csv","papers.csv"),"paper.pdf",
-            "progress.html","progress.json",*public.get("paper_parts",[])]
+            "progress.json",*public.get("paper_parts",[])]
     if "controls" in public:assets.append(public["controls"]["file"])
     if (ROOT/"docs"/edition/"walkthrough.mp4").exists():assets.append("walkthrough.mp4")
     if "abstract_chunk_size" in public:
@@ -73,7 +73,7 @@ def main():
     for name,digest in remote.items():
         destination=None
         if args.restore_arrays and name in ("embeddings.npy","geometry.npz","seed-layouts.npz"):
-            destination=args.restore_arrays/"results"/args.snapshot/name
+            destination=(folder if args.restore_arrays == Path(".") else args.restore_arrays/"results"/args.snapshot)/name
         verify(base+quote(name,safe="")+"?download=true",digest,destination)
         print("Hub verified",name,flush=True)
 

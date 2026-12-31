@@ -90,7 +90,8 @@ def mirror(snapshot,interval):
     if not executable:raise RuntimeError("The authenticated hf command is required to publish run progress")
     previous = None
     while True:
-        state = read_json(ROOT/"results"/"progress.json")
+        # atlas.io.Progress writes to the configured data disk, even from a checkout with a stale ledger.
+        state = read_json(RESULTS/"progress.json")
         if state.get("snapshot")!=snapshot:
             raise RuntimeError("Another snapshot owns the local dashboard")
         safe = {k:v for k,v in state.items() if k in FIELDS}

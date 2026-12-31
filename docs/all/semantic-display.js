@@ -32,7 +32,7 @@ function markResults(tree,plot,mask,result,{display,matches,papers,clusters}){
   }
   plot.semantic={rows,count,visible};
   el("colorKey").textContent=matches==="papers"?"Rings mark individual paper matches":
-    matches==="clusters"?"Teal marks eligible papers in matching clusters":"Teal marks cluster matches · rings mark individual papers";
+    matches==="clusters"?"Teal marks eligible papers in matching clusters":"Teal marks all matches · rings mark individual paper hits";
 }
 
 export function semanticDisplay({tree,catalog,plot,labels,open,more,levels}){

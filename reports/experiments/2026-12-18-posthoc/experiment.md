@@ -14,9 +14,9 @@ Independent audit, 18–19 December 2026. CPU only, no API calls. Plan, code and
 
 A match in the last column means seed-42 recall from brute-force search and the registered interval from SciPy agree with the saved values.
 
-The [binomial test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html) used for shuffled hits in the original files assumes independent trials. Each list draws neighbors without replacement and all queries share a permutation within a seed. We withdraw those p-values. The sign test counts seed wins and assumes independent fair signs under its null. These exploratory comparisons have no adjustment for multiple testing. The t-SNE comparison assumes independent runs.
+The [binomial test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html) used for shuffled hits in the original files assumes independent trials. Each list draws neighbors without replacement and all queries share a permutation within a seed. We withdraw those p-values. The [sign test](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm) counts wins among untied seed pairs and assumes independent fair signs under the null. These exploratory comparisons have no adjustment for multiple testing. The t-SNE and UMAP runs reuse seed numbers. Their nominal Welch intervals assume independence, which is unverified.
 
-**Topics at matched granularity.** k-means with k equal to the primary topic count, on 10D UMAP and on 10 principal components, three restarts, every paper assigned. This removes the cluster-count and coverage differences of the registered ablation.
+**Topics at matched granularity.** [k-means](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html) assigns every paper to one of k groups, where k equals the primary topic count. We fit it separately on the display seed’s 10D UMAP coordinates and on ten principal components. We average across runs in each space. Equal counts and coverage still allow different cluster sizes and different pairs.
 
 | Edition | k | Shared subject, k-means on 10D UMAP | k-means on 10 PCs | Shuffled tags (10D UMAP fits) | UMAP higher | Registered: primary HDBSCAN vs ablation (topics) |
 |---|---:|---:|---:|---:|---|---|
@@ -37,7 +37,7 @@ Differences are in Q_NX percentage points. The historical nominal 95% [Welch int
 
 - Smaller minus larger subset: 3,703 → 10,140 papers: +5.23 pp (+3.75 to +6.72); 10,140 → 36,276 papers: +5.73 pp (+5.44 to +6.01).
 - Epoch budget: the More than 100 likes edition kept 24.46% at 200 epochs against 26.37% at its registered 500 epochs, a difference of -1.91 pp (-2.25 to -1.58).
-- Population at equal size and epochs: the More than 100 likes edition minus a random 3,703-paper subset of this edition, +0.76 pp (-0.77 to +2.28).
+- Population at equal size and epochs: the More than 100 likes edition minus a random 3,703-paper subset of this edition, +0.76 pp (-0.77 to +2.28). The earlier edition used a single-precision UMAP graph and the subset used double-precision ranking. This comparison therefore also changes the graph calculation. [Graph code](../../../src/atlas/geometry.py) · [Subset code](../../../src/atlas/posthoc.py)
 
 **Paired differences (post hoc, 31 December).** Each column follows one draw through the nested subsets or the same seed through two epoch budgets. The last row compares two populations, so the common seed only indexes runs. These are observed differences in percentage points. Three draws cannot establish equivalence or isolate a cause. [Plan](../../posthoc/2026-12-31-seed-pairs.md)
 
@@ -48,10 +48,18 @@ Differences are in Q_NX percentage points. The historical nominal 95% [Welch int
 | 200 minus 500 epochs | -1.86 | -2.18 | -1.70 | -1.91 |
 | Over 100 likes minus equal-size subset | +1.41 | +0.11 | +0.75 | +0.76 |
 
-**Topic names.** Names were requested in two to seven words; the code validates only the cited paper IDs and a 100-character limit. All papers: 267 of 16,711 outside 2–7 words, 107 sharing a name; More than 10 likes: 7 of 725 outside 2–7 words, 0 sharing a name; More than 20 likes: 8 of 313 outside 2–7 words, 0 sharing a name; More than 50 likes: 1 of 115 outside 2–7 words, 0 sharing a name; More than 100 likes: 2 of 56 outside 2–7 words, 2 sharing a name.
+**Topic names.** The prompt requested two to seven words. The [threshold validator](../../../src/atlas/inference.py) and [full-catalog validator](../../../src/atlas/batch_label_evidence.py) check evidence IDs and limit names to 100 characters. The check below counts words by splitting on whitespace and compares trimmed names in lowercase within each edition. The counts refer to the original projection clusters, separate from the multiscale hierarchy. All papers: 267 of 16,711 outside 2–7 words, 107 sharing a name; More than 10 likes: 7 of 725 outside 2–7 words, 0 sharing a name; More than 20 likes: 8 of 313 outside 2–7 words, 0 sharing a name; More than 50 likes: 1 of 115 outside 2–7 words, 0 sharing a name; More than 100 likes: 2 of 56 outside 2–7 words, 2 sharing a name.
 
 ![Neighbor retention by edition and within one population](../../figures/editions.png)
 
 Bars show two-sided 95% Student intervals across seeds where repeated runs exist. The full catalog has one seed and PCA is deterministic. The right panel offsets points horizontally by 6% in each direction to show overlapping measurements. Read sample sizes from the ticks.
+
+**Source files for the exploratory comparisons**
+
+- **All papers** [Scores](../../../results/2026-11-30-all/posthoc-stats.json)
+- **More than 10 likes** [Scores](../../../results/2026-11-26-over-10/posthoc-stats.json) · [k-means](../../../results/2026-11-26-over-10/posthoc-clusters.json)
+- **More than 20 likes** [Scores](../../../results/2026-11-26-over-20/posthoc-stats.json) · [t-SNE](../../../results/2026-11-26-over-20/posthoc-tsne.json) · [k-means](../../../results/2026-11-26-over-20/posthoc-clusters.json) · [Subsets and epochs](../../../results/2026-11-26-over-20/posthoc-subsample.json) · [Paired differences](../../../results/2026-11-26-over-20/posthoc-seed-pairs.json)
+- **More than 50 likes** [Scores](../../../results/2026-11-26-over-50/posthoc-stats.json) · [t-SNE](../../../results/2026-11-26-over-50/posthoc-tsne.json) · [k-means](../../../results/2026-11-26-over-50/posthoc-clusters.json)
+- **More than 100 likes** [Scores](../../../results/2026-11-26/posthoc-stats.json) · [t-SNE](../../../results/2026-11-26/posthoc-tsne.json) · [k-means](../../../results/2026-11-26/posthoc-clusters.json)
 
 [Plan](../../posthoc/2026-12-18-audit-analyses.md) · [Code](../../../src/atlas/posthoc.py) · [Tests](../../../tests/test_posthoc.py) · [Learnings](learnings.md)

@@ -1,0 +1,45 @@
+{
+  "2026-11-26/verified-cosine.json": {
+    "replay_sha256": "63c31ae7efbb6aaf1e4283e1beed6727c2936230ff09a50822e9b7fd0b6b41af",
+    "reference_sha256": "63c31ae7efbb6aaf1e4283e1beed6727c2936230ff09a50822e9b7fd0b6b41af",
+    "run_metadata": {}
+  },
+  "2026-11-26-over-50/verified-cosine.json": {
+    "replay_sha256": "6a560b7c1ea98a514330882ee843caeb2a57e0d066ea32d0922f370cc1bf1bc0",
+    "reference_sha256": "6a560b7c1ea98a514330882ee843caeb2a57e0d066ea32d0922f370cc1bf1bc0",
+    "run_metadata": {}
+  },
+  "2026-11-26-over-20/verified-cosine.json": {
+    "replay_sha256": "d7146a775944bc021f99065c6e7df0e89acb9e31fac87d38205308ea512d2ccf",
+    "reference_sha256": "d7146a775944bc021f99065c6e7df0e89acb9e31fac87d38205308ea512d2ccf",
+    "run_metadata": {}
+  },
+  "2026-11-26-over-10/verified-cosine.json": {
+    "replay_sha256": "9dc05b9333e32b7c14dd90ab1a894e77ea14f86f8dc569bb00c8a1b3da865c65",
+    "reference_sha256": "9dc05b9333e32b7c14dd90ab1a894e77ea14f86f8dc569bb00c8a1b3da865c65",
+    "run_metadata": {}
+  },
+  "2026-11-30-all/full-verification.json": {
+    "replay_sha256": "e07406641fd19c9d42b5c4bd8a5721410404fef25c59a9ccf7ae01c7ad4faf64",
+    "reference_sha256": "435661e826ac766aab04f0d077922f3c7fa5a9dd0cca698380761e381ea1f52a",
+    "run_metadata": {
+      "started_at": "2026-12-31T22:39:28+00:00",
+      "finished_at": "2026-12-31T23:05:45+00:00",
+      "seconds": 1577.0159999999996
+    }
+  },
+  "2026-11-30-all/verification-tree.json": {
+    "replay_sha256": "6aea262f2154d899842ceff3599222e7da3c231fbd046c5e84a4ce5c46e0c051",
+    "reference_sha256": "877be96032d3e708d019910e2f67a5f01f31dca75d8d83e7c92944a89a276dcc",
+    "run_metadata": {
+      "verified": "2026-12-31T22:40:31+00:00"
+    }
+  },
+  "2026-11-30-all/2026-12-31-retrieval-verification.json": {
+    "replay_sha256": "a0482c6b5997d5504105ad6e61e9db269f416b2fb1f3c903de95260e0d3f99fc",
+    "reference_sha256": "d26885633a9eee83ffe7742d09a980d20241b205cebd47bba441285314d363b5",
+    "run_metadata": {
+      "checked": "2026-12-31T22:40:18+00:00"
+    }
+  }
+}

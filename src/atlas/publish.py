@@ -153,7 +153,7 @@ def reports(folder,manifest,evaluation,clusters,embedding,new_above=None):
         entries=[("UMAP / primary",r["umap_recall"],r),("PCA / primary",r["pca_recall"],r),
                  ("Shuffled positions / primary",r["shuffled_recall"],r),("PCA / PCA-clustering ablation",r["pca_recall"],a)]
         return header+"\n"+"\n".join(f"| {name} | {pct(score)} | {c['clusters']} | {pct(c['unassigned_fraction'])} | {pct(c['tag_agreement']['fraction'])} |" for name,score,c in entries)
-    desc=(f"The {manifest['ended_at'][:10]} snapshot contains **{n:,} unique papers** above {threshold} likes and **{r['clusters']} named clusters**. "
+    desc=(f"The {manifest['ended_at'][:10]} snapshot contains **{n:,} distinct paper groups** above {threshold} likes and **{r['clusters']} named clusters**. "
           f"The two final reconstructions agreed on membership. Of {sum(map(above_threshold,first['pages'])):,} entries above the threshold, "
           f"{first['excluded_blogs']} were marked as external posts. The public map shows all {r['unassigned']:,} unassigned papers in gray.\n\n"
           f"Across {len(rows)} seeds, UMAP retained **{pct(mean('umap_recall'))}** of the original ten nearest neighbors, "
@@ -168,7 +168,8 @@ def reports(folder,manifest,evaluation,clusters,embedding,new_above=None):
         desc+=(f"\n\nOf these papers, **{comparison['within_added_band']:,}** had {threshold+1}–{comparison.get('previous_threshold',100)} likes. "
                f"The two dated editions share {comparison['shared']:,} paper groups. "
                f"{comparison['new_only']:,} groups appear only in the expanded edition and "
-               f"{comparison['prior_only']:,} appear only in the earlier one.")
+               f"{comparison['prior_only']:,} appear only in the earlier one. "
+               f"[Group comparison]({GITHUB}/blob/main/results/{folder.name}/comparison.json)")
         if new_above:
             desc+=(f" {new_above:,} of the new groups had more than {comparison.get('previous_threshold',100)} likes "
                    "when this edition was collected. The snapshots alone cannot distinguish changes in votes from changes in feed coverage.")

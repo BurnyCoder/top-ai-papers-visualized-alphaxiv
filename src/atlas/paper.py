@@ -71,8 +71,8 @@ def related_work(p, link):
       "The fidelity statistic used here, the share of each point's K nearest original-space neighbors that remain among its K nearest displayed neighbors, is the rank-based quality measure Q_NX(K) of Lee and Verleysen [3]. "
       "Under exchangeable random ranks, the expected score is K/(N−1) [4]. The rescaled R_NX(K) has expectation 0 at chance and equals 1 for perfect retention [5]. "
       "With equal neighborhood sizes Q_NX(K) is also the mean precision and recall of the information-retrieval view of visualization [6]. "
-      "Single-cell studies report the same kNN preservation at k = 10 [7] and k = 5 [9], where t-SNE usually preserves local neighbors at least as well as UMAP; "
-      "UMAP's apparent advantage in global structure comes mainly from its initialization [8]. "
+      "Single-cell studies report kNN preservation at k = 10 [7] and k = 5 [9]. Huang et al. found high local retention with t-SNE [9]. "
+      "Kobak and Linderman showed that initialization can strongly affect global structure in both methods [8]. "
       "Topic pipelines that embed documents, reduce them with UMAP and cluster with HDBSCAN include BERTopic, which ranks terms with a class-based TF–IDF [11], "
       "and Murray et al., who label clusters of scientific documents with language models and count duplicate and vague labels [12].")
 
@@ -101,6 +101,7 @@ def posthoc_section(p, table, link, found, n):
         if "sign_test" in stats:
             sign, check = stats["sign_test"], stats["recall_check"]
             text += (f"UMAP retained more than PCA at {sign['umap_wins']} of {sign['seeds']} untied seeds (two-sided sign test p = {sign['p_two_sided']:.4f}). "
+                     "This exploratory test assumes independent fair signs under the null and has no multiple-testing adjustment. "
                      f"Brute-force scikit-learn search reproduced seed-42 recall ({pct(check['umap']['recomputed'])} for UMAP, {pct(check['pca']['recomputed'])} for PCA), "
                      "and SciPy reproduced the registered interval " + ("exactly. " if stats['interval_check']['max_abs_difference'] == 0
                                                                      else f"to within {stats['interval_check']['max_abs_difference']:.1e}. "))
@@ -116,8 +117,8 @@ def posthoc_section(p, table, link, found, n):
                [f"UMAP ({len(tsne['umap']['q_nx'])})", pct(tsne["umap"]["mean_q_nx"]), f"{tsne['umap']['mean_r_nx']:.4f}"],
                ["PCA (deterministic)", pct(tsne["pca"]["mean_q_nx"]), f"{tsne['pca']['mean_r_nx']:.4f}"]], [56, 40, 40])
         p(f"t-SNE baseline (openTSNE, perplexity 30, cosine, PCA initialization [10]). t-SNE minus UMAP was {100*d['difference']:.2f} percentage points "
-          f"(nominal Welch 95% interval {100*d['ci95'][0]:.2f} to {100*d['ci95'][1]:.2f}). The interval assumes independent samples despite shared seed numbers. Like UMAP, t-SNE optimizes a layout against a neighbor graph, "
-          "so it is a stronger baseline for local fidelity than PCA.", "CaptionText")
+          f"(nominal Welch 95% interval {100*d['ci95'][0]:.2f} to {100*d['ci95'][1]:.2f}). The interval assumes independent samples despite shared seed numbers. "
+          "Like UMAP, t-SNE uses local relationships when fitting the layout. Neither method directly optimizes this recall score.", "CaptionText")
     clusters = found.get("clusters")
     if clusters:
         m, reg = clusters["mean_shared"], clusters["registered_hdbscan"]
@@ -140,6 +141,8 @@ def posthoc_section(p, table, link, found, n):
           f"(difference {100*e['difference_200_minus_500']['difference']:.2f} pp). At equal size and epochs, that edition minus the random subset was "
           f"{100*pop['difference']:.2f} pp (Welch 95% {100*pop['ci95'][0]:.2f} to {100*pop['ci95'][1]:.2f}). "
           "The subsets are nested within each seed and the comparisons reuse seeds. Treat these historical bounds as descriptive. "
+          "The population comparison also changes UMAP graph ranking precision from single in the earlier edition to double in the subsets. "
+          + link(GITHUB + "/blob/main/src/atlas/posthoc.py", "Subset construction") + ". "
           + link("https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_ind.html", "Welch intervals assume independent samples") + ".", "CaptionText")
     epochs = found.get("epochs")
     if epochs and not subsample:
@@ -200,7 +203,7 @@ def make_paper(path,manifest,evaluation,clusters,figdir,comparison=None,budget=N
     p(title,"PaperTitle")
     p(byline(date,audit),"CaptionText")
     p("Abstract","Sub")
-    p(f"We collected {n:,} unique research papers with more than {threshold} public likes from alphaXiv. We embedded their titles and abstracts, projected them for display, and grouped them in a separate ten-dimensional space. Across {len(rows)} seeds, two-dimensional UMAP preserved {pct(avg('umap_recall'))} of each paper’s ten original neighbors on average. PCA preserved {pct(r['pca_recall'])}. The paired difference was {pp(primary['mean_difference'])} percentage points, with a 95% seed interval of {pp(primary['ci95'][0])} to {pp(primary['ci95'][1])}. At the display seed, {r['unassigned']:,} papers remained unassigned.")
+    p(f"We collected {n:,} distinct alphaXiv paper groups with more than {threshold} public likes. We embedded their titles and available abstracts, projected them for display, and grouped them in a separate ten-dimensional space. Across {len(rows)} seeds, two-dimensional UMAP preserved {pct(avg('umap_recall'))} of each paper’s ten original neighbors on average. PCA preserved {pct(r['pca_recall'])}. The paired difference was {pp(primary['mean_difference'])} percentage points, with a 95% seed interval of {pp(primary['ci95'][0])} to {pp(primary['ci95'][1])}. At the display seed, {r['unassigned']:,} papers remained unassigned.")
     p("Motivation and contribution","Sub")
     p("A ranked feed answers which papers attracted attention. A researcher looking for related work also needs to know which papers discuss similar ideas and how much a two-dimensional view distorts those relationships. This release combines a verified selection boundary, source-space recommendations and inspectable topic labels in a downloadable atlas. The contribution is the audited collection and evaluation of this map.")
     if comparison:
@@ -266,7 +269,12 @@ def make_paper(path,manifest,evaluation,clusters,figdir,comparison=None,budget=N
     p("Reproduction and review","Sub")
     if budget:
         p(f"Usage receipts priced at standard rates total USD {budget['estimated_usd']:.4f}. Reservations for all physical attempts total USD {budget['reserved_usd']:.4f} against the USD {budget['cap_usd']:.2f} limit. "+link(f"{GITHUB}/blob/main/results/{manifest['snapshot']}/budget.json","Cost breakdown"))
-    p("Restore the dated snapshot and run the offline build to reproduce tables, figures and the website. The archive includes checksums, paper metadata, embeddings, coordinates, supporting label IDs and per-seed scores. "+" · ".join([link(HUB,"Dataset and numerical artifacts"),link(GITHUB,"Code and instructions"),link(f"{GITHUB}/blob/main/{protocol_dir}/planned-runs.md","Run matrix")]))
+    data = f"{GITHUB}/blob/main/results/{manifest['snapshot']}"
+    p("Restore the dated snapshot and run the offline build to reproduce tables, figures and the website. "
+      + " · ".join([link(HUB,"Dataset and numerical artifacts"), link(GITHUB+"/blob/main/docs/reproduce.md","Instructions"),
+                    link(f"{GITHUB}/blob/main/{protocol_dir}/planned-runs.md","Run matrix"),
+                    link(data+"/manifest.json","Census"), link(data+"/checksums.json","Checksums"),
+                    link(data+"/evaluation.json","Per-seed scores"), link(data+"/labels.json","Topic evidence")]))
     references(p,link)
     p("AI statement","Sub")
     p(ai_statement(audit),"CaptionText")

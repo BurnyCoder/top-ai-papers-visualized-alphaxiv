@@ -1,7 +1,7 @@
 // The static and local viewers use identical controls. Only the search form can authorize
 // a new query. Index preparation, pagination, filtering and map changes never opt in.
 import {SemanticClient} from "./semantic-client.js?v=849eb4fae0a3";
-import {semanticDisplay} from "./semantic-display.js?v=f0c84956fc0b";
+import {semanticDisplay} from "./semantic-display.js?v=78cd9b0edfe3";
 import {setupConnection} from "./semantic-providers.js?v=31bfeff5ba14";
 
 const el=id=>document.getElementById("semantic"+id);
@@ -63,9 +63,11 @@ export function installSemantic({tree,edition,catalog,plot,labels,eligible,activ
       const {bytes,cached,modelBytes}=await client.info({model,precision});
       if(ticket!==infoGeneration)return;
       const details=[size(bytes)+" index"+(cached>=bytes?" installed":cached?" · "+size(cached)+" saved":"")];
-      if(modelBytes)details.push("~"+size(modelBytes)+" model + ~30 MB runtime on first use");
+      // The free encoder stays q8 even when the reader chooses uncompressed paper vectors.
+      // See semantic-providers.js and https://huggingface.co/docs/transformers.js/en/guides/dtypes
+      if(model!=="openai"&&modelBytes)details.push("~"+size(modelBytes)+" 8-bit query model + ~30 MB runtime on first use");
       if(cached<bytes)details.push("Search downloads missing files");
-      details.push(precision==="full"?"Full scan per query":"Approximate ranking");
+      details.push(precision==="full"?"Full scan of float32 paper vectors":"Approximate ranking from compressed paper vectors");
       el("Size").textContent=details.join(" · ");
       el("Download").textContent=cached?"Resume download":"Download index";
       el("Download").hidden=cached>=bytes;

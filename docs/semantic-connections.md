@@ -12,7 +12,7 @@ Both optional connections work through the same viewer code on public and local 
 
 ## Free model files
 
-The browser downloads [Transformers.js 4.4.0](https://www.npmjs.com/package/@huggingface/transformers/v/4.4.0), [ONNX Runtime Web 1.31.1](https://www.npmjs.com/package/onnxruntime-web/v/1.31.1) and the selected model on demand. The hosts can see download requests. Search text stays in the browser. Downloads and local storage use your own device resources. Browser caches may be evicted.
+The browser downloads [Transformers.js 4.4.0](https://registry.npmjs.org/@huggingface/transformers/4.4.0), [ONNX Runtime Web 1.31.1](https://registry.npmjs.org/onnxruntime-web/1.31.1) and the selected model on demand. The hosts can see download requests. Search text stays in the browser. Downloads and local storage use your own device resources. Browser caches may be evicted.
 
 | Query model | Pinned conversion | How the vector is formed |
 | --- | --- | --- |

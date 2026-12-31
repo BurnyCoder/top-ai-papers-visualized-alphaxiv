@@ -119,7 +119,7 @@ def overview(rows):
     lift = {key: [lift_over_control(s[key]) for _, s in rows] for key in ("display", "ablation")}
     notes.append(f"Within primary topics, tagged pairs shared an arXiv subject {min(lift['display']):.2f} to {max(lift['display']):.2f} "
                  f"times as often as their shuffled-tag control. For the ablation the ratio was {min(lift['ablation']):.2f} to "
-                 f"{max(lift['ablation']):.2f}; below 1 means less often than random pairing.")
+                 f"{max(lift['ablation']):.2f}. Below 1 means less often than in that shuffle of the tags.")
     return "\n".join(lines) + "\n\n" + "\n".join(f"- {note}" for note in notes)
 
 
@@ -252,6 +252,20 @@ def welch_text(d):
     return f"{100 * d['difference']:+.2f} pp ({100 * d['ci95'][0]:+.2f} to {100 * d['ci95'][1]:+.2f})"
 
 
+def posthoc_sources(found):
+    """Link every reported comparison directly to its saved input, including the later paired analysis."""
+    links = []
+    for edition, analyses in found.items():
+        if "stats" not in analyses:
+            continue
+        snapshot = analyses["stats"]["snapshot"]
+        kinds = (("stats", "Scores"), ("tsne", "t-SNE"), ("clusters", "k-means"),
+                 ("subsample", "Subsets and epochs"), ("seed-pairs", "Paired differences"))
+        records = [f"[{label}](results/{snapshot}/posthoc-{key}.json)" for key, label in kinds if key in analyses]
+        links.append(f"- **{edition}** " + " · ".join(records))
+    return links
+
+
 def posthoc_block(rows, found):
     """Generated README text for the exploratory audit analyses, from posthoc-*.json only."""
     plan = "[post-hoc plan](reports/posthoc/2026-12-18-audit-analyses.md)"
@@ -280,10 +294,14 @@ def posthoc_block(rows, found):
               "The [binomial test](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.binomtest.html) "
               "used for shuffled hits in the original files assumes independent trials. Each list draws neighbors "
               "without replacement and all queries share a permutation within a seed. We withdraw those p-values. "
-              "The sign test counts seed wins and assumes independent fair signs under its null. These exploratory "
-              "comparisons have no adjustment for multiple testing. The t-SNE comparison assumes independent runs.", "",
-              "**Topics at matched granularity.** k-means with k equal to the primary topic count, on 10D UMAP and on 10 principal components, "
-              "three restarts, every paper assigned. This removes the cluster-count and coverage differences of the registered ablation.", "",
+              "The [sign test](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm) "
+              "counts wins among untied seed pairs and assumes independent fair signs under the null. "
+              "These exploratory comparisons have no adjustment for multiple testing. The t-SNE and UMAP runs "
+              "reuse seed numbers. Their nominal Welch intervals assume independence, which is unverified.", "",
+              "**Topics at matched granularity.** [k-means](https://scikit-learn.org/stable/modules/generated/sklearn.cluster.KMeans.html) "
+              "assigns every paper to one of k groups, where k equals the primary topic count. We fit it separately "
+              "on the display seed’s 10D UMAP coordinates and on ten principal components. We average across runs "
+              "in each space. Equal counts and coverage still allow different cluster sizes and different pairs.", "",
               "| Edition | k | Shared subject, k-means on 10D UMAP | k-means on 10 PCs | Shuffled tags (10D UMAP fits) | UMAP higher | Registered: primary HDBSCAN vs ablation (topics) |",
               "|---|---:|---:|---:|---:|---|---|"]
     for name, s in rows:
@@ -291,7 +309,7 @@ def posthoc_block(rows, found):
         if c:
             reg, shuffled = c["registered_hdbscan"], np.mean([fit["shuffled"] for fit in c["fits"]["umap_10d"]])
             lines.append(f"| {name} | {c['parameters']['k']:,} | {pct(c['mean_shared']['umap_10d'])} | {pct(c['mean_shared']['pca_10'])} | "
-                         f"{pct(shuffled)} | {c['umap_wins']}/3 ({c['reading']}) | {pct(reg['primary'])} ({reg['primary_clusters']}) vs "
+                         f"{pct(shuffled)} | {c['umap_wins']}/{len(c['fits']['umap_10d'])} ({c['reading']}) | {pct(reg['primary'])} ({reg['primary_clusters']}) vs "
                          f"{pct(reg['ablation'])} ({reg['ablation_clusters']}) |")
     sub = next((f["subsample"] for f in found.values() if "subsample" in f), None)
     if sub:
@@ -310,7 +328,9 @@ def posthoc_block(rows, found):
                   f"- Epoch budget: the {control} edition kept {pct(e['at_200_epochs']['mean_q_nx'])} at 200 epochs against "
                   f"{pct(e['registered_500_epochs']['mean_q_nx'])} at its registered 500 epochs, a difference of {welch_text(e['difference_200_minus_500'])}.",
                   f"- Population at equal size and epochs: the {control} edition minus a random {sub['population_control']['sizes']:,}-paper subset "
-                  f"of this edition, {welch_text(pop)}."]
+                  f"of this edition, {welch_text(pop)}. The earlier edition used a single-precision UMAP graph "
+                  "and the subset used double-precision ranking. This comparison therefore also changes the graph "
+                  "calculation. [Graph code](src/atlas/geometry.py) · [Subset code](src/atlas/posthoc.py)"]
     paired = next((f["seed-pairs"] for f in found.values() if "seed-pairs" in f), None)
     if paired:
         lines += ["", "**Paired differences (post hoc, 31 December).** Each column follows one draw through "
@@ -323,13 +343,18 @@ def posthoc_block(rows, found):
         for r in paired["contrasts"]:
             lines.append(f"| {r['label']} | " + " | ".join(f"{p:+.2f}" for p in [*r["points"], r["mean"]]) + " |")
     names = [(name, f["stats"]["names"]) for name, f in found.items() if "stats" in f]
-    lines += ["", "**Topic names.** Names were requested in two to seven words; the code validates only the cited paper IDs and a 100-character limit. "
+    lines += ["", "**Topic names.** The prompt requested two to seven words. The [threshold validator](src/atlas/inference.py) "
+              "and [full-catalog validator](src/atlas/batch_label_evidence.py) check evidence IDs and limit names to "
+              "100 characters. The check below counts words by splitting "
+              "on whitespace and compares trimmed names in lowercase within each edition. The counts refer to "
+              "the original projection clusters, separate from the multiscale hierarchy. "
               + "; ".join(f"{name}: {n['outside_2_to_7_words']} of {n['topics']:,} outside 2–7 words, {n['topics_sharing_a_name']} sharing a name"
                           for name, n in names) + ".", "",
               "![Neighbor retention by edition and within one population](reports/figures/editions.png)", "",
               "Bars show two-sided 95% Student intervals across seeds where repeated runs exist. The full catalog "
               "has one seed and PCA is deterministic. The right panel offsets points horizontally by 6% in each "
-              "direction to show overlapping measurements. Read sample sizes from the ticks."]
+              "direction to show overlapping measurements. Read sample sizes from the ticks.",
+              "", "**Source files for the exploratory comparisons**", "", *posthoc_sources(found)]
     return "\n".join(lines)
 
 
@@ -390,6 +415,24 @@ def editions_figure(rows, found, path):
         fig.savefig(path, dpi=150, metadata={"Software": None})
 
 
+def posthoc_coverage(found):
+    """Report each analysis separately since the k-means and t-SNE runs cover different editions."""
+    coverage = []
+    for key, label in (("stats", "Saved scores"), ("tsne", "t-SNE"), ("clusters", "k-means at matched k"),
+                       ("subsample", "Nested subsets and epoch control")):
+        sizes, repeats = set(), set()
+        for analyses in found.values():
+            if key not in analyses:
+                continue
+            data = analyses[key]
+            parameters = data if key == "stats" else data["parameters"]
+            sizes.update(parameters["sizes"] if key == "subsample" else [data["papers"]])
+            repeats.add(len(parameters["restarts" if key == "clusters" else "seeds"]))
+        if sizes:
+            coverage.append((label, ", ".join(f"{n:,}" for n in sorted(sizes)), " or ".join(map(str, sorted(repeats)))))
+    return coverage
+
+
 def experiment_index(root, rows, snapshots, found=None):
     """reports/experiments/experiments.md and learnings.md: a generated table, glossary and plain-language notes.
 
@@ -407,8 +450,15 @@ def experiment_index(root, rows, snapshots, found=None):
         table.append(f"| {name} | {s['papers']:,} | {s['seeds']} | 2D UMAP; 10D UMAP + HDBSCAN topics; GPT-6 Luna names | 2D PCA | Shuffled positions; shuffled tags | "
                      f"HDBSCAN on 10 PCs | {pct(s['umap'])} | {pct(s['pca'])} | {pct(s['shuffled'])} | {verdict} | "
                      f"[Experiment]({snapshot}/experiment.md) · [Learnings]({snapshot}/learnings.md){extra} |")
-    table.append("| Post-hoc audit (exploratory) | 3,703–36,276 (stats: all) | 3–10 | t-SNE baseline; k-means at matched k; nested subsets at 200 epochs | — | — | — | "
-                 "see README | | | not registered | [Experiment](2026-12-18-posthoc/experiment.md) · [Learnings](2026-12-18-posthoc/learnings.md) |")
+    table += ["", "## Post-hoc audit (exploratory)", "",
+              "[Experiment](2026-12-18-posthoc/experiment.md) · [Learnings](2026-12-18-posthoc/learnings.md)"]
+    coverage = posthoc_coverage(found or {})
+    if coverage:
+        table += ["", "| Analysis | Papers per corpus | Seeds or runs per condition |", "|---|---:|---:|"]
+        table += ["| " + " | ".join(row) + " |" for row in coverage]
+        table += ["", "Each row lists the corpus sizes used in that analysis. The nested subsets use a fixed "
+                  "epoch budget. See the [experiment](2026-12-18-posthoc/experiment.md) for scores, controls and "
+                  "the [paired follow-up](../posthoc/2026-12-31-seed-pairs.md)."]
     text = ["# Experiment index", "",
             "The [multiscale research paper](../paper.pdf) and [summary](../summary.md) cover the full-catalog "
             "hierarchy. See the [selection and audit records](2026-11-30-all/hierarchy/summary.md) for all "
@@ -420,11 +470,11 @@ def experiment_index(root, rows, snapshots, found=None):
             "## What the terms mean", "",
             "| Term | Plain meaning | Technical meaning |", "|---|---|---|",
             "| Q_NX(10), recall@10 | Of a paper's ten most similar papers, the share that stay among its ten closest dots | Lee & Verleysen's rank-based quality measure at K = 10 ([2009](https://doi.org/10.1016/j.neucom.2008.12.017)); chance is 10/(N−1) |",
-            "| R_NX(10) | The same score rescaled so random placement is 0 | ((N−1)·Q_NX − 10)/(N−11) ([Lee et al. 2013](https://doi.org/10.1016/j.neucom.2012.12.036)) |",
+            "| R_NX(10) | Random placement scores zero on average | ((N−1)·Q_NX − 10)/(N−11) ([Lee et al. 2013](https://doi.org/10.1016/j.neucom.2012.12.036)) |",
             "| Method, baseline, control, ablation | The approach tested, a simple competitor, a chance reference, and a version with one part swapped out | 2D UMAP; 2D PCA; UMAP positions permuted across papers; HDBSCAN on 10 PCs instead of 10D UMAP |",
-            "| Seed interval | How much the result moves when UMAP's randomness changes | Two-sided Student t interval of the ten paired UMAP − PCA differences; PCA is deterministic, so it reflects UMAP seed variance only |",
+            "| Seed interval | Uncertainty in the mean UMAP advantage across random seeds | [Two-sided Student t interval](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_rel.html) for the mean of ten paired UMAP − PCA differences in each threshold edition. The full catalog has one display seed and no interval. |",
             "| Shared subject | How often two papers in one topic carry a common arXiv category | Pooled over tagged within-topic pairs, against shuffled tags |",
-            "| Post hoc | Analyses added after the results were known | Exploratory; labeled as such and published before running |", "",
+            "| Post hoc | Analyses added after the results were known | Exploratory, with the [analysis plan](../posthoc/2026-12-18-audit-analyses.md) published before the additional runs |", "",
             "## In plain words", "",
             "UMAP retained more original neighbors on average than PCA or shuffled positions at every measured seed. "
             "Most neighbor links were still lost. The exploratory comparisons check nested subsets at a fixed "
@@ -438,7 +488,8 @@ def experiment_index(root, rows, snapshots, found=None):
         page = ["# Experiment · post-hoc audit analyses (exploratory)", "",
                 "Independent audit, 18–19 December 2026. CPU only, no API calls. Plan, code and tests were merged before any run. "
                 "Every number below is generated from `posthoc-*.json` in the snapshot folders.", "",
-                posthoc_block(rows, found).replace("](reports/", "](../../"), "",
+                posthoc_block(rows, found).replace("](reports/", "](../../").replace("](src/", "](../../../src/").replace(
+                    "](results/", "](../../../results/"), "",
                 "[Plan](../../posthoc/2026-12-18-audit-analyses.md) · [Code](../../../src/atlas/posthoc.py) · "
                 "[Tests](../../../tests/test_posthoc.py) · [Learnings](learnings.md)", ""]
         save_bytes(folder / "2026-12-18-posthoc" / "experiment.md", "\n".join(page).encode())
@@ -460,7 +511,10 @@ def write_readme(root=ROOT, results=None, *, strict=True):
         LOG.warning("README comparison tables were not refreshed: %s", missing)
         return None
     figure = root / "reports" / EXAMPLE_ROUTE / "figures" / "neighbor-example.png"
-    replace_block(readme, "overview", overview(rows))
+    # Distinguish the one-seed display file from registered multi-seed evaluations.
+    records = [f"[{name}](results/{snapshots[name]}/{'evaluation' if score['primary'] else 'display-seed'}.json)"
+               for name, score in rows]
+    replace_block(readme, "overview", overview(rows) + "\n\n**Projection and clustering results** " + " · ".join(records))
     replace_block(readme, "examples", examples(data, figure, figure.relative_to(root).as_posix()))
     found = {label: load_posthoc(results / snapshots[label]) for label, _ in EDITIONS}
     if any(found.values()):

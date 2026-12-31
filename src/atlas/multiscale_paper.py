@@ -37,6 +37,8 @@ Local Qwen3.5 generated {s.names['count']:,} names that passed format and citati
 
 Extracted terms scored slightly higher than Qwen. This diagnostic rewards word overlap. We did not measure reader preference or evaluate every production label. The extra retries that recovered {s.names['recovered']:,} production names stayed outside all comparisons.
 
+The final evaluation used different groups from the selection trials. Each trial withheld its test papers from its own naming inputs. Some final test papers had contributed to [background term weights in earlier trials](../docs/hierarchy-naming.md#what-the-naming-check-holds-out). The graph already included all papers.
+
 ## Coverage and subject agreement
 
 The original HDBSCAN partition left {m['unassigned']:,} papers unassigned. On its {base['papers']:,} assigned papers, both methods represented {base['groups']:,} groups. The hierarchy reached **{h['tag_agreement']['fraction']:.2%}** shared-subject agreement against **{base['tag_agreement']['fraction']:.2%}** for HDBSCAN. These are pair-weighted comparisons with different cluster sizes and different pairs.

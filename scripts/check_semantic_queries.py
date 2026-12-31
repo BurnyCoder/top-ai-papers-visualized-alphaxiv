@@ -38,6 +38,17 @@ WEB = ROOT / "src" / "atlas" / "full_web"
 def local_server(paths, public=False):
     """Expose just the checked files, with no directory browsing or third-party resources."""
     class Handler(BaseHTTPRequestHandler):
+        # Reuse connections for the model files. Every successful response declares its length.
+        # https://docs.python.org/3/library/http.server.html#http.server.BaseHTTPRequestHandler.protocol_version
+        protocol_version = "HTTP/1.1"
+
+        def handle_one_request(self):
+            """A canceled model probe can also close the socket between requests on Windows."""
+            try:
+                super().handle_one_request()
+            except (ConnectionResetError, ConnectionAbortedError):
+                self.close_connection = True
+
         def do_GET(self):
             file = paths.get(self.path)
             if self.path != "/" and not file:
@@ -59,6 +70,7 @@ def local_server(paths, public=False):
                         shutil.copyfileobj(stream, self.wfile)
                 except ConnectionError:
                     # The runtime cancels its initial file probe after reading the headers.
+                    self.close_connection = True
                     LOG.info("Browser stopped reading %s", file.name)
 
         def log_message(self, *_):

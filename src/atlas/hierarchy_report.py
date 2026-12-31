@@ -195,7 +195,7 @@ def _naming(pilot, names, audit):
         f"The device reading at startup was {_cell(pilot['gpu'] or 'unavailable')}. "
         "This reading can include other processes and does not measure peak model memory.",
         "Each withheld text competes against its group's name and a neighboring group's name using word "
-        "TF–IDF cosine similarity. Both texts and their exact duplicates are excluded from naming evidence. "
+        "TF–IDF cosine similarity. Each trial excludes its withheld texts and exact duplicates from its own naming evidence. "
         "A tie earns half credit. A missing own name earns zero and a missing alternative has zero cosine. "
         "The controls use the same texts. The 95% percentile intervals resample complete pairs with "
         "vocabulary and inverse document frequencies fixed. These lexical comparisons cannot establish human "
@@ -210,7 +210,10 @@ def _naming(pilot, names, audit):
                  r["sampling"]["overlap"], r["sampling"]["eligible"], r["excluded_evidence"]) for stage, r in rows]),
         "The selection rule requires 90% of papers in groups of ten or more and a matching lower bound above "
         "50%. Among those cuts, take the finest within 25% of the fastest seconds per accepted name. "
-        "The audit excludes every branch sharing a paper with sampled selection branches.",
+        "The final evaluation pairs exclude every branch sharing a paper with sampled selection branches. "
+        f"The [vocabulary replay]({RESULTS}verification-holdouts.json) shows that some final test papers "
+        "contributed text to earlier selection trials’ background vocabularies. The effect on scores is unknown. "
+        f"[What the naming check holds out]({ROOT}docs/hierarchy-naming.md#what-the-naming-check-holds-out)",
     ]
     if pilot.get("intermediate"):
         timings.append(("Intermediate", pilot["intermediate"]))
@@ -399,8 +402,10 @@ def render(folder: Path, repo: Path, *, first_url: str, download_url: str | None
             "levels. Finer manual levels use extracted terms. Names can repeat or describe just part of a cluster.\n\n"
             f"The [exploratory naming check]({REPORT}#local-naming-and-held-out-comparisons) asked whether a "
             "held-out paper shared more vocabulary with its own cluster label than with a neighboring label. "
-            "Ties earned half credit. Intervals resample pairs with a fixed vocabulary. Extracted terms had "
-            "the higher observed score on fresh pairs. This measures word overlap and leaves reader preference open.\n\n"
+            "Ties earned half credit. Missing own labels scored zero. Intervals resample pairs with a fixed vocabulary. "
+            "Extracted terms scored slightly higher on fresh pairs. The groups were separate from selection, "
+            "but [background texts used for term weights overlapped across trials]"
+            "(docs/hierarchy-naming.md#what-the-naming-check-holds-out). This measures word overlap and leaves reader preference open.\n\n"
             f"{comparison}\n\n"
             f"[First partition]({first_url}) · [Technical supplement]({Path(REPORT).with_name('paper.pdf').as_posix()}) · "
             f"[Results and limitations]({REPORT}) · [Protocol]({PROTOCOL}) · [Offline pipeline](docs/hierarchy.md)")

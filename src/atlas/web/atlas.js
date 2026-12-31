@@ -85,7 +85,9 @@ function enableProjectionControls(config){
   const menu=by("projection"),score=by("layoutScore");
   const umap=papers.map(p=>[p.x,p.y]);
   let pending=null,shown="umap",sequence=0;
-  const caption=key=>"Full corpus · seed "+config.seed+" · "+(100*config.recall[key]).toFixed(2)+"% of original ten neighbors retained";
+  // The saved score covers this entire likes edition, even when filters hide points.
+  const caption=key=>"All "+number(papers.length)+" papers in this edition · seed "+config.seed+" · "+
+    (100*config.recall[key]).toFixed(2)+"% of original ten neighbors retained";
   by("mapLabel").textContent="Projection";menu.hidden=false;score.hidden=false;score.textContent=caption(shown);
   menu.onchange=async()=>{
     const serial=++sequence, key=menu.value;

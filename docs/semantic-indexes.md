@@ -45,13 +45,16 @@ uv run --no-sync atlas posthoc --snapshot 2026-11-30-all --analysis semantic-ope
 ```
 
 The check uses synthetic axis vectors and the actual tree. The English
-[model card](https://huggingface.co/BAAI/bge-small-en-v1.5) specifies first-token pooling
+[model card](https://huggingface.co/BAAI/bge-small-en-v1.5) recommends first-token pooling
 with an instruction on queries. The [multilingual card](https://huggingface.co/intfloat/multilingual-e5-small)
 specifies separate query and passage prefixes and attention-masked mean pooling.
 The encoder truncates at 512 tokens, uses half precision for GPU model operations
 and stores normalized float32 coordinates for both. Full precision search refers to
 those stored coordinates before index compression. It does not imply a float32
-forward pass or equivalence with a quantized browser encoder.
+forward pass. Both index options use the same [8-bit browser query encoder](../src/atlas/full_web/semantic-providers.js)
+for each free model. The [compression benchmark](../src/atlas/semantic_pq.py) instead queries with
+the original paper vectors. It measures changes from compressing the index, independently of
+the [browser encoder comparison](../scripts/check_semantic_queries.py).
 
 ## Recovery
 
@@ -78,13 +81,27 @@ uv run --with psutil --no-sync python scripts/check_semantic_worker.py --save
 uv run --no-sync python -m pytest -q tests -k semantic
 ```
 
+For a bounded CPU check, install the runtime above and Playwright Chromium.
+For each free model, place `compact-books.bin` and `codes-0000.bin` from the
+[pinned search manifest](all/semantic.json) in the snapshot's
+`work/semantic/<model>/release/` directory. Keep the saved
+`posthoc-semantic-queries-<model>.json` receipts in that snapshot.
+Run `uv run --offline --no-sync python scripts/verify_query_ranks_cpu.py --save`.
+The [script](../scripts/verify_query_ranks_cpu.py) compares the browser's top ten
+paper IDs and scores with a direct NumPy calculation on the first 4,096 compressed
+rows for an English and a Czech question. It records the difference from each
+saved query vector in `query-replay.json`. This checks the search code on a subset.
+It does not measure relevance or test cluster rankings.
+
 After installing a complete index, exercise the visible viewer. The default
 uses the local archive. `--location root` and `--location all` test the two
 published entry points. `--full` selects original float32 coordinates and
 `--phone` emulates a small touch screen. This check is restricted to free models.
 Each fresh browser can download the entire selected index, so check the size first.
-The check pauses a download after a verified block when possible, resumes, then
-compares both ranked lists on repeat queries. Public repeats run offline in the
+The [viewer check](../scripts/check_semantic_viewer.py) pauses a download after a verified
+block when possible, resumes, then compares the visible paper and cluster IDs on repeat
+queries. It alternates questions, so the model stays loaded but each question needs a new
+embedding. Public repeats run offline in the
 same tab. Use the optional psutil dependency to sample browser memory.
 For a large download, add `--profile` to run a fresh disk-backed profile in
 a temporary directory. The regular test context and disk-backed profile
