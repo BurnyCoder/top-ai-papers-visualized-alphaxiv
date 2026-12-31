@@ -22,7 +22,7 @@ The [capacity check](../../../../results/2026-11-30-all/posthoc-semantic-browser
 
 ## Compression fidelity
 
-The question here is whether compressed retrieval recovers the first ten IDs from exhaustive retrieval in the same vector space. Each query is an original paper vector excluded from both the candidates and the cluster aggregates. The entries show mean overlaps and whole-query bootstrap intervals. The target requires at least 80% for both papers and ungrouped combined clusters. The secondary grouped column measures overlap of representative node IDs.
+The question here is whether compressed retrieval recovers the first ten IDs from exhaustive retrieval in the same vector space. Each query is an original paper vector excluded from both the candidates and the cluster aggregates. Query rows were sampled across year and branch-size strata. The entries show mean overlaps and 95% percentile bootstrap intervals from resampling whole queries. These intervals describe the sampled mix of paper queries. They do not measure relevance to user questions. The target requires observed means of at least 80% for both papers and ungrouped combined clusters. The lower confidence bound can fall below the target even when the observed mean passes. The secondary grouped column measures overlap of representative node IDs.
 
 | Model | Vector receipt | Bytes per compressed row | Papers | Combined clusters | Grouped | Held-out target |
 |---|---|---:|---:|---:|---:|---|
@@ -30,7 +30,7 @@ The question here is whether compressed retrieval recovers the first ten IDs fro
 | [Multilingual](../../../../results/2026-11-30-all/posthoc-semantic-pq-multilingual.json) | [Verified](../../../../results/2026-11-30-all/posthoc-semantic-multilingual.json) | 192 | 90.4% (88.8%–91.9%) | 94.7% (93.2%–96.1%) | 93.9% (92.3%–95.4%) | Passed |
 | [OpenAI](../../../../results/2026-11-30-all/posthoc-semantic-pq-openai.json) | [Verified](../../../../results/2026-11-30-all/posthoc-semantic-openai.json) | 384 | 81.0% (79.0%–83.0%) | 84.3% (82.0%–86.5%) | 81.8% (79.4%–84.0%) | Passed |
 
-Each linked benchmark includes development trials, worst misses, eligible counts, grouped and current-level controls, filtered and branch controls, per-query IDs, subject coverage and both result lists. A model can miss the target even at its widest tested code size. Use full precision for the uncompressed scan. See the [independent numerical review](../../../reviews/semantic-numerics.md) for floating-point limits.
+Each linked benchmark includes development trials, worst misses, eligible counts, grouped and current-level controls, filtered and branch controls, per-query IDs, subject coverage and both result lists. The [receipt checks](../../../../src/atlas/semantic_evidence.py) reconstruct the codebook training draw, the first passing development width or widest fallback, and overlaps from archived lists. With [hierarchy inputs](../../../../docs/hierarchy.md) and the frozen tree, run `uv run --frozen python scripts/verify_retrieval.py` to replay the split and check original-space paper ranks against the archived neighbor graph. Use full precision for the uncompressed scan. See the [independent numerical review](../../../reviews/semantic-numerics.md) for floating-point limits.
 
 ## Published files
 

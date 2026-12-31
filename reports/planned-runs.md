@@ -20,14 +20,20 @@ The run fits numerical projections and clusters. Embedding and language-model in
 
 ## Post-hoc audit analyses (exploratory, registered 18 December 2026)
 
-These runs were added by an independent audit after the registered results were public. They are labeled post hoc everywhere and change no registered decision. They make no API calls and run on the CPU. [Analysis plan](posthoc/2026-12-18-audit-analyses.md)
+These runs were added after the registered results were public. They change no registered decision. They make no API calls and run on the CPU. [Analysis plan](posthoc/2026-12-18-audit-analyses.md)
+
+**31 December update.** The [paired analysis](posthoc/2026-12-31-seed-pairs.md) is complete
+using archived scores. The [results](../results/2026-11-26-over-20/posthoc-seed-pairs.json)
+show each draw separately. Retain the old shuffled counts for comparison and disregard
+their binomial p-values for the [reasons in the review](reviews/2026-12-31-thresholds.md).
+The [full-catalog schedule](all/planned-runs.md) is unchanged.
 
 | Order | Run | Input and method | Outcome |
 |---|---|---|---|
-| 8 | Saved statistics (A1–A5) | Saved per-seed rows, geometry and labels of all five editions; scikit-learn and SciPy recomputation | Q_NX(10), R_NX(10), chance level, shuffled-control binomial test, sign test, independent recall, interval and ARI checks, topic-name compliance |
-| 9 | t-SNE baseline (B) | openTSNE, perplexity 30, cosine, PCA initialization, seeds 42–51; over-100, over-50, over-20 | t-SNE − UMAP retention with a Welch 95% interval |
+| 8 | Saved statistics (A1–A5) | Saved per-seed rows, geometry and labels of all five editions; scikit-learn and SciPy recomputation | Q_NX(10), R_NX(10), chance level, shuffled hit counts (binomial inference withdrawn), sign test, independent recall, interval and ARI checks, topic-name compliance |
+| 9 | t-SNE baseline (B) | openTSNE, perplexity 30, cosine, PCA initialization, seeds 42–51; over-100, over-50, over-20 | t-SNE − UMAP retention with a nominal Welch 95% interval assuming independent runs |
 | 10 | Matched-granularity topics (C) | k-means at the seed-42 topic count on 10D UMAP and 10 PCs, restarts 42–44; over-100, over-50, over-20, and over-10 if fast | Shared-subject agreement at equal k and full coverage, against shuffled tags |
-| 11 | Corpus size (D1–D3) | Nested subsets of the over-20 population (3,703; 10,140; 36,276), exact graphs, 2D UMAP at 200 epochs, seeds 42–44; over-100 at 200 epochs | Retention against N within one population, the epoch effect and the population effect at equal N |
+| 11 | Corpus size (D1–D3) | Nested subsets of the over-20 population (3,703; 10,140; 36,276), exact graphs, 2D UMAP at 200 epochs, seeds 42–44; over-100 at 200 epochs | Retention against N within one population, epoch and population contrasts at equal N |
 
 **Status, 19 December 2026: all four runs are complete.** The topic comparison also ran on the over-10 edition because it finished within the planned time. Everything ran on the CPU (Ryzen 7 260, 16 logical cores, 31 GB RAM) with CUDA devices hidden and no API calls, so the runs cost nothing beyond local compute. Each t-SNE fit used four threads. The 36,276-paper fits were the slowest at several minutes per seed, and an app restart interrupted them; per-seed checkpoints let them resume. [Results](experiments/2026-12-18-posthoc/experiment.md) · [Learnings](experiments/2026-12-18-posthoc/learnings.md) · [Audit review](reviews/2026-12-18-independent-audit.md)
 

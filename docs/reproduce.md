@@ -25,7 +25,8 @@ After setup, it needs no network access, model, credentials or numerical archive
 The [hierarchy supplement](../reports/experiments/2026-11-30-all/hierarchy/paper.pdf)
 and [seed-42 report](../reports/experiments/2026-11-30-all/seed-42/paper.pdf) remain separate.
 The [original paper](../reports/over-100/paper.pdf) and [summary](../reports/over-100/summary.md)
-are now under `reports/over-100/`. Its original data, figures and preregistration keep their paths.
+are now under `reports/over-100/` with revised interpretations. The [pre-revision PDF](../reports/over-100/original.pdf)
+is preserved byte for byte. Its historical binomial inference is withdrawn. Original data, figures and preregistration keep their paths.
 
 ## Rebuild the multiscale graphics
 
@@ -187,6 +188,58 @@ The JSONL row order, sorted by group UUID, is the index of both numerical archiv
 The archive `seed-layouts.npz` contains the separate two- and ten-dimensional coordinates, assignments and membership strengths for every registered seed. Array keys follow `seed_42_xy`, `seed_42_z10`, `seed_42_labels` and `seed_42_strength`. Each uses the frozen JSONL row order.
 
 The official subject-code list is frozen from the [arXiv taxonomy](https://arxiv.org/category_taxonomy). Category metadata is used for filters and external descriptive checks. All embedding inputs are title and abstract text. Cluster names are generated after membership is fixed. [Protocol](../reports/preregistration.md) · [Run matrix](../reports/planned-runs.md)
+
+## Independent CPU verification
+
+The [review](../reports/reviews/2026-12-31-independent.md) distinguishes replaying archived predictions
+from fitting models. Use the current checkout and locked environment, including Playwright Chromium
+for browser tests. Keep the small tracked results in the chosen results folder. The following
+PowerShell examples assume the default `results` and `.atlas-cache` locations. Substitute your
+configured results path if needed. The tests use software rendering when the flag below is set.
+
+```powershell
+$env:ATLAS_CPU_ONLY = '1'
+$env:CUDA_VISIBLE_DEVICES = '-1'
+uv run --frozen python -m pytest -q tests
+```
+
+Download each earlier edition's three numeric files as above. The cosine check examines every
+pair in blocks. Omit `--cosine` for a faster comparison against archived neighbors. The paired
+analysis needs only saved scores. It is [post hoc](../reports/posthoc/2026-12-31-seed-pairs.md).
+
+```powershell
+uv run --frozen python scripts/verify_thresholds.py --cosine
+uv run --frozen atlas posthoc --snapshot 2026-11-26-over-20 --analysis seed-pairs
+```
+
+For the [full catalog](full-catalog.md), restore the display release **with** vectors.
+From the [same revision](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/bc50349a42e007fe05f4c5b7852d71b67b3398da/snapshots/2026-11-30-all/numeric)
+place `graph/knn-distances.npy` and `seed-42/xyz.npy` under `results/2026-11-30-all/work/artifacts/`,
+preserving their subdirectories. These are additional verification inputs. The full scan needs
+the whole matrix for the registered sample and every point for the layout comparisons.
+
+For the tree and retrieval checks alone, use the smaller [graph and table download](hierarchy.md#frozen-inputs).
+Under `.atlas-cache/hierarchy/2026-11-30-all/`, put the frozen index and table at
+`inputs/graph/knn-indices.npy` and `inputs/release/tables/papers.parquet`.
+Place `merges.parquet`, `paths.parquet`, `cut-100000.parquet` and `names.parquet` from the
+[pinned tree](https://huggingface.co/datasets/BurnyCoder/alphaxiv-paper-atlas/tree/443c372331d9081830fb26b7b065c6a1387178db/snapshots/2026-11-30-all/hierarchy/2f4336b78c9ea30776dd626024470a193ea6341521cc9e17e87aef238f5d7ae8/release)
+in `release/`. The [saved predictions](../results/2026-11-30-all/verification-names.json)
+allow replay without private inference logs. Add `--viewer` to the retrieval command only with
+the [free search shards](semantic-indexes.md) available locally.
+
+```powershell
+uv run --frozen python scripts/verify_full_catalog.py
+uv run --frozen python scripts/verify_multiscale.py
+uv run --frozen python scripts/verify_retrieval.py
+```
+
+To rebuild the corrected reports together, run `uv run --frozen python scripts/rebuild_publications.py`.
+Keep the tracked threshold figures, site data and measured results. This step also needs
+`release/web/catalog.json` and `release/seed-42-report/figures/` under the full catalog's
+`work/artifacts/`. The display build creates these, or copy them from the pinned snapshot's
+`web/` and `seed-42-report/` directories. This [report command](../scripts/rebuild_publications.py)
+reuses the saved maps and recomputes comparison panels and report text. Use the separate
+[graphics command](#rebuild-the-multiscale-graphics) to redraw the poster and social preview.
 
 ## Verification
 

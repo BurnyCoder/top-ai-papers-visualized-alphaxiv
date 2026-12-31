@@ -1,8 +1,8 @@
 # Snapshot summary · 2026-11-26-over-20
 
-The 2026-11-26 snapshot contains **36,276 unique papers** above 20 likes and **313 named clusters**. The two accepted passes found the same papers. Of 36,329 entries above the threshold, 53 were marked as external posts. The public map shows all 13,787 unassigned papers in gray.
+The 2026-11-26 snapshot contains **36,276 unique papers** above 20 likes and **313 named clusters**. The two final reconstructions agreed on membership. Of 36,329 entries above the threshold, 53 were marked as external posts. The public map shows all 13,787 unassigned papers in gray.
 
-Across 10 seeds, UMAP retained **12.81%** of the original ten nearest neighbors, compared with **0.49%** under PCA. The gain was 12.32 percentage points (95% seed interval 12.27 to 12.37). Even with UMAP, 87.19% of those neighbors fell outside a paper’s ten closest screen points. Select a paper to recover its original-space recommendations. Shuffling the paper-to-position assignment retained 0.03% across the same seeds.
+Across 10 seeds, UMAP retained **12.81%** of the original ten nearest neighbors, compared with **0.492%** under PCA. The gain was 12.32 percentage points (95% seed interval 12.27 to 12.37). Even with UMAP, 87.19% of those neighbors fell outside a paper’s ten closest screen points. Select a paper to recover its original-space recommendations. Shuffling the paper-to-position assignment retained 0.0288% across the same seeds.
 
 Of these papers, **26,136** had 21–50 likes. The two dated editions share 10,140 paper groups. 26,136 groups appear only in the expanded edition and 0 appear only in the earlier one.
 
@@ -10,14 +10,14 @@ OpenAI usage receipts priced at standard rates total **USD 0.9687** for this edi
 
 ## Display seed and controls
 
-| Display / assignments | Recall at 10 | Clusters | Unassigned | Shared subject within a cluster |
+| Display / assignments (seed 42) | Recall at 10 | Clusters | Unassigned | Tagged within-cluster pairs sharing a subject |
 |---|---:|---:|---:|---:|
 | UMAP / primary | 12.87% | 313 | 38.01% | 79.95% |
-| PCA / primary | 0.49% | 313 | 38.01% | 79.95% |
-| Shuffled positions / primary | 0.03% | 313 | 38.01% | 79.95% |
-| PCA / PCA-clustering ablation | 0.49% | 21 | 86.65% | 37.19% |
+| PCA / primary | 0.492% | 313 | 38.01% | 79.95% |
+| Shuffled positions / primary | 0.0303% | 313 | 38.01% | 79.95% |
+| PCA / PCA-clustering ablation | 0.492% | 21 | 86.65% | 37.19% |
 
-The table describes seed 42. The PCA and shuffled projections retain the primary assignments in their corresponding rows. Across other seeds, adjusted Rand agreement including unassigned papers ranged from 0.569 to 0.587. 36,226 papers had recognized arXiv subject tags. Shuffled tag sets yielded 36.83% agreement at the display seed.
+The PCA and shuffled projections retain the primary assignments in their corresponding rows. Across other seeds, adjusted Rand agreement with seed 42 ranged from 0.569 to 0.587 when unassigned papers counted as one group. 36,226 papers had recognized arXiv subject tags. Shuffled tag sets yielded 36.83% agreement for the primary assignments and 36.83% for the ablation. The clusterings cover different pairs.
 
 ## Example topics
 
@@ -28,11 +28,11 @@ The table describes seed 42. The PCA and shuffled projections retain the primary
 
 ## Post-hoc audit (exploratory)
 
-An independent audit added analyses after these results were public: chance-rescaled R_NX(10) with independent recomputation, a t-SNE baseline, topic agreement at matched granularity and corpus size within one population. They change no registered decision. [Results](../../README.md#post-hoc-audit-analyses-exploratory) · [Paper, post-hoc section](paper.pdf)
+An independent audit added analyses after these results were public: chance-rescaled R_NX(10) with independent recomputation, a t-SNE baseline, topic agreement at matched granularity, corpus size within one population and paired differences by seed. They change no registered decision. [Results](../../README.md#post-hoc-audit-analyses-exploratory) · [Paper, post-hoc section](paper.pdf)
 
 ## Coverage and provenance
 
-The collection window was 2026-11-26T12:51:03+00:00 to 2026-11-26T13:09:14+00:00. The independent page sizes were 100 and 200, taking 365 and 183 pages. The embedding matrix has 36,276 rows and 3,072 columns. The inputs contained 9,787,486 tokens. 0 papers used title-only input. The embedding cache supplied 10,139 distinct inputs at the start of the completed embedding invocation. OpenAI embedded 26,136 other inputs. Identical title-and-abstract text occurred in separate paper groups. 36,275 distinct inputs cover 36,276 map points.
+The collection window was 2026-11-26T12:51:03+00:00 to 2026-11-26T13:09:14+00:00. The two global passes used page sizes 100 and 200, taking 365 and 183 pages. The [embedding matrix](../../results/2026-11-26-over-20/embedding-info.json) has 36,276 rows and 3,072 columns. Counting each paper once, including cached inputs, gives 9,787,486 tokens. 0 papers used title-only input. The embedding cache supplied 10,139 distinct inputs at the start of the completed embedding invocation. OpenAI embedded 26,136 other inputs. Identical title-and-abstract text occurred in separate paper groups. 36,275 distinct inputs cover 36,276 map points.
 
 Unfiltered pages repeated groups within tied scores. Supplemental queries recovered the skipped IDs. The last qualifying global rank was 36,329 at 21 likes. The next entry had 20 likes. 3 papers had different vote observations in the two accepted passes.
 
