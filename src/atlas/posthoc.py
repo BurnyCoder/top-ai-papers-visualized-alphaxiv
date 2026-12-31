@@ -19,6 +19,7 @@ from sklearn.metrics import adjusted_rand_score
 
 from .geometry import SEEDS, cluster_metrics, exact_graph, projection, recall_at_ten, subject_masks
 from .io import LOG, load_arrays, now, papers_at, read_json, save_json
+from .seed_pairs import run as seed_pairs
 
 K = 10                      # The registered neighborhood size.
 RESTARTS = (42, 43, 44)     # k-means restarts and corpus-size seeds (analyses C and D).
@@ -38,7 +39,7 @@ def chance(n, k=K):
 
 
 def rnx(q, n, k=K):
-    """Chance-rescaled R_NX(K): 0 for a random layout, 1 when every K-ary neighborhood is kept.
+    """Chance-rescaled R_NX(K): expectation zero under exchangeable ranks, one at perfect retention.
 
     Lee, Renard, Bernard, Dupont and Verleysen (2013), Neurocomputing 112:92-108, Eq. 44.
     https://doi.org/10.1016/j.neucom.2012.12.036
@@ -53,7 +54,10 @@ def seed_interval(values, level=.95):
 
 
 def welch(a, b, level=.95):
-    """Mean difference a - b with a two-sided Welch interval; seeds of two methods are independent draws.
+    """Reproduce the planned Welch calculation. Inference requires independent samples.
+
+    Nested draws and paired runs need separate treatment. Report their historical
+    bounds descriptively without using the unpaired calculation to decide a test.
 
     https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_ind.html
     """
@@ -117,6 +121,17 @@ def reference_check(vectors, reference):
     return dict(rows=len(reference), rows_with_a_different_neighbor_set=int(differing))
 
 
+def sign_test(rows):
+    """Only nonzero paired differences contribute. With no signs the null is degenerate.
+
+    https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/signtest.htm
+    """
+    wins = sum(r["umap_recall"] > r["pca_recall"] for r in rows)
+    n = sum(r["umap_recall"] != r["pca_recall"] for r in rows)
+    return dict(umap_wins=wins, seeds=n, ties=len(rows) - n,
+                p_two_sided=float(stats.binomtest(wins, n, .5).pvalue) if n else 1.0)
+
+
 def saved_statistics(folder):
     """A1-A5 from the saved per-seed rows, plus an independent recomputation of the registered numbers."""
     registered = (folder / "evaluation.json").is_file()
@@ -126,19 +141,19 @@ def saved_statistics(folder):
     p0 = chance(n)
     matched = sum(round(r["shuffled_recall"] * n * K) for r in rows)
     slots = n * K * len(rows)
+    # One permutation per seed couples queries. Even a single row samples IDs
+    # without replacement. Keep the chance expectation and retire slot-wise tests.
+    # https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.hypergeom.html
     out = header(folder, "stats", k=K)
     out.update(papers=n, seeds=[r["seed"] for r in rows], chance_q_nx=p0,
                umap=retention([r["umap_recall"] for r in rows], n), pca=retention([rows[0]["pca_recall"]], n),
                shuffled=retention([r["shuffled_recall"] for r in rows], n),
                shuffled_against_chance=dict(matched=matched, slots=slots, expected=slots * p0,
-                                            z=(matched - slots * p0) / np.sqrt(slots * p0 * (1 - p0)),
-                                            p_two_sided=float(stats.binomtest(matched, slots, p0).pvalue)),
+                                            interpretation="Descriptive comparison under exchangeable ranks"),
                names=name_compliance(folder))
     if not registered:
         return out
-    wins = sum(r["umap_recall"] > r["pca_recall"] for r in rows)
-    out["sign_test"] = dict(umap_wins=wins, seeds=len(rows),
-                            p_two_sided=float(stats.binomtest(wins, len(rows), .5).pvalue))
+    out["sign_test"] = sign_test(rows)
     interval = seed_interval([r["difference"] for r in rows])
     out["interval_check"] = dict(recomputed=interval, saved=evaluation["primary"]["ci95"],
                                  max_abs_difference=float(np.max(np.abs(np.subtract(interval, evaluation["primary"]["ci95"])))))
@@ -280,15 +295,15 @@ def subsample_size(folder, control=None, seeds=RESTARTS):
     registered = {r["seed"]: r["umap_recall"] for r in read_json(control / "evaluation.json")["seeds"]}
     q = {size: [r["q_nx"] for r in runs[size]] for size in sizes}
     steps = [dict(smaller=a, larger=b, **welch(q[a], q[b])) for a, b in zip(sizes, sizes[1:])]
-    falling = all(verdict(s["ci95"]) == "positive" for s in steps)
-    rising = any(verdict(s["ci95"]) == "negative" for s in steps)
     out = header(folder, "subsample", sizes=sizes, seeds=list(seeds), n_epochs=FIXED_EPOCHS,
                  graph="exact float64 cosine within each subset (30 entries including self)", nested=True,
                  control_snapshot=control.name)
     out.update(population=folder.name, population_papers=n,
                sizes={str(size): dict(retention(q[size], size), chance_q_nx=chance(size),
                                       seconds=[r["seconds"] for r in runs[size]]) for size in sizes},
-               size_steps=steps, d1_reading="supported" if falling else "falsified" if rising else "inconclusive",
+               size_steps=steps, d1_reading="descriptive only" if len(seeds) > 1 else "inconclusive",
+               interval_limit="Nested subsets and shared seeds violate or leave unverified the independence "
+                              "assumption. Historical Welch bounds are descriptive only.",
                epoch_control=dict(snapshot=control.name, papers=len(frozen["neighbors"]),
                                   at_200_epochs=retention([r["q_nx"] for r in epochs], len(frozen["neighbors"])),
                                   registered_500_epochs=retention([registered[s] for s in seeds], len(frozen["neighbors"])),
@@ -298,7 +313,8 @@ def subsample_size(folder, control=None, seeds=RESTARTS):
     return out
 
 
-ANALYSES = dict(stats=saved_statistics, tsne=tsne_baseline, clusters=matched_clusters, subsample=subsample_size)
+ANALYSES = {"stats": saved_statistics, "tsne": tsne_baseline, "clusters": matched_clusters,
+            "subsample": subsample_size, "seed-pairs": seed_pairs}
 
 
 def load(folder):
